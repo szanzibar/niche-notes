@@ -32,8 +32,8 @@ html[data-look="retro"] {
   --fs: 14px;
   --row: 28px;
   --icon: 16px;
-  --cap: 20px;
-  --bar: 24px;
+  --cap: 32px;
+  --bar: 30px;
   --box: 13px;
   --tick: 7px;
 
@@ -74,7 +74,9 @@ html[data-look="retro"] body {
 html[data-look="retro"] :is(.text-lg, .text-sm, .text-xs) { font-size: inherit; }
 html[data-look="retro"] .uppercase { letter-spacing: 0; text-transform: none; }
 html[data-look="retro"] [data-note-bitmap] { align-self: center; }
-html[data-look="retro"] svg.px { width: var(--icon); height: var(--icon); display: block; flex-shrink: 0; }
+/* Icons draw at 24px, and the pin and share marker in a tree row at 12, the only sizes where their cells land on whole pixels. */
+html[data-look="retro"] svg.px { width: 24px; height: 24px; display: block; flex-shrink: 0; }
+html[data-look="retro"] svg.px[class*="h-3.5"] { width: 12px; height: 12px; }
 
 /* ---- Windows ---- */
 

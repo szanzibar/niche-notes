@@ -3,36 +3,78 @@ import { children as notesIn, isCollapsed } from '../sync/tree'
 import { Look } from './look'
 import { noteTheme, THEMES } from './themes'
 
-const rasters = new Map<string, string>()
-
-// One square per CSS pixel, so an icon is as sharp as the text beside it: a 1995 toolbar's 16 pixels on a
-// desktop, and the 24 of its large icons on a phone, which draws them at 24.
-const GRID = matchMedia('(pointer: coarse)').matches ? 24 : 16
-
-function raster(d: string, fill: boolean) {
-  const key = `${fill}${d}`
-  if (!rasters.has(key)) {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = GRID
-    const g = canvas.getContext('2d', { willReadFrequently: true })!
-    g.scale(GRID / 24, GRID / 24)
-    g.lineWidth = GRID === 24 ? 1.5 : 1.7
-    g.lineCap = g.lineJoin = 'round'
-    const path = new Path2D(d)
-    if (fill) g.fill(path)
-    g.stroke(path)
-    const alpha = g.getImageData(0, 0, GRID, GRID).data
-    let squares = ''
-    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) if (alpha[(y * GRID + x) * 4 + 3] > 100) squares += `M${x} ${y}h1v1h-1z`
-    rasters.set(key, squares)
-  }
-  return rasters.get(key)!
+// Icons drawn by hand on 12 cells, each cell two units of a 24 box, so at 24 CSS pixels a cell is 2 pixels and at 12 it is 1.
+// X is ink and F fills the shape when an icon is filled. Many follow pixelarticons (MIT, (c) 2019 Gerrit Halfmann).
+const PX = {
+  trash: ['............', '....XXXX....', '.XXXXXXXXXX.', '..X......X..', '..X.X..X.X..', '..X.X..X.X..', '..X.X..X.X..', '..X.X..X.X..', '..X.X..X.X..', '..X......X..', '...XXXXXX...', '............'],
+  filter: ['............', '.XXXXXXXXXX.', '..X......X..', '...X....X...', '....X..X....', '....X..X....', '....X..X....', '....X..X....', '....X..X....', '.....XX.....', '............', '............'],
+  removeNote: ['............', '.X.X........', '..X..XXXXXX.', '.X.X........', '..X.........', '..X.........', '..XXXXXXXXX.', '..X.........', '..X.........', '..XXXXXXXXX.', '............', '............'],
+  removeWithNotes: ['............', '.X.X........', '..X..XXXXXX.', '.X.X........', '..X.........', '..X.........', '..XXX.X.X.X.', '..X.........', '..X.........', '..XXX.X.X.X.', '............', '............'],
+  leave: ['............', '.XXXXX......', '.X..........', '.X......X...', '.X.......X..', '.X..XXXXXXX.', '.X.......X..', '.X......X...', '.X..........', '.XXXXX......', '............', '............'],
+  users: ['............', '..XXX.XXX...', '.XFFFXFFFX..', '.XFFFXFFFX..', '.XFFFXFFFX..', '..XXX.XXX...', '............', '..XXXX..XX..', '.XFFFFXFFFX.', 'XFFFFFFXFFX.', 'XFFFFFFXFFX.', '............'],
+  cloudOff: ['............', '.X..........', '..X.XXXX....', '...X....X...', '.XXXX....XX.', '.X...X....X.', '.X....X...X.', '.XXXXXXXXXX.', '........X...', '.........X..', '..........X.', '............'],
+  plus: ['............', '.....X......', '.....X......', '.....X......', '.....X......', '.XXXXXXXXX..', '.....X......', '.....X......', '.....X......', '.....X......', '............', '............'],
+  checked: ['............', '.XXXXXXXXXX.', '.X........X.', '.X........X.', '.X......X.X.', '.X.X...X..X.', '.X..X.X...X.', '.X...X....X.', '.X........X.', '.X........X.', '.XXXXXXXXXX.', '............'],
+  chevronLeft: ['............', '............', '.....XX.....', '....XX......', '...XX.......', '..XX........', '..XX........', '...XX.......', '....XX......', '.....XX.....', '............', '............'],
+  chevronRight: ['............', '............', '.....XX.....', '......XX....', '.......XX...', '........XX..', '........XX..', '.......XX...', '......XX....', '.....XX.....', '............', '............'],
+  chevronDown: ['............', '............', '............', '............', '..XX....XX..', '...XX..XX...', '....XXXX....', '.....XX.....', '............', '............', '............', '............'],
+  chevronUp: ['............', '............', '............', '............', '.....XX.....', '....XXXX....', '...XX..XX...', '..XX....XX..', '............', '............', '............', '............'],
+  more: ['............', '............', '............', '............', '............', '.XX..XX..XX.', '.XX..XX..XX.', '............', '............', '............', '............', '............'],
+  uncheckAll: ['............', '.XXXXXXX....', '.X.....X....', '.X.....X....', '.X..XXXXXXX.', '.X..X.....X.', '.X..X.....X.', '.XXXX.....X.', '....X.....X.', '....X.....X.', '....XXXXXXX.', '............'],
+  search: ['............', '...XXXX.....', '..X....X....', '.X......X...', '.X......X...', '.X......X...', '.X......X...', '..X....X....', '...XXXX.X...', '.........X..', '..........X.', '............'],
+  settings: ['............', '............', '.XXX........', '.X.XXXXXXXX.', '.XXX........', '............', '............', '........XXX.', '.XXXXXXXX.X.', '........XXX.', '............', '............'],
+  checklist: ['............', '............', '.XXXX.......', '.XXXX.XXXXX.', '.XXXX.......', '............', '............', '.XXXX.......', '.X..X.XXXXX.', '.XXXX.......', '............', '............'],
+  bulletList: ['............', '............', '..X.........', '.XXX.XXXXXX.', '..X.........', '............', '............', '..X.........', '.XXX.XXXXXX.', '..X.........', '............', '............'],
+  numberedList: ['............', '..X.........', '.XX...XXXXX.', '..X.........', '..X.........', '.XXX........', '............', '.XX.........', '...X..XXXXX.', '..X.........', '.X..........', '.XXX........'],
+  outdent: ['............', '.XXXXXXXXXX.', '............', '...X..XXXXX.', '..XX........', '.XXX..XXXXX.', '..XX........', '...X..XXXXX.', '............', '.XXXXXXXXXX.', '............', '............'],
+  indent: ['............', '.XXXXXXXXXX.', '............', '.X....XXXXX.', '.XX.........', '.XXX..XXXXX.', '.XX.........', '.X....XXXXX.', '............', '.XXXXXXXXXX.', '............', '............'],
+  heading: ['............', '............', '..X......X..', '..X......X..', '..X......X..', '..XXXXXXXX..', '..X......X..', '..X......X..', '..X......X..', '..X......X..', '............', '............'],
+  quote: ['............', '............', '............', '..XXX..XXX..', '..XXX..XXX..', '..XXX..XXX..', '....X....X..', '...X....X...', '..X....X....', '............', '............', '............'],
+  divider: ['............', '.....XX.....', '....X..X....', '...X....X...', '............', '.XXXXXXXXXX.', '............', '...X....X...', '....X..X....', '.....XX.....', '............', '............'],
+  bold: ['............', '..XXXXXX....', '..XX...XX...', '..XX...XX...', '..XX...XX...', '..XXXXXX....', '..XX....XX..', '..XX....XX..', '..XX....XX..', '..XXXXXXX...', '............', '............'],
+  italic: ['............', '.....XXXXX..', '.......X....', '.......X....', '......X.....', '......X.....', '.....X......', '.....X......', '....X.......', '..XXXXX.....', '............', '............'],
+  strike: ['............', '...XXXXXX...', '..X......X..', '..X.........', '...XXXX.....', '.XXXXXXXXXX.', '.......XX...', '.........X..', '..X......X..', '...XXXXXX...', '............', '............'],
+  code: ['............', '............', '....X..X....', '...X....X...', '..X......X..', '.X........X.', '.X........X.', '..X......X..', '...X....X...', '....X..X....', '............', '............'],
+  codeBlock: ['............', '............', '.XXXXXXXXXX.', '.X........X.', '.X..X..X..X.', '.X.X....X.X.', '.X..X..X..X.', '.X........X.', '.XXXXXXXXXX.', '............', '............', '............'],
+  link: ['............', '............', '............', '..XXX..XXX..', '.X........X.', '.X.XXXXXX.X.', '.X.XXXXXX.X.', '.X........X.', '..XXX..XXX..', '............', '............', '............'],
+  unlink: ['............', '............', '............', '..XXX..XXX..', '.X........X.', '.X.XX.....X.', '.X.....XX.X.', '.X........X.', '..XXX..XXX..', '............', '............', '............'],
+  openLink: ['............', '......XXXXX.', '.........XX.', '.XXXX...X.X.', '.X.....X..X.', '.X....X...X.', '.X.......X..', '.X.......X..', '.X.......X..', '.XXXXXXXXX..', '............', '............'],
+  person: ['............', '....XXXX....', '...XFFFFX...', '...XFFFFX...', '....XXXX....', '............', '...XXXXXX...', '..XFFFFFFX..', '.XFFFFFFFFX.', '.XFFFFFFFFX.', '.XXXXXXXXXX.', '............'],
+  calendar: ['............', '...X....X...', '.XXXXXXXXXX.', '.X........X.', '.XXXXXXXXXX.', '.X........X.', '.X........X.', '.X........X.', '.X........X.', '.X........X.', '.XXXXXXXXXX.', '............'],
+  close: ['............', '............', '..X......X..', '...X....X...', '....X..X....', '.....XX.....', '.....XX.....', '....X..X....', '...X....X...', '..X......X..', '............', '............'],
+  check: ['............', '............', '.........XX.', '........XX..', '.......XX...', '.X....XX....', '.XX..XX.....', '..XXXX......', '...XX.......', '............', '............', '............'],
+  edit: ['............', '.......X....', '......X.X...', '.....X.X.X..', '....X...X.X.', '...X..X..X..', '..X..X..X...', '.X..X..X....', '.XX...X.....', '.XXX.X......', '.XXXX.......', '............'],
+  view: ['............', '............', '............', '...XXXXXX...', '..XX....XX..', '.X...XX...X.', '.X...XX...X.', '..XX....XX..', '...XXXXXX...', '............', '............', '............'],
+  share: ['............', '........XXX.', '.......XXXX.', '.....XX.XXX.', '.XXXX.......', '.XXX........', '.XXXX.......', '.....XX.....', '.......XXXX.', '........XXX.', '........XXX.', '............'],
+  clock: ['............', '...XXXXXX...', '..XX....XX..', '.XX..X...XX.', '.X...X....X.', '.X...X....X.', '.X...XXX..X.', '.X........X.', '.XX......XX.', '..XX....XX..', '...XXXXXX...', '............'],
+  history: ['............', '...XXXXXX...', '..XX....XX..', 'XXX..X...XX.', '.X...X....X.', '.....X....X.', '.....XXX..X.', '.X........X.', '.XX......XX.', '..XX....XX..', '...XXXXXX...', '............'],
+  info: ['............', '...XXXXXX...', '..XX....XX..', '.XX..XX..XX.', '.X........X.', '.X...XX...X.', '.X...XX...X.', '.X...XX...X.', '.XX..XX..XX.', '..XX....XX..', '...XXXXXX...', '............'],
+  grip: ['............', '..XX....XX..', '..XX....XX..', '............', '..XX....XX..', '..XX....XX..', '............', '..XX....XX..', '..XX....XX..', '............', '............', '............'],
+  highlight: ['............', '........XX..', '.......X..X.', '......X..X..', '.....X..X...', '....X..X....', '...XXXX.....', '...XX.......', '..X.........', '............', '.XXXXXXXXXX.', '............'],
+  palette: ['............', '...XXXXXX...', '..XX....XX..', '.X..X..X..X.', '.X........X.', '.X.X....X.X.', '.X........X.', '.X........X.', '.XX..XX..XX.', '..XX.XX.XX..', '...XXXXXX...', '............'],
+  table: ['............', '.XXXXXXXXXX.', '.X...X....X.', '.X...X....X.', '.XXXXXXXXXX.', '.X...X....X.', '.X...X....X.', '.XXXXXXXXXX.', '.X...X....X.', '.X...X....X.', '.XXXXXXXXXX.', '............'],
+  addRow: ['............', '.XXXXXXXXXX.', '.X...X....X.', '.X...X....X.', '.XXXXXXXXXX.', '............', '.....X......', '.....X......', '...XXXXX....', '.....X......', '.....X......', '............'],
+  deleteRow: ['............', '.XXXXXXXXXX.', '.X...X....X.', '.X...X....X.', '.XXXXXXXXXX.', '............', '...X...X....', '....X.X.....', '.....X......', '....X.X.....', '...X...X....', '............'],
+  addColumn: ['............', '.XXXX.......', '.X..X.......', '.X..X..X....', '.X..X..X....', '.XXXX.XXXXX.', '.X..X..X....', '.X..X..X....', '.X..X.......', '.X..X.......', '.XXXX.......', '............'],
+  deleteColumn: ['............', '.XXXX.......', '.X..X.......', '.X..X.X...X.', '.X..X..X.X..', '.XXXX...X...', '.X..X..X.X..', '.X..X.X...X.', '.X..X.......', '.X..X.......', '.XXXX.......', '............'],
+  deleteTable: ['............', '.XXXXXX.....', '.X.X..X.....', '.XXXXXX.....', '.X.X..X.....', '.X.X..X.....', '.XXXXXX.....', '.......X..X.', '........XX..', '........XX..', '.......X..X.', '............'],
+  undo: ['............', '............', '....X.......', '...XX.......', '..XXXXXXX...', '...XX....X..', '....X....X..', '.........X..', '.........X..', '......XXX...', '............', '............'],
+  pin: ['............', '...XXXXXX...', '...XFFFFX...', '....XFFX....', '....XFFX....', '..XXXFFXXX..', '..XFFFFFFX..', '..XXXXXXXX..', '.....XX.....', '.....XX.....', '.....XX.....', '............'],
+  redo: ['............', '............', '.......X....', '.......XX...', '...XXXXXXX..', '..X....XX...', '..X....X....', '..X.........', '..X.........', '...XXX......', '............', '............'],
 }
 
-export function PixelIcon({ d, fill = false, className, style }: { d: string; fill?: boolean; className: string; style?: CSSProperties }) {
+export type PixelName = keyof typeof PX
+
+export function PixelIcon({ name, fill = false, className, style }: { name: PixelName; fill?: boolean; className: string; style?: CSSProperties }) {
+  let d = ''
+  PX[name].forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (ch === 'X' || (fill && ch === 'F')) d += `M${x * 2} ${y * 2}h2v2h-2z`
+    }),
+  )
   return (
-    <svg viewBox={`0 0 ${GRID} ${GRID}`} shapeRendering="crispEdges" className={`px ${className}`} style={style} aria-hidden>
-      <path d={raster(d, fill)} fill="currentColor" />
+    <svg viewBox="0 0 24 24" shapeRendering="crispEdges" className={`px ${className}`} style={style} aria-hidden>
+      <path d={d} fill="currentColor" />
     </svg>
   )
 }
@@ -49,7 +91,6 @@ const BITMAPS = {
   open: ['................', '................', '.KKKKK..........', 'KLLLLLK.........', 'KLCCCCLKKKKKKK..', 'KLCCCCCCCCCCCK..',
     'KLCKKKKKKKKKKKKK', 'KLKLLLLLLLLLLLLK', 'KLKLCCCCCCCCCCK.', 'KKLCCCCCCCCCCCK.', 'KKLCCCCCCCCCCK..', 'KLCCCCCCCCCCCCK.',
     'KCCCCCCCCCCCCK..', 'KKKKKKKKKKKKKK..'],
-  more: ['.KK....KK....KK.', '.KK....KK....KK.'],
 }
 
 function Bitmap({ rows, colors, className, kind }: { rows: string[]; colors: Record<string, string>; className?: string; kind?: string }) {
@@ -67,10 +108,6 @@ function Bitmap({ rows, colors, className, kind }: { rows: string[]; colors: Rec
     </svg>
   )
 }
-
-export const MoreBitmap = ({ className }: { className: string }) => (
-  <Bitmap rows={BITMAPS.more} colors={{ K: 'currentColor' }} className={className} />
-)
 
 function PageOrFolder({ kind, color }: { kind: 'doc' | 'shut' | 'open'; color: string }) {
   return (
