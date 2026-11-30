@@ -143,6 +143,7 @@ function useOpenNote() {
 
 export function Tree({ open }: { open?: string }) {
   const s = useStore()
+  const look = useContext(Look)
   const prefs = settings()
   useY(prefs)
   const route = useLocation()
@@ -700,7 +701,8 @@ export function Tree({ open }: { open?: string }) {
       {createPortal(
         <DragOverlay dropAnimation={null} modifiers={[aboveFinger]}>
           {dragging && (
-            <div className="truncate border-2 border-border bg-surface px-3 py-2 font-medium">
+            <div data-box className="truncate border-2 border-border bg-surface px-3 py-2 font-medium">
+              {look === 'retro' && <NoteBitmap id={dragging} />}
               {moving(dragging).length > 1 ? `${moving(dragging).length} notes` : titleOf(dragging)}
             </div>
           )}

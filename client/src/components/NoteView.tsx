@@ -449,12 +449,12 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
           {!guest && <OfflineIcon />}
           {owner}
           {(mine || hasLeft(id)) && (
-            <>
+            <div data-actions className="contents">
               <Button onClick={() => restoreNote(id)}>Restore</Button>
               <Button disabled={!s.online} onClick={purge}>
                 {mine ? 'Delete forever' : 'Leave for good'}
               </Button>
-            </>
+            </div>
           )}
         </header>
         {/* Sunken and muted: readable, clearly not for writing. */}
@@ -495,6 +495,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
               type="button"
               aria-label="Automatic color"
               aria-pressed={!picked}
+              data-swatch
               title="Automatic color"
               className={`aspect-square border-2 border-border bg-surface text-ink ${picked ? '' : 'outline-2 outline-offset-2 outline-ink'}`}
               onClick={() => setColor(id, undefined)}
@@ -509,6 +510,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
                 type="button"
                 aria-label={name}
                 aria-pressed={color === picked}
+                data-swatch
                 title={name}
                 className={`aspect-square border-2 border-border ${color === picked ? 'outline-2 outline-offset-2 outline-ink' : ''}`}
                 style={{ background: color }}

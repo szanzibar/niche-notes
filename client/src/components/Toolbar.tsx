@@ -217,6 +217,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
             e.preventDefault()
             navigate(note, { replace: true })
           }}
+          data-box
           className="flex h-9 max-w-[min(24rem,calc(100vw-2rem))] items-center gap-2 border-2 border-border bg-surface px-2 font-bold"
         >
           <OpenLinkIcon className={`${ICON} shrink-0`} />
@@ -224,7 +225,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
         </a>
       </BubbleMenu>
       <BubbleMenu editor={editor} pluginKey="personBox" shouldShow={typingPerson} options={LINK_BOX} className="z-10 w-max">
-        <div className="flex border-2 border-border bg-surface p-1">
+        <div data-box className="flex border-2 border-border bg-surface p-1">
           {typed?.matches.map((user, i) => (
             <Tool
               key={user.id}
@@ -241,6 +242,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
         <div
           role="group"
           aria-label="Suggestions"
+          data-box
           className="flex max-w-[min(24rem,calc(100vw-2rem))] flex-col border-2 border-border bg-surface p-1 [&>button]:justify-start"
         >
           {suggested?.matches.map((text, i) => (
@@ -251,7 +253,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
         </div>
       </BubbleMenu>
       <div className="relative m-2">
-        <div aria-hidden="true" className="key-box absolute bottom-full right-0 mb-3 flex-col gap-1 border-2 border-border bg-surface p-1 font-bold">
+        <div aria-hidden="true" data-box className="key-box absolute bottom-full right-0 mb-3 flex-col gap-1 border-2 border-border bg-surface p-1 font-bold">
           {HINTS.map(([keys, action]) => (
             <div key={action} className="flex items-center gap-2">
               {keys.map((k) => (

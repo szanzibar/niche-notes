@@ -178,10 +178,12 @@ export function History({
             {rows ? (version.getMap('meta').get('title') as string | undefined) || 'Untitled' : titleOf(id)}
           </span>
         </TitleStripes>
-        <Button data-default disabled={chosen == null} onClick={restore}>
-          Restore
-        </Button>
-        <Button onClick={onClose}>Cancel</Button>
+        <div data-actions className="contents">
+          <Button data-default disabled={chosen == null} onClick={restore}>
+            Restore
+          </Button>
+          <Button onClick={onClose}>Cancel</Button>
+        </div>
       </header>
       {rows ? (
         <>

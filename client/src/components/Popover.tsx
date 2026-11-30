@@ -60,6 +60,7 @@ export function Info({ label, children }: { label: string; children: React.React
           side="top"
           collisionPadding={8}
           data-popover
+          data-info
           className="max-w-72 border-2 border-border bg-surface p-3 text-sm"
         >
           {children}
