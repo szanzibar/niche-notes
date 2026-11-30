@@ -71,7 +71,6 @@ html[data-look="retro"] body {
   font-family: var(--chrome);
   font-size: var(--fs);
   line-height: 1.25;
-  -webkit-font-smoothing: none;
 }
 html[data-look="retro"] :is(.text-lg, .text-sm, .text-xs) { font-size: inherit; }
 html[data-look="retro"] .uppercase { letter-spacing: 0; text-transform: none; }
