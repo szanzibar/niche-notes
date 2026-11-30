@@ -92,8 +92,9 @@ function mkLeaf(P: Plan, r: Rng, kind: 'oval' | 'heart' | 'maple' | 'round', x: 
 
 function sprout(P: Plan, r: Rng) {
   P.stems.push({ p: [{ x: 70, y: 151 }, { x: 70.5, y: 146 }, { x: 70, y: 141 }], w0: 1.8, w1: 1.4, born: 0.6, grow: 2.4 })
-  mkLeaf(P, r, 'oval', 70, 141.2, -2.3, 7.5, 3, 3, 13, ['#c9b24a'])
-  mkLeaf(P, r, 'oval', 70, 141.2, -0.85, 7.5, 3, 3, 14, ['#c9b24a'])
+  // Long and spread flat, since two round leaves at the base of a bare stem read as something else.
+  mkLeaf(P, r, 'oval', 70, 141.2, -2.65, 9, 2.4, 3, 13, ['#c9b24a'])
+  mkLeaf(P, r, 'oval', 70, 141.2, -0.5, 9, 2.4, 3, 14, ['#c9b24a'])
 }
 
 function maplePlan(r: Rng): Plan {
@@ -111,7 +112,11 @@ function maplePlan(r: Rng): Plan {
     const outer = depth / 4
     const t = 0.5 + r() * 0.3
     const q = quad(p, t)
-    mkLeaf(P, r, 'maple', q.x, q.y, ang + (r() < 0.5 ? -1 : 1) * (0.9 + r() * 0.5), 9 + r() * 2, 4.4, born + dur * t + 0.4 + r() * 3, 64 + outer * 8 + r() * 10, finals)
+    const side = (r() < 0.5 ? -1 : 1) * (0.9 + r() * 0.5)
+    const size = 9 + r() * 2
+    const late = 0.4 + r() * 3
+    // The trunk's first leaf comes as the trunk reaches it, so the young trunk never stands bare.
+    mkLeaf(P, r, 'maple', q.x, q.y, ang + side, size, 4.4, born + dur * t + (depth ? late : 0), 64 + outer * 8 + r() * 10, finals)
     if (depth === 4 || len < 6) {
       for (let i = 0; i < 3; i++)
         mkLeaf(P, r, 'maple', ex, ey, ang + (i - 1) * 0.95 + (r() - 0.5) * 0.4, 9.5 + r() * 3, 4.8, Math.min(58, end + 0.3 + r() * 5), 66 + outer * 8 + r() * 10, finals)
