@@ -142,6 +142,54 @@ test('a tap on a chevron folds its line without ticking it, and a tap on the gri
   await expect(line(page, 'Milk')).toBeHidden()
 })
 
+test('on a touch screen a tap on a bullet, numbered line or heading grip folds it', async ({ browser }) => {
+  phoneOnly()
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+  // Chrome on Linux moves its mouse off the page after each tap, which hides the heading handle. A phone has no mouse.
+  await context.addInitScript(() => addEventListener('mouseleave', (e) => e.stopPropagation(), true))
+  const page = await context.newPage()
+  await page.goto(`/auth/login?as=alice-${uid()}`)
+  await newNote(page, 'Notes', '# Fruit')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Apples')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('- Bullets')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('Leaf')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('1. Steps')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('First')
+  await body(page).blur()
+
+  for (const [parent, child] of [
+    ['Bullets', 'Leaf'],
+    ['Steps', 'First'],
+  ]) {
+    const grip = (await item(page, parent).locator('.line-grip').first().boundingBox())!
+    const tapGrip = () => page.touchscreen.tap(grip.x + grip.width - 8, grip.y + grip.height / 2)
+    await tapGrip()
+    await expect(line(page, child)).toBeHidden()
+    await expect(body(page)).not.toBeFocused()
+    await tapGrip()
+    await expect(line(page, child)).toBeVisible()
+  }
+
+  await heading(page, 'Fruit').tap()
+  const handle = page.locator('.drag-handle')
+  await expect(handle).toBeVisible()
+  const h = (await handle.boundingBox())!
+  await page.touchscreen.tap(h.x + h.width / 2, h.y + h.height / 2)
+  await expect(para(page, 'Apples')).toBeHidden()
+  await page.touchscreen.tap(h.x + h.width / 2, h.y + h.height / 2)
+  await expect(para(page, 'Apples')).toBeVisible()
+})
+
 // The line's text and offset the cursor is at, as the editor has it. A key sent before the editor has seen the caret
 // move acts where it was, so each step waits for it.
 const caret = (page: Page) =>

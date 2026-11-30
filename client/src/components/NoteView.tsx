@@ -10,7 +10,7 @@ import {
   yCursorPluginKey,
   ySyncPluginKey,
 } from '@tiptap/y-tiptap'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { Awareness } from 'y-protocols/awareness'
 import * as Y from 'yjs'
@@ -254,6 +254,16 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
   // List lines have their own grips, so the floating handle stays off them. It stays laid out while unseen, since
   // it measures where to go even then.
   const [onList, setOnList] = useState(false)
+  const handlePos = useRef(-1)
+  const touchHandle = useCallback(
+    (el: HTMLElement | null) =>
+      dragByTouch(el, () => {
+        if (!editor || handlePos.current < 0) return
+        const dom = editor.view.nodeDOM(handlePos.current)
+        if (dom instanceof HTMLElement) dom.querySelector<HTMLElement>(':scope > .line-fold')?.click()
+      }),
+    [editor],
+  )
 
   // Delete checked shows hidden checked lines on this device for a moment first, so you see what goes.
   const [clearing, setClearing] = useState(false)
@@ -596,10 +606,13 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         <DragHandle
           editor={editor}
           nested={{ edgeDetection: 'none' }}
-          onNodeChange={({ node, pos }) => setOnList(node != null && inList(editor.state.doc, pos))}
+          onNodeChange={({ node, pos }) => {
+            handlePos.current = node ? pos : -1
+            setOnList(node != null && inList(editor.state.doc, pos))
+          }}
           className={`drag-handle flex h-8 w-6 cursor-grab items-center justify-center text-ink-muted hover:text-accent-ink ${onList ? 'invisible!' : ''}`}
         >
-          <span ref={dragByTouch} className="flex h-full w-full items-center justify-center">
+          <span ref={touchHandle} className="flex h-full w-full items-center justify-center">
             <GripIcon className="h-5 w-5" />
           </span>
         </DragHandle>

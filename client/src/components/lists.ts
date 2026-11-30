@@ -144,28 +144,40 @@ const EDGE = 48
 // How quickly a flick on a grip slows down once the finger lets go.
 const FLING_MS = 325
 
-// A held grip plays the drag events the editor moves lines with. The grip keeps the whole touch from the browser,
-// whose own long press would put the cursor back in the note, vibrate and start a drag of its own, so the grip
+// A held grip or chevron plays the drag events the editor moves lines and headings with. It keeps the whole touch from
+// the browser, whose own long press would put the cursor back in the note, vibrate and start a drag of its own, so it
 // scrolls the note itself.
-export function dragByTouch(grip: HTMLElement | null, onTap?: () => void) {
+export function dragByTouch(
+  grip: HTMLElement | null,
+  onTap?: () => void,
+  dragTarget: () => HTMLElement | null = () => grip,
+) {
   if (!grip) return
   const start = (down: TouchEvent) => {
     down.preventDefault()
     const dataTransfer = new DataTransfer()
     const first = down.touches[0]
     let at = first
+    let target: HTMLElement | null = null
     let dragging = false
     let scrolling = false
     // Pixels a millisecond, from the last move.
     let speed = 0
     let lastY = first.clientY
     let lastAt = down.timeStamp
-    const fire = (type: string, target: Element | null) =>
-      target?.dispatchEvent(
-        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientX: at.clientX, clientY: at.clientY }),
-      )
     let scroller = grip.parentElement!
     while (getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement!
+    // ProseMirror resolves drop points inside the text column, so a finger dragging down the margin stays inside it.
+    const body = scroller.querySelector('.editor-body')
+    const box = body?.getBoundingClientRect()
+    const style = body && getComputedStyle(body)
+    const minX = box && style ? box.left + parseFloat(style.paddingLeft) + 4 : -Infinity
+    const maxX = box && style ? box.right - parseFloat(style.paddingRight) - 4 : Infinity
+    const dragX = () => Math.min(Math.max(at.clientX, minX), maxX)
+    const fire = (type: string, to: Element | null) =>
+      to?.dispatchEvent(
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientX: dragX(), clientY: at.clientY }),
+      )
     const fling = () => {
       let then = performance.now()
       const step = (now: number) => {
@@ -185,19 +197,21 @@ export function dragByTouch(grip: HTMLElement | null, onTap?: () => void) {
       const by = depth(box.bottom - at.clientY) - depth(at.clientY - box.top)
       if (by) {
         scroller.scrollTop += by / 4
-        fire('dragover', document.elementFromPoint(at.clientX, at.clientY))
+        fire('dragover', document.elementFromPoint(dragX(), at.clientY))
       }
       requestAnimationFrame(scrollNearEdge)
     }
     const lift = setTimeout(() => {
+      target = dragTarget()
+      if (!target) return
       dragging = true
-      fire('dragstart', grip)
+      fire('dragstart', target)
       scrollNearEdge()
     }, HOLD_MS)
     const move = (e: TouchEvent) => {
       e.preventDefault()
       at = e.touches[0]
-      if (dragging) return fire('dragover', document.elementFromPoint(at.clientX, at.clientY))
+      if (dragging) return fire('dragover', document.elementFromPoint(dragX(), at.clientY))
       // A finger drifts a few pixels during a tap.
       if (!scrolling && Math.hypot(at.clientX - first.clientX, at.clientY - first.clientY) < 10) return
       scrolling = true
@@ -209,8 +223,8 @@ export function dragByTouch(grip: HTMLElement | null, onTap?: () => void) {
     }
     const end = (e: TouchEvent) => {
       if (dragging) {
-        if (e.type === 'touchend') fire('drop', document.elementFromPoint(at.clientX, at.clientY))
-        fire('dragend', grip)
+        if (e.type === 'touchend') fire('drop', document.elementFromPoint(dragX(), at.clientY))
+        fire('dragend', target)
       } else if (!scrolling && e.type === 'touchend') onTap?.()
       // A finger that stopped before it let go doesn't flick.
       else if (scrolling && e.timeStamp - lastAt < 50) fling()
@@ -322,6 +336,32 @@ function dropLine(view: EditorView, from: number, { pos, zone }: Pick<Drop, 'pos
 
 const held = new PluginKey<number | null>('heldLine')
 
+// The same floating box as a note dragged in the tree. A finger's drag is ours, so the box follows it a row above
+// the finger, keeping the landing place in sight. A pointer's is the browser's, which takes a picture of the box.
+function showGhost(e: DragEvent, row: DOMRect, text: string) {
+  const ghost = document.createElement('div')
+  ghost.className = 'line-ghost pointer-events-none fixed z-50 truncate border-2 border-border bg-surface px-3 py-2 font-medium'
+  ghost.textContent = text
+  ghost.style.width = `${row.width}px`
+  document.body.append(ghost)
+  const x = e.clientX - row.left
+  const y = e.clientY - row.top + (e.isTrusted ? 0 : 48)
+  const follow = (move: DragEvent) => {
+    ghost.style.left = `${move.clientX - x}px`
+    ghost.style.top = `${move.clientY - y}px`
+  }
+  follow(e)
+  if (!e.isTrusted) document.addEventListener('dragover', follow)
+  else {
+    e.dataTransfer?.setDragImage(ghost, x, y)
+    requestAnimationFrame(() => (ghost.hidden = true))
+  }
+  return () => {
+    ghost.remove()
+    document.removeEventListener('dragover', follow)
+  }
+}
+
 // Every list line has a grip in the margin, shown all the time on a touch screen and for the line under the pointer
 // otherwise. Dragging it moves the line with what is nested under it. A drag looks like one in the tree: the line
 // rides as a box with its text, its place stays dimmed, the line it goes into is outlined, and a mark shows where it
@@ -337,11 +377,6 @@ export const LineGrips = Extension.create({
     const into = document.createElement('div')
     into.className = 'line-into'
     into.hidden = true
-    // The same box as a note dragged in the tree.
-    const ghost = document.createElement('div')
-    ghost.className = 'line-ghost pointer-events-none fixed z-50 truncate border-2 border-border bg-surface px-3 py-2 font-medium'
-    ghost.hidden = true
-    let follow: ((e: DragEvent) => void) | null = null
     const show = (drop: Drop | null | undefined) => {
       mark.hidden = drop?.top == null
       into.hidden = !drop?.into
@@ -371,37 +406,30 @@ export const LineGrips = Extension.create({
         const pos = getPos()
         return pos == null ? undefined : pos - 1
       }
-      // A thumb that misses a checkbox mostly lands on its grip.
-      dragByTouch(el, () => el.closest('li')!.querySelector<HTMLInputElement>(':scope > label > input')?.click())
+      // On a task, a thumb that misses the checkbox mostly lands on its grip; on bullets and numbered lines it folds.
+      dragByTouch(el, () => {
+        const li = el.closest('li')!
+        ;(
+          li.querySelector<HTMLInputElement>(':scope > label > input') ??
+          li.querySelector<HTMLElement>(':scope > .line-fold')
+        )?.click()
+      })
+      let hideGhost: (() => void) | null = null
       // The editor drags whatever is selected, so the line becomes the selection.
       el.addEventListener('dragstart', (e) => {
         const at = line()
         if (at == null) return
         view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)).setMeta(held, at))
         dragged = line
-        const row = el.closest('li')!.getBoundingClientRect()
-        ghost.textContent = view.state.doc.nodeAt(at)!.firstChild!.textContent
-        ghost.style.width = `${row.width}px`
-        ghost.hidden = false
-        // A finger's drag is ours, so the box follows it a row above the finger, keeping the line it would land
-        // on in sight. A pointer's is the browser's, which takes a picture of the box.
-        const x = e.clientX - row.left
-        const y = e.clientY - row.top + (e.isTrusted ? 0 : 48)
-        follow = (move) => {
-          ghost.style.left = `${move.clientX - x}px`
-          ghost.style.top = `${move.clientY - y}px`
-        }
-        follow(e)
-        if (!e.isTrusted) return document.addEventListener('dragover', follow)
-        e.dataTransfer?.setDragImage(ghost, x, y)
-        requestAnimationFrame(() => (ghost.hidden = true))
+        hideGhost?.()
+        hideGhost = showGhost(e, el.closest('li')!.getBoundingClientRect(), view.state.doc.nodeAt(at)!.firstChild!.textContent)
       })
       el.addEventListener('dragend', () => {
         dragged = null
         show(null)
         if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(held, null))
-        ghost.hidden = true
-        if (follow) document.removeEventListener('dragover', follow)
+        hideGhost?.()
+        hideGhost = null
       })
       return el
     }
@@ -418,12 +446,10 @@ export const LineGrips = Extension.create({
         },
         view: (view) => {
           view.dom.parentElement!.append(mark, into)
-          document.body.append(ghost)
           return {
             destroy: () => {
               mark.remove()
               into.remove()
-              ghost.remove()
             },
           }
         },
@@ -1232,11 +1258,42 @@ export const FoldLines = (note: string) =>
         el.ariaLabel = el.title = open ? 'Collapse' : 'Expand'
         el.ariaExpanded = String(open)
         el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${open ? CHEVRON_DOWN : CHEVRON_RIGHT}"/></svg>`
-        // The cursor and the keyboard stay where they were.
-        el.addEventListener('mousedown', (e) => e.preventDefault())
-        el.addEventListener('click', () => {
+        const fold = () => {
           const pos = getPos()
           if (pos != null) toggle(note, view, pos - 1)
+        }
+        // The cursor and the keyboard stay where they were.
+        el.addEventListener('mousedown', (e) => e.preventDefault())
+        el.addEventListener('click', fold)
+        // Holding a chevron lifts its line or heading, so the whole left margin drags on a touch screen.
+        dragByTouch(el, fold, () =>
+          view.editable ? (el.parentElement?.querySelector<HTMLElement>(':scope > .line-grip') ?? el) : null,
+        )
+        let hideGhost: (() => void) | null = null
+        el.addEventListener('dragstart', (e) => {
+          const pos = getPos()
+          if (pos == null) return
+          const at = pos - 1
+          const { doc } = view.state
+          const node = doc.nodeAt(at)
+          if (!node || !headingLevel(node)) return
+          e.stopPropagation()
+          const range = foldedLines.getState(view.state)!.has(node.attrs.id) && hides(doc, at)
+          const selection = range ? NodeRangeSelection.create(doc, at, range.to) : NodeSelection.create(doc, at)
+          view.dragging = {
+            slice: selection.content(),
+            move: true,
+            node: selection instanceof NodeSelection ? selection : undefined,
+          } as typeof view.dragging
+          view.dispatch(view.state.tr.setSelection(selection).setMeta(held, at))
+          hideGhost?.()
+          hideGhost = showGhost(e, (view.nodeDOM(at) as HTMLElement).getBoundingClientRect(), node.textContent)
+        })
+        el.addEventListener('dragend', () => {
+          if (!hideGhost) return
+          hideGhost()
+          hideGhost = null
+          if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(held, null))
         })
         return el
       }
@@ -1270,19 +1327,38 @@ export const FoldLines = (note: string) =>
             }
             folds().observe(changed)
             // The floating handle has selected the heading by now, and a folded one takes its section along.
+            let hideGhost: (() => void) | null = null
             const dragSection = (e: DragEvent) => {
+              if (!(e.target as Element).closest('.drag-handle')) return
               const { selection, doc } = view.state
-              const range = (e.target as Element).closest('.drag-handle') && hides(doc, selection.from)
-              if (!range || !foldedLines.getState(view.state)!.has(doc.nodeAt(selection.from)!.attrs.id)) return
-              const whole = NodeRangeSelection.create(doc, selection.from, range.to)
-              view.dragging = { slice: whole.content(), move: true }
-              view.dispatch(view.state.tr.setSelection(whole))
+              const range = hides(doc, selection.from)
+              if (range && foldedLines.getState(view.state)!.has(doc.nodeAt(selection.from)!.attrs.id)) {
+                const whole = NodeRangeSelection.create(doc, selection.from, range.to)
+                view.dragging = { slice: whole.content(), move: true }
+                view.dispatch(view.state.tr.setSelection(whole))
+              }
+              if (e.isTrusted) return
+              const node = doc.nodeAt(selection.from)
+              const dom = node && view.nodeDOM(selection.from)
+              if (!node || !(dom instanceof HTMLElement)) return
+              view.dispatch(view.state.tr.setMeta(held, selection.from))
+              hideGhost?.()
+              hideGhost = showGhost(e, dom.getBoundingClientRect(), node.textContent)
+            }
+            const endSection = () => {
+              if (!hideGhost) return
+              hideGhost()
+              hideGhost = null
+              if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(held, null))
             }
             document.addEventListener('dragstart', dragSection)
+            document.addEventListener('dragend', endSection)
             return {
               destroy: () => {
                 folds().unobserve(changed)
                 document.removeEventListener('dragstart', dragSection)
+                document.removeEventListener('dragend', endSection)
+                hideGhost?.()
               },
             }
           },
@@ -1295,7 +1371,7 @@ export const FoldLines = (note: string) =>
                   side: -2,
                   key: open ? 'collapse' : 'expand',
                   ignoreSelection: true,
-                  stopEvent: () => true,
+                  stopEvent: (e) => !(e instanceof DragEvent),
                 })
               state.doc.descendants((node, pos) => {
                 if (!isLine(node) || !hasNested(node)) return

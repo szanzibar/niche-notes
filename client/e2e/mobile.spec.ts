@@ -315,4 +315,16 @@ test('on a phone, a list line shows its grip only while the selection is on it, 
 
   await grips.last().tap()
   await expect(page.getByRole('checkbox', { name: 'Task item checkbox for Three' })).toBeChecked()
+
+  // On a bullet list, tapping the grip folds nested lines instead of ticking.
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('- Group')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('Nested')
+  const group = page.locator('.editor-body li', { has: page.locator('p:text-is("Group")') }).last()
+  const groupGrip = (await group.locator('.line-grip').first().boundingBox())!
+  await page.touchscreen.tap(groupGrip.x + groupGrip.width - 8, groupGrip.y + groupGrip.height / 2)
+  await expect(page.locator('.editor-body li p').getByText('Nested', { exact: true })).toBeHidden()
 })
