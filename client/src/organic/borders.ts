@@ -80,7 +80,7 @@ function drawing(el: HTMLElement, spec: Spec, key: string, w: number, h: number)
 function draw(el: HTMLElement) {
   const target = TARGETS.find(([selector]) => el.matches(selector))
   const w = el.offsetWidth
-  const h = el.offsetHeight
+  const h = el.matches('[data-window]') ? el.scrollHeight : el.offsetHeight
   if (!target || !w || !h) return
   const spec = target[1](el)
   const key = el.dataset.id ?? el.getAttribute('aria-label') ?? el.textContent.slice(0, 40)

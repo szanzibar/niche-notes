@@ -74,16 +74,12 @@ html[data-look="organic"] [data-sk]::after {
 /* Each kind draws only the layers it has, since an empty mask still leaves a hairline in Chrome. */
 html[data-look="organic"] [data-sk="side"]::before,
 html[data-look="organic"] [data-sk="blob"]::after { display: none; }
-/* A window that scrolls keeps its drawing in view. */
+/* A window that scrolls is drawn as tall as its content, so its edges run the whole way as it scrolls. */
 html[data-look="organic"] [data-window][data-sk]::before,
 html[data-look="organic"] [data-window][data-sk]::after {
-  position: sticky;
-  inset: auto;
-  top: 0;
-  display: block;
+  inset: 0 auto auto 0;
   width: 100%;
   height: var(--sk-h);
-  margin-bottom: calc(var(--sk-h) * -1);
 }
 /* A bar's twigs and leaves are a plain picture reaching past the bar, behind its line. */
 html[data-look="organic"] :is([data-sk="under"], [data-sk="over"])::before {
@@ -110,6 +106,7 @@ html[data-look="organic"] aside > section > p { color: var(--ink-muted); }
 html[data-look="organic"] [data-toolbar] { background: transparent; }
 html[data-look="organic"] [data-toolbar] > div:not([data-popover]) { border: 0; }
 html[data-look="organic"] [data-section-head] { border: 0; }
+html[data-look="organic"] [data-tabs] { border: 0; background: transparent; }
 html[data-look="organic"] aside nav section { border: 0; }
 
 /* ---- Rows ---- */
@@ -157,6 +154,8 @@ html[data-look="organic"] .note-header {
   font-weight: 700;
 }
 html[data-look="organic"] .note-header :is(input, [data-title]) { font-size: 1.5rem; font-variation-settings: var(--hand-axes); }
+html[data-look="organic"] [data-window] [data-titlebar] { font-variation-settings: var(--hand-axes); }
+html[data-look="organic"] [data-window] [data-titlebar] [role="heading"], html[data-look="organic"] [data-window] [data-titlebar] h2 { font-size: 1.5rem; }
 html[data-look="organic"] [data-body] { background: transparent; color: var(--ink); }
 html[data-look="organic"] .editor-body { font-variation-settings: var(--calm-axes); line-height: 1.55; }
 html[data-look="organic"] .editor-body :is(h1, h2, h3) { font-weight: 700; }
@@ -232,6 +231,25 @@ html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checke
   -webkit-mask: var(--sk-leaf) 24% 0 / 0.9em 0.75em no-repeat, var(--sk-leaf) 68% 0 / 0.9em 0.75em no-repeat;
   pointer-events: none;
 }
+
+/* A line's date, person and count follow its text inline instead of in grid columns, so the text keeps its width
+   beside the plant and the chips wrap with it. Nested lines go below, as blocks. */
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) {
+  display: block;
+  padding-left: calc(1.35rem + 0.6rem);
+}
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > label {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > p:first-of-type { display: inline; }
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > :is(.due-chip, .person-chip, .task-count)[data-label] {
+  display: inline-block;
+  margin: 0 0 0 0.6rem;
+  vertical-align: 0.1em;
+}
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"]:is([data-due], [data-typed], [data-assignee], [data-count]) > div > p:first-of-type::after { display: none; }
 
 /* ---- The plant ---- */
 

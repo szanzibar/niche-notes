@@ -124,6 +124,32 @@ test('the plant is Organic only, and its setting shows only there', async ({ bro
   await expect(plant(page)).toHaveCount(0)
 })
 
+test('a dated line beside the plant keeps its text wide, with the date after it', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  const line = 'Pick up the photo prints from the pharmacy counter and the good sponges with the scrubby green side tomorrow'
+  await taskNote(page, 'Errands', Array(12).fill(line))
+  await chooseTheme(page, 'Organic')
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(plant(page)).toBeVisible()
+  const area = (await plant(page).boundingBox())!
+  await page.locator('[data-body]').evaluate((el) => (el.scrollTop = (el.scrollHeight - el.clientHeight) / 2))
+  await expect
+    .poll(async () => {
+      const beside = await page.locator('.editor-body > ul > li').evaluateAll(
+        (lis, plantArea) =>
+          lis
+            .filter((li) => {
+              const box = li.getBoundingClientRect()
+              return box.bottom > plantArea.y && box.top < plantArea.y + plantArea.height
+            })
+            .map((li) => li.querySelector('p')!.getBoundingClientRect().width),
+        area,
+      )
+      return beside.length > 0 && Math.min(...beside) > 120
+    })
+    .toBe(true)
+})
+
 test('a long task line beside the plant wraps narrower than the same line above it', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await page.setViewportSize({ width: 1100, height: 700 })
