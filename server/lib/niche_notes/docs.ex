@@ -160,11 +160,11 @@ defmodule NicheNotes.Docs do
   # one note's lines with blank lines kept except at either end. A note the user can no longer open, or that is in
   # the trash, is gone.
   def widget(user_id, user_id) do
-    {nodes, _settings} = tree(user_id)
+    {nodes, settings} = tree(user_id)
     children = Enum.group_by(nodes, fn {_id, node} -> node["parent"] end)
     rows = tree_rows(children, MapSet.new(note_ids(user_id)), nil, 0, false)
     top = List.first(rows)
-    {:ok, Map.merge(%{title: "Notes", rows: rows}, theme(nodes, top && top.note))}
+    {:ok, Map.merge(%{title: "Notes", rows: rows}, theme(nodes, settings, top && top.note))}
   end
 
   def widget(doc_id, user_id) do
@@ -182,8 +182,8 @@ defmodule NicheNotes.Docs do
         |> Enum.drop_while(blank?)
         |> Enum.reverse()
 
-      {nodes, _settings} = tree(user_id)
-      {:ok, Map.merge(%{title: title, rows: rows}, theme(nodes, doc_id))}
+      {nodes, settings} = tree(user_id)
+      {:ok, Map.merge(%{title: title, rows: rows}, theme(nodes, settings, doc_id))}
     else
       _ -> :error
     end
@@ -214,7 +214,7 @@ defmodule NicheNotes.Docs do
 
     Map.merge(
       %{rows: rows, collapsed: settings["dueCollapsed"] || []},
-      theme(nodes, top && top.note)
+      theme(nodes, settings, top && top.note)
     )
   end
 
@@ -307,15 +307,16 @@ defmodule NicheNotes.Docs do
     {"#5FE0BF", "#111111"}
   ]
 
-  # The note's color and the text on it, as the app's `noteTheme` picks them for this user, or coral when empty.
-  defp theme(_nodes, nil) do
+  # The note's color and the text on it, as the app's `noteTheme` picks them for this user, or coral when empty, and
+  # the look the user picked.
+  defp theme(_nodes, settings, nil) do
     {color, ink} = hd(@themes)
-    %{color: color, ink: ink}
+    %{color: color, ink: ink, look: settings["look"]}
   end
 
-  defp theme(nodes, doc_id) do
+  defp theme(nodes, settings, doc_id) do
     {color, ink} = List.keyfind(@themes, nodes[doc_id]["color"], 0) || default_theme(doc_id)
-    %{color: color, ink: ink}
+    %{color: color, ink: ink, look: settings["look"]}
   end
 
   # The same 32-bit string hash the app picks by.

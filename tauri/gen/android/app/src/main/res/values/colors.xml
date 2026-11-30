@@ -8,4 +8,18 @@
     <color name="widget_surface">#FFFFFF</color>
     <color name="widget_ink">#111111</color>
     <color name="widget_muted">#555555</color>
+    <color name="retro_face">#DDDDDD</color>
+    <color name="retro_hi">#FFFFFF</color>
+    <color name="retro_lt">#EEEEEE</color>
+    <color name="retro_sh">#9A9A9A</color>
+    <color name="retro_dk">#262626</color>
+    <color name="retro_field">#FFFFFF</color>
+    <color name="retro_ink">#000000</color>
+    <color name="retro_muted">#3F3F3F</color>
+    <color name="retro_late">#A00000</color>
+    <color name="organic_paper">#FDF6EC</color>
+    <color name="organic_ink">#2B2420</color>
+    <color name="organic_muted">#7A6D62</color>
+    <color name="organic_leaf">#5B9A4A</color>
+    <color name="organic_late">#C2412A</color>
 </resources>

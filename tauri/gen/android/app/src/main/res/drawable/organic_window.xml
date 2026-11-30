@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="160dp"
+    android:viewportWidth="100"
+    android:viewportHeight="160">
+    <path
+        android:fillColor="@color/organic_paper"
+        android:pathData="M2.0,1.7L11.4,1.6L20.3,2.0L28.6,2.2L37.6,2.1L46.6,1.6L56.1,2.7L64.7,1.8L74.4,2.8L83.3,2.1L92.9,1.6L98.3,1.9L97.3,10.7L97.5,20.6L97.4,29.3L98.0,38.0L97.9,46.6L97.2,55.8L98.1,65.1L97.5,74.3L97.7,82.9L98.2,92.5L97.4,101.3L97.8,110.7L98.1,118.9L98.5,127.7L97.7,137.6L97.3,146.2L97.2,155.4L98.2,157.9L89.3,157.5L80.1,157.9L70.9,157.7L62.3,158.4L52.8,158.0L43.2,158.1L35.0,158.5L26.3,157.5L16.6,158.0L7.1,157.7L1.7,157.3L1.6,149.2L1.7,139.4L2.0,131.3L1.6,121.7L2.3,113.3L2.6,104.3L1.9,94.7L2.0,86.3L2.8,76.3L1.7,67.4L1.8,58.8L2.3,49.5L1.5,40.7L2.0,31.9L2.8,23.1L2.2,14.0L2.4,4.2z"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.1"
+        android:strokeColor="@color/organic_ink" />
+</vector>

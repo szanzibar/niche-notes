@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="14dp"
+    android:height="14dp"
+    android:viewportWidth="14"
+    android:viewportHeight="14">
+    <path
+        android:fillColor="@color/retro_field"
+        android:pathData="M0,0h14v14h-14z" />
+    <path
+        android:fillColor="@color/retro_sh"
+        android:pathData="M1,1h12v2h-12zM1,3h2v8h-2z" />
+    <path
+        android:fillColor="@color/retro_ink"
+        android:fillType="evenOdd"
+        android:pathData="M0,0h14v14h-14zM1,1v12h12v-12z" />
+</vector>

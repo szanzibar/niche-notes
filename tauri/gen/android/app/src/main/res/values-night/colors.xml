@@ -4,4 +4,18 @@
     <color name="widget_surface">#1E1E1E</color>
     <color name="widget_ink">#F2F2EE</color>
     <color name="widget_muted">#A6A6A0</color>
+    <color name="retro_face">#45474C</color>
+    <color name="retro_hi">#6F737B</color>
+    <color name="retro_lt">#55585E</color>
+    <color name="retro_sh">#2A2C30</color>
+    <color name="retro_dk">#0D0E10</color>
+    <color name="retro_field">#202125</color>
+    <color name="retro_ink">#ECEBE4</color>
+    <color name="retro_muted">#B5B4AC</color>
+    <color name="retro_late">#FF7A6B</color>
+    <color name="organic_paper">#2E2622</color>
+    <color name="organic_ink">#F1E8DC</color>
+    <color name="organic_muted">#B3A595</color>
+    <color name="organic_leaf">#7FBF6A</color>
+    <color name="organic_late">#E8836F</color>
 </resources>

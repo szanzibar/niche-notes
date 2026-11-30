@@ -43,7 +43,7 @@ public class DueWidget extends NoteWidget {
     // Each line under its note, in a section for when it is due on this phone, the note with the earliest line first.
     // The phone's own date picks the section, so lines move on at midnight even offline.
     static void lines(Context context, int widget, JSONArray rows, RemoteViews.RemoteCollectionItems.Builder items,
-            float font) throws JSONException {
+            float font, Look look) throws JSONException {
         LocalDate today = LocalDate.now();
         List<String> folded = folded(context, widget);
         List<Map<String, List<JSONObject>>> sections = new ArrayList<>();
@@ -61,7 +61,7 @@ public class DueWidget extends NoteWidget {
             Map<String, List<JSONObject>> notes = sections.get(s);
             if (notes.isEmpty()) continue;
             boolean collapsed = folded.contains(SECTIONS[s]);
-            RemoteViews section = new RemoteViews(app, R.layout.widget_section);
+            RemoteViews section = new RemoteViews(app, look.section);
             section.setViewVisibility(R.id.rule, id == 0 ? View.GONE : View.VISIBLE);
             section.setTextViewText(R.id.label, (collapsed ? "▶ " : "▼ ") + SECTIONS[s] + " "
                     + notes.values().stream().mapToInt(List::size).sum());
@@ -73,7 +73,7 @@ public class DueWidget extends NoteWidget {
 
             for (List<JSONObject> lines : notes.values()) {
                 String note = lines.get(0).getString("note");
-                RemoteViews title = new RemoteViews(app, R.layout.widget_line);
+                RemoteViews title = new RemoteViews(app, look.line);
                 title.setViewVisibility(R.id.box, View.GONE);
                 title.setTextViewText(R.id.line, lines.get(0).getString("title"));
                 title.setTextViewTextSize(R.id.line, TypedValue.COMPLEX_UNIT_DIP, 15 * font);
@@ -86,14 +86,14 @@ public class DueWidget extends NoteWidget {
                     boolean late = due.contains("T")
                             ? LocalDateTime.parse(due).isBefore(LocalDateTime.now())
                             : LocalDate.parse(due).isBefore(today);
-                    RemoteViews item = new RemoteViews(app, R.layout.widget_due_line);
+                    RemoteViews item = new RemoteViews(app, look.dueLine);
                     item.setImageViewResource(R.id.box,
-                            line.optBoolean("ticked") ? R.drawable.widget_checked : R.drawable.widget_unchecked);
+                            line.optBoolean("ticked") ? look.checked : look.unchecked);
                     item.setTextViewText(R.id.line, text);
                     item.setTextViewTextSize(R.id.line, TypedValue.COMPLEX_UNIT_DIP, 15 * font);
                     item.setTextViewText(R.id.date, label(context, due, today));
                     item.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_DIP, 12 * font);
-                    item.setTextColor(R.id.date, context.getColor(late ? R.color.widget_ink : R.color.widget_muted));
+                    item.setTextColor(R.id.date, context.getColor(late ? look.late : look.muted));
                     int at = line.optInt("at");
                     item.setOnClickFillInIntent(R.id.row,
                             new Intent().putExtra("note", note).putExtra(MainActivity.LINE, text).putExtra(MainActivity.AT, at));

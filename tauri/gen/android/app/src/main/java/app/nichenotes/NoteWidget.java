@@ -38,6 +38,32 @@ import org.json.JSONObject;
 public class NoteWidget extends AppWidgetProvider {
     static final String REFRESH = "app.nichenotes.REFRESH";
 
+    // The layouts, box drawables and date colors of a person's look, which the server sends with the note's color.
+    static class Look {
+        final int widget, line, dueLine, section, unchecked, checked, muted, late;
+
+        Look(int widget, int line, int dueLine, int section, int unchecked, int checked, int muted, int late) {
+            this.widget = widget;
+            this.line = line;
+            this.dueLine = dueLine;
+            this.section = section;
+            this.unchecked = unchecked;
+            this.checked = checked;
+            this.muted = muted;
+            this.late = late;
+        }
+    }
+
+    static final Look CONFETTI = new Look(R.layout.widget, R.layout.widget_line, R.layout.widget_due_line,
+            R.layout.widget_section, R.drawable.widget_unchecked, R.drawable.widget_checked, R.color.widget_muted,
+            R.color.widget_ink);
+    static final Look RETRO = new Look(R.layout.widget_retro, R.layout.widget_line, R.layout.widget_due_line_retro,
+            R.layout.widget_section_retro, R.drawable.retro_unchecked, R.drawable.retro_checked, R.color.retro_muted,
+            R.color.retro_late);
+    static final Look ORGANIC = new Look(R.layout.widget_organic, R.layout.widget_line_organic,
+            R.layout.widget_due_line_organic, R.layout.widget_section_organic, R.drawable.organic_unchecked,
+            R.drawable.organic_checked, R.color.organic_muted, R.color.organic_late);
+
     static SharedPreferences picks(Context context) {
         return context.getSharedPreferences("widgets", Context.MODE_PRIVATE);
     }
@@ -67,7 +93,7 @@ public class NoteWidget extends AppWidgetProvider {
 
     static SharedPreferences.Editor forget(SharedPreferences.Editor editor, int widget) {
         return editor.remove("note." + widget).remove("title." + widget).remove("token." + widget)
-                .remove("rows." + widget).remove("color." + widget).remove("ink." + widget).remove("collapsed." + widget);
+                .remove("rows." + widget).remove("color." + widget).remove("ink." + widget).remove("look." + widget).remove("collapsed." + widget);
     }
 
     static boolean is(Context context, int widget, Class<? extends NoteWidget> kind) {
@@ -84,13 +110,20 @@ public class NoteWidget extends AppWidgetProvider {
         SharedPreferences picks = picks(context);
         String note = picks.getString("note." + widget, null);
         boolean due = is(context, widget, DueWidget.class);
-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget);
+        String named = picks.getString("look." + widget, "");
+        Look look = named.equals("retro") ? RETRO : named.equals("organic") ? ORGANIC : CONFETTI;
+        RemoteViews views = new RemoteViews(context.getPackageName(), look.widget);
         // Sizes in dp, scaled by the font size setting here, since a home screen's first draw can turn sp into text
         // a third bigger than its later draws.
         float font = context.getResources().getConfiguration().fontScale;
         views.setTextViewTextSize(R.id.title, TypedValue.COMPLEX_UNIT_DIP, 17 * font);
         int ink = picks.getInt("ink." + widget, context.getColor(R.color.on_accent));
-        views.setInt(R.id.header, "setBackgroundColor", picks.getInt("color." + widget, context.getColor(R.color.accent)));
+        int color = picks.getInt("color." + widget, context.getColor(R.color.accent));
+        // Retro's title sits on the window rather than on the color.
+        if (look == RETRO) ink = context.getColor(R.color.retro_ink);
+        if (look == CONFETTI) views.setInt(R.id.header, "setBackgroundColor", color);
+        else views.setInt(R.id.color, "setColorFilter", color);
+        if (look == ORGANIC) views.setViewVisibility(R.id.sprout, due ? View.GONE : View.VISIBLE);
         views.setTextColor(R.id.title, ink);
         views.setInt(R.id.refresh, "setColorFilter", ink);
         views.setTextViewText(R.id.title, due ? context.getString(R.string.due_widget)
@@ -111,11 +144,11 @@ public class NoteWidget extends AppWidgetProvider {
         try {
             JSONArray rows = new JSONArray(picks.getString("rows." + widget, "[]"));
             if (due) {
-                DueWidget.lines(context, widget, rows, items, font);
+                DueWidget.lines(context, widget, rows, items, font, look);
             } else {
                 for (int i = 0; i < rows.length(); i++) {
                     JSONObject row = rows.getJSONObject(i);
-                    RemoteViews item = new RemoteViews(context.getPackageName(), R.layout.widget_line);
+                    RemoteViews item = new RemoteViews(context.getPackageName(), look.line);
                     SpannableString line = new SpannableString(row.getString("line"));
                     // Headings are bold, and the first two levels a little bigger, like in the note.
                     int level = row.optInt("heading");
@@ -129,7 +162,7 @@ public class NoteWidget extends AppWidgetProvider {
                     boolean box = row.has("checked");
                     item.setViewVisibility(R.id.box, box ? View.VISIBLE : View.GONE);
                     item.setImageViewResource(R.id.box,
-                            row.optBoolean("checked") ? R.drawable.widget_checked : R.drawable.widget_unchecked);
+                            row.optBoolean("checked") ? look.checked : look.unchecked);
                     item.setViewLayoutMargin(R.id.box, RemoteViews.MARGIN_START, indent, TypedValue.COMPLEX_UNIT_DIP);
                     item.setViewLayoutMargin(R.id.line, RemoteViews.MARGIN_START, box ? 0 : indent,
                             TypedValue.COMPLEX_UNIT_DIP);
@@ -183,6 +216,7 @@ public class NoteWidget extends AppWidgetProvider {
                             .putString("rows." + widget, read.getJSONArray("rows").toString())
                             .putInt("color." + widget, Color.parseColor(read.getString("color")))
                             .putInt("ink." + widget, Color.parseColor(read.getString("ink")))
+                            .putString("look." + widget, read.optString("look"))
                             .apply();
                 } else if (status == 401 || status == 404) {
                     // Deleted or no longer shared, so the widget offers the picker again. Signed out, a Due widget empties.

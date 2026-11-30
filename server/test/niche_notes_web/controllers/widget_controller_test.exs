@@ -240,6 +240,20 @@ defmodule NicheNotesWeb.WidgetControllerTest do
     assert colors.(me.id) == %{"color" => "#FFD23F", "ink" => "#111111"}
   end
 
+  test "every widget carries the look its user picked", %{conn: conn, me: me, note: note} do
+    start_supervised!(NicheNotes.Reminders)
+    {:ok, _} = Docs.open(me.id, me.id)
+    due = fn -> json_response(get(conn, "/api/widget/due?today=2026-11-21"), 200)["look"] end
+
+    assert json_response(read(token(conn, note)), 200)["look"] == nil
+    assert due.() == nil
+
+    edit!(me.id, &Yex.Map.set(Yex.Doc.get_map(&1, "settings"), "look", "retro"))
+
+    assert json_response(read(token(conn, note)), 200)["look"] == "retro"
+    assert due.() == "retro"
+  end
+
   test "the user's own tree reads as their notes, the way their tree draws them", %{
     conn: conn,
     me: me,
@@ -385,6 +399,7 @@ defmodule NicheNotesWeb.WidgetControllerTest do
     assert json_response(get(conn, "/api/widget/due?today=2026-11-21"), 200) == %{
              "color" => "#6CC6FF",
              "ink" => "#111111",
+             "look" => nil,
              "collapsed" => [],
              "rows" => [
                %{
