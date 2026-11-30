@@ -328,7 +328,7 @@ html[data-look="retro"] [data-row] [data-name] {
 html[data-look="retro"] [data-row] .note-ink { color: var(--ink); }
 html[data-look="retro"] li[data-row][aria-selected="true"] { outline: 1px dotted var(--ink); outline-offset: -2px; }
 /* The matched text starts under the title, past the bitmap and its gap. */
-html[data-look="retro"] li[data-row] > button > span.truncate { padding-left: calc(16px + 0.5rem + 3px); }
+html[data-look="retro"] li[data-row] > button > span.truncate { padding-left: calc(24px + 0.5rem + 3px); }
 html[data-look="retro"] [data-row] .text-xs { font-size: 0.85em; }
 html[data-look="retro"] [data-row][data-active] [class*="text-on-accent"] { color: var(--ink-muted); }
 /* The open note's title takes the note's color, and nothing else on its row. */
