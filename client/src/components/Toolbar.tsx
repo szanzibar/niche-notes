@@ -175,7 +175,8 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   const setRule = (next: Rule | null) => {
     if (!next) return due && setDue(due, null)
     const repeat = formatRule(next)
-    setDue(onRule(due ?? inDays(0), repeat), repeat)
+    const first = onRule(due ?? inDays(0), repeat)
+    setDue(first, ruleOn(repeat, first))
   }
   const start = parseDay(day || inDays(0))
   const weekday = DAYS[start.getDay()]

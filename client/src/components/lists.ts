@@ -537,8 +537,7 @@ function typedIn($pos: ResolvedPos): TypedWords[] {
   if ($pos.depth < 2 || $pos.node(-1).type.name !== 'taskItem' || $pos.index(-1) !== 0) return []
   // Each thing that isn't text counts as one letter, so the words sit where the note has them.
   const text = $pos.parent.textBetween(0, $pos.parent.content.size, undefined, '\ufffc')
-  const repeating = Boolean(parseRule($pos.node(-1).attrs.repeat))
-  return typedDates(text, undefined, repeating).map((typed) => ({
+  return typedDates(text).map((typed) => ({
     ...typed,
     from: $pos.start() + typed.from,
     to: $pos.start() + typed.to,

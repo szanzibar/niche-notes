@@ -793,7 +793,7 @@ test('typed words read as the dates they say', () => {
   })
   expect(read('call bank tomorrow', { due: '2026-12-01T08:00' })).toEqual({ words: 'tomorrow', due: '2026-11-17T08:00', repeat: null })
 
-  // A repeat can end on a date, either typed with the repeat or added onto a line that already repeats.
+  // A repeat can end on a date typed with the repeat.
   expect(read('take pills every day until dec 31')).toEqual({
     words: 'every day until dec 31',
     due: '2026-11-16',
@@ -824,12 +824,29 @@ test('typed words read as the dates they say', () => {
     due: '2026-11-16T21:00',
     repeat: `${daily};UNTIL=20271231`,
   })
-  const [untilOnly] = typedDates('take pills until tomorrow', now, true)
-  expect({ words: 'take pills until tomorrow'.slice(untilOnly.from, untilOnly.to), ...withTyped({ due: '2026-11-16', repeat: daily }, untilOnly, now) }).toEqual({
-    words: 'until tomorrow',
-    due: '2026-11-16',
-    repeat: `${daily};UNTIL=20261117`,
+  expect(read('every friday until jan 1 2027')).toEqual({
+    words: 'every friday until jan 1 2027',
+    due: '2026-11-20',
+    repeat: 'FREQ=WEEKLY;BYDAY=FR;UNTIL=20270101',
   })
+  // An end date before the line's first day moves up to it, so the line's date is still one of the rule's days.
+  expect(read('every friday until nov 18', { due: '2026-11-19' })).toEqual({
+    words: 'every friday until nov 18',
+    due: '2026-11-20',
+    repeat: 'FREQ=WEEKLY;BYDAY=FR;UNTIL=20261120',
+  })
+
+  // Until only ends a repeat, so anywhere else the day after it dates the line.
+  expect(read('pay rent until friday')).toEqual({ words: 'friday', due: '2026-11-20', repeat: null })
+  expect(read('wait until tomorrow')).toEqual({ words: 'tomorrow', due: '2026-11-17', repeat: null })
+
+  // A time without a colon needs its "at", and a year is 20 and two digits straight after the day.
+  expect(read('call tomorrow at 1830')).toEqual({ words: 'tomorrow at 1830', due: '2026-11-17T18:30', repeat: null })
+  expect(read('flight dec 4 at 1730')).toEqual({ words: 'dec 4 at 1730', due: '2026-12-04T17:30', repeat: null })
+  expect(read('call at 930')).toEqual({ words: 'at 930', due: '2026-11-17T09:30', repeat: null })
+  expect(read('visa jan 7 2026 at 2025')).toEqual({ words: 'jan 7 2026 at 2025', due: '2026-01-07T20:25', repeat: null })
+  expect(read('meet nov 20 1800')).toEqual({ words: 'nov 20', due: '2026-11-20', repeat: null })
+  expect(read('dentist friday 1830')).toEqual({ words: 'friday', due: '2026-11-20', repeat: null })
 
   for (const text of [
     'sun cream',
@@ -839,11 +856,9 @@ test('typed words read as the dates they say', () => {
     'feb 30',
     'every other day',
     'ratio 16:9',
+    'look at 1860',
     'every week on the 1st',
     'every month on the 5th monday',
-    'wait until tomorrow',
-    'open until dec 31',
-    'valid until 2026-12-31',
     'take pills every day until feb 30',
   ]) {
     expect(typedDates(text, now), text).toEqual([])
@@ -885,7 +900,7 @@ test('a repeating line can have an end date, and ticking its last occurrence che
   await expect(box).toBeChecked()
 })
 
-test('typing until sets the end date with a repeat or onto a line that already repeats', async ({ browser }) => {
+test('typing until sets the end date with a repeat, and elsewhere it is plain text', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Health', 'Milk')
   await tool(page, 'Task list').click()
@@ -902,25 +917,23 @@ test('typing until sets the end date with a repeat or onto a line that already r
     `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=${inDays(1).replace(/-/g, '')}`,
   )
 
-  // Standalone until on a line that already repeats.
-  await page.keyboard.type('vitamins every day')
-  await page.keyboard.press('Enter')
-  await expect(line(page, 'vitamins')).toHaveAttribute('data-repeat', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU')
-  await page.locator('.editor-body p').getByText('vitamins', { exact: true }).click()
-  await page.keyboard.press(lineEnd)
-  await page.keyboard.type(` until ${inDays(2)}`)
-  await expect(typed).toHaveText(`until ${inDays(2)}`)
-  await page.keyboard.press('Enter')
-  await expect(line(page, 'vitamins')).toHaveAttribute(
-    'data-repeat',
-    `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=${inDays(2).replace(/-/g, '')}`,
-  )
-
-  // Normal prose without a repeat is left alone.
+  // Until outside a repeat is plain text, so the day after it dates the line.
   await page.keyboard.type('wait until tomorrow')
-  await expect(typed).toHaveCount(0)
+  await expect(typed).toHaveText('tomorrow')
   await page.keyboard.press('Enter')
-  await expect(line(page, 'wait until tomorrow')).not.toHaveAttribute('data-due')
+  await expect(line(page, 'wait until')).toHaveAttribute('data-due', inDays(1))
+})
+
+test('an end date before the line is a repeat day moves up to the first one', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Health', 'Antibiotics')
+  await tool(page, 'Task list').click()
+  await tool(page, 'Date').click()
+  await tool(page, 'Today').click()
+  await tool(page, 'Weekly').click()
+  await page.getByLabel('Until', { exact: true }).fill(inDays(-3))
+  await expect(line(page, 'Antibiotics')).toHaveAttribute('data-repeat', new RegExp(`UNTIL=${inDays(0).replace(/-/g, '')}$`))
+  await expect(line(page, 'Antibiotics')).toHaveAttribute('data-due', inDays(0))
 })
 
 test('ticking a repeating line on its final occurrence in Due checks it off', async ({ browser }) => {
