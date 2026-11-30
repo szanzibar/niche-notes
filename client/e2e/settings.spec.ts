@@ -61,9 +61,16 @@ test('Retro 95 follows the person to every device, with bitmaps for the stripes 
   const plus = page.getByRole('button', { name: 'New note', exact: true }).locator('svg')
   await expect(plus).toHaveAttribute('shape-rendering', 'crispEdges')
   await expect(plus.locator('path')).toHaveAttribute('d', /^M\d+ \d+h1v1h-1z/)
+  await expect(plus).toHaveAttribute('viewBox', '0 0 16 16')
 
-  const other = await signIn(browser, name)
+  // A phone draws its icons at 24 pixels, so they get a square per pixel there too.
+  const phone = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+  const other = await phone.newPage()
+  await other.goto(`/auth/login?as=${name}`)
   await expect.poll(() => look(other)).toBe('retro')
+  const phonePlus = other.getByRole('button', { name: 'New note', exact: true }).locator('svg')
+  await expect(phonePlus).toHaveAttribute('viewBox', '0 0 24 24')
+  expect((await phonePlus.boundingBox())!.width).toBe(24)
 
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Confetti' }).click()

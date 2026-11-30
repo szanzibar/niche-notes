@@ -5,22 +5,25 @@ import { noteTheme, THEMES } from './themes'
 
 const rasters = new Map<string, string>()
 
-// Our 24-unit icons redrawn on a 16-pixel grid, the size of a 1995 toolbar bitmap.
+// One square per CSS pixel, so an icon is as sharp as the text beside it: a 1995 toolbar's 16 pixels on a
+// desktop, and the 24 of its large icons on a phone, which draws them at 24.
+const GRID = matchMedia('(pointer: coarse)').matches ? 24 : 16
+
 function raster(d: string, fill: boolean) {
   const key = `${fill}${d}`
   if (!rasters.has(key)) {
     const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 16
+    canvas.width = canvas.height = GRID
     const g = canvas.getContext('2d', { willReadFrequently: true })!
-    g.scale(16 / 24, 16 / 24)
-    g.lineWidth = 1.7
+    g.scale(GRID / 24, GRID / 24)
+    g.lineWidth = GRID === 24 ? 1.5 : 1.7
     g.lineCap = g.lineJoin = 'round'
     const path = new Path2D(d)
     if (fill) g.fill(path)
     g.stroke(path)
-    const alpha = g.getImageData(0, 0, 16, 16).data
+    const alpha = g.getImageData(0, 0, GRID, GRID).data
     let squares = ''
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (alpha[(y * 16 + x) * 4 + 3] > 100) squares += `M${x} ${y}h1v1h-1z`
+    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) if (alpha[(y * GRID + x) * 4 + 3] > 100) squares += `M${x} ${y}h1v1h-1z`
     rasters.set(key, squares)
   }
   return rasters.get(key)!
@@ -28,7 +31,7 @@ function raster(d: string, fill: boolean) {
 
 export function PixelIcon({ d, fill = false, className, style }: { d: string; fill?: boolean; className: string; style?: CSSProperties }) {
   return (
-    <svg viewBox="0 0 16 16" shapeRendering="crispEdges" className={`px ${className}`} style={style} aria-hidden>
+    <svg viewBox={`0 0 ${GRID} ${GRID}`} shapeRendering="crispEdges" className={`px ${className}`} style={style} aria-hidden>
       <path d={raster(d, fill)} fill="currentColor" />
     </svg>
   )

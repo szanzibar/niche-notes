@@ -64,6 +64,10 @@ html[data-look="retro"] {
     --tick: 14px;
   }
 }
+/* The hand-placed bitmaps keep their 16 pixels on a phone, since 24 would draw each square a pixel and a half. */
+@media (pointer: coarse) {
+  html[data-look="retro"] svg[data-note-bitmap] { width: 16px; height: 16px; }
+}
 
 html[data-look="retro"] body {
   background: var(--desk);
