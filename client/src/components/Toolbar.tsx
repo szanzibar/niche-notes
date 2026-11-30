@@ -116,6 +116,13 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   useEffect(() => {
     if (inTable) tableTools.current?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
   }, [inTable])
+  // Opening the date or person box from a line's chip brings its button back into view on a scrolled bar.
+  const dueTool = useRef<HTMLButtonElement>(null)
+  const personTool = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const button = row === 'due' ? dueTool.current : row === 'person' ? personTool.current : null
+    button?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [row])
   const link = editor?.getAttributes('link').href as string | undefined
   // The box places itself before its address is drawn in it, so it measures again once it is.
   useLayoutEffect(() => {
@@ -284,7 +291,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
               onOpenChange={(open) => (open ? setRow('due') : close())}
               className="w-[min(calc(100vw-1rem),22rem)]"
               trigger={
-                <Tool label="Date" disabled={!line} active={row === 'due' || Boolean(due)}>
+                <Tool ref={dueTool} label="Date" disabled={!line} active={row === 'due' || Boolean(due)}>
                   <CalendarIcon className={ICON} />
                 </Tool>
               }
@@ -453,7 +460,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                 open={row === 'person'}
                 onOpenChange={(open) => setRow(open ? 'person' : null)}
                 trigger={
-                  <Tool label="Assign" disabled={!line} active={row === 'person' || assignee != null}>
+                  <Tool ref={personTool} label="Assign" disabled={!line} active={row === 'person' || assignee != null}>
                     <PersonIcon className={ICON} />
                   </Tool>
                 }

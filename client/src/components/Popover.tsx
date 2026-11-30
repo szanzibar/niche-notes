@@ -30,6 +30,7 @@ export function Popover({
           sideOffset={side === 'top' ? 20 : 18}
           align={side === 'top' ? 'center' : 'end'}
           collisionPadding={8}
+          sticky="always"
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
           className={`flex items-center gap-2 border-2 border-border bg-surface p-1 ${className}`}

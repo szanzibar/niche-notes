@@ -103,6 +103,37 @@ test('on a phone, a tap right of a dated line puts the cursor at its end', async
   await expect(line(page, 'Rent!')).toHaveAttribute('data-due')
 })
 
+test('on a phone, opening the date box from a line keeps it on screen after the bar scrolled right', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+  const page = await context.newPage()
+  await page.goto(`/auth/login?as=alice-${uid()}`)
+  await newNote(page, 'Chores', 'Rent')
+  await tool(page, 'Task list').click()
+  await tool(page, 'Date').click()
+  await tool(page, 'Tomorrow').click()
+  await page.keyboard.press('Escape')
+
+  // Adding a link on another line scrolls the toolbar right, pushing Date off its left edge.
+  await page.keyboard.press('Enter')
+  await tool(page, 'Link').click()
+  await page.getByLabel('Link address').fill('https://example.com')
+  await page.keyboard.press('Enter')
+  expect((await tool(page, 'Date').boundingBox())!.x).toBeLessThan(0)
+
+  await chip(page, 'Rent').click()
+  await expect(tool(page, 'Today')).toBeVisible()
+  await expect
+    .poll(async () => {
+      const box = (await page.getByRole('dialog').boundingBox())!
+      return box.x >= 0 && box.x + box.width <= 390
+    })
+    .toBe(true)
+  const date = (await tool(page, 'Date').boundingBox())!
+  expect(date.x).toBeGreaterThanOrEqual(0)
+  expect(date.x + date.width).toBeLessThanOrEqual(390)
+  await expect(page.getByRole('button', { name: 'Scroll tools left' })).toBeHidden()
+})
+
 test('ticking a repeating line moves it to its next date instead of checking it', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Chores', 'Bins')
