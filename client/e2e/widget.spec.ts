@@ -248,7 +248,7 @@ test('tapping an empty or repeated line in a widget opens the note at that exact
     await page.keyboard.press(lineEnd)
     await page.keyboard.press('Backspace')
   }
-  await expect(page.locator('.editor-body p')).toHaveText(['milk', '', 'milk', '', 'bread'])
+  await expect(page.locator('.editor-body li p')).toHaveText(['milk', '', 'milk', '', 'bread'])
 
   const { token } = (await (await page.request.get(`/api/docs/${id}/widget_token`)).json()) as { token: string }
   const headers = { authorization: `Bearer ${token}` }
@@ -264,7 +264,7 @@ test('tapping an empty or repeated line in a widget opens the note at that exact
   await page.goto(`/?${new URLSearchParams({ n: id, line: '', at: '1' })}`)
   await expect(page.locator('.editor-body')).toBeFocused()
   await page.keyboard.type('second')
-  await expect(page.locator('.editor-body p')).toHaveText(['milk', '', 'milk', 'second', 'bread'])
+  await expect(page.locator('.editor-body li p')).toHaveText(['milk', '', 'milk', 'second', 'bread'])
   await expect.poll(() => rows().then((r: { text: string }[]) => r.map((x) => x.text))).toEqual([
     'milk',
     '',
@@ -276,7 +276,7 @@ test('tapping an empty or repeated line in a widget opens the note at that exact
   await page.goto(`/?${new URLSearchParams({ n: id, line: '' })}`)
   await expect(page.locator('.editor-body')).toBeFocused()
   await page.keyboard.type('first')
-  await expect(page.locator('.editor-body p')).toHaveText(['milk', 'first', 'milk', 'second', 'bread'])
+  await expect(page.locator('.editor-body li p')).toHaveText(['milk', 'first', 'milk', 'second', 'bread'])
 
   await page.evaluate(
     (targetURL) => (window as unknown as { launch(params: { targetURL: string }): void }).launch({ targetURL }),
@@ -284,7 +284,7 @@ test('tapping an empty or repeated line in a widget opens the note at that exact
   )
   await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.textContent)).toBe('milk')
   await page.keyboard.type('!')
-  await expect(page.locator('.editor-body p')).toHaveText(['milk', 'first', 'milk!', 'second', 'bread'])
+  await expect(page.locator('.editor-body li p')).toHaveText(['milk', 'first', 'milk!', 'second', 'bread'])
 })
 
 test('tapping the Due widget opens the Due list, on a fresh start and over an open note', async ({ browser }) => {

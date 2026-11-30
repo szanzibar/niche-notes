@@ -117,7 +117,7 @@ test('symbols on inactive notes wear their own color, while the active row keeps
     await alice.getByRole('button', { name: 'Pin', exact: true }).click()
     await row(alice, title).locator('..').getByRole('button', { name: 'New note inside' }).click()
     await expect(alice.getByPlaceholder('Title')).toBeFocused()
-    await alice.keyboard.type(`${title} child`)
+    await alice.keyboard.type(`Child ${title}`)
   }
 
   await make('First', 'Blue')

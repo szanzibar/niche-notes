@@ -142,7 +142,7 @@ test('History collapses identical neighboring versions to the earliest one, and 
   await page.getByRole('button', { name: 'Task list', exact: true }).click()
   const other = await signIn(browser, name)
   await row(other, 'Groceries').click()
-  await expect(other.locator('.editor-body li[data-type="taskItem"]')).toHaveText('milk')
+  await expect(other.locator('.editor-body ul[data-type="taskList"] li')).toHaveText('milk')
 
   const history = `/api/docs/${page.url().split('/n/')[1]}/history`
   const lastSeq = async () => ((await (await page.request.get(history)).json()).rows.at(-1) as [number])[0]
@@ -156,7 +156,7 @@ test('History collapses identical neighboring versions to the earliest one, and 
   const s2 = await lastSeq()
 
   // A visible edit, then a revert back to the original text (A -> B -> A).
-  await page.locator('.editor-body p').click()
+  await page.locator('.editor-body li p').click()
   await page.keyboard.press(lineEnd)
   await page.keyboard.type(' eggs')
   await expect(other.locator('.editor-body')).toHaveText('milk eggs')
