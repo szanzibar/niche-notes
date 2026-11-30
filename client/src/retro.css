@@ -62,10 +62,6 @@ html[data-look="retro"] {
     --tick: 14px;
   }
 }
-/* The hand-placed bitmaps keep their 16 pixels on a phone, since 24 would draw each square a pixel and a half. */
-@media (pointer: coarse) {
-  html[data-look="retro"] svg[data-note-bitmap] { width: 16px; height: 16px; }
-}
 
 html[data-look="retro"] body {
   background: var(--desk);
@@ -80,6 +76,8 @@ html[data-look="retro"] [data-note-bitmap] { align-self: center; }
 /* Icons draw at 24px, and the pin and share marker in a tree row at 12, the only sizes where their cells land on whole pixels. */
 html[data-look="retro"] svg.px { width: 24px; height: 24px; display: block; flex-shrink: 0; }
 html[data-look="retro"] svg.px[class*="h-3.5"] { width: 12px; height: 12px; }
+/* The page and folder bitmaps are drawn on 16 pixels, so they stay 16. */
+html[data-look="retro"] svg.px[data-note-bitmap] { width: 16px; height: 16px; }
 
 /* ---- Windows ---- */
 
@@ -328,7 +326,7 @@ html[data-look="retro"] [data-row] [data-name] {
 html[data-look="retro"] [data-row] .note-ink { color: var(--ink); }
 html[data-look="retro"] li[data-row][aria-selected="true"] { outline: 1px dotted var(--ink); outline-offset: -2px; }
 /* The matched text starts under the title, past the bitmap and its gap. */
-html[data-look="retro"] li[data-row] > button > span.truncate { padding-left: calc(24px + 0.5rem + 3px); }
+html[data-look="retro"] li[data-row] > button > span.truncate { padding-left: calc(var(--icon) + 0.5rem + 3px); }
 html[data-look="retro"] [data-row] .text-xs { font-size: 0.85em; }
 html[data-look="retro"] [data-row][data-active] [class*="text-on-accent"] { color: var(--ink-muted); }
 /* The open note's title takes the note's color, and nothing else on its row. */

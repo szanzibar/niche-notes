@@ -63,6 +63,7 @@ test('Retro 95 follows the person to every device, with bitmaps for the stripes 
   await expect(plus.locator('path')).toHaveAttribute('d', /^M\d+ \d+h2v2h-2z/)
   await expect(plus).toHaveAttribute('viewBox', '0 0 24 24')
   expect((await plus.boundingBox())!.width).toBe(24)
+  expect((await page.locator('svg[data-note-bitmap]').first().boundingBox())!.width).toBe(16)
 
   // A phone draws its icons at 24 pixels too.
   const phone = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
