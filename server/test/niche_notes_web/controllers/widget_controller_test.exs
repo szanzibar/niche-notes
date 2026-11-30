@@ -142,6 +142,75 @@ defmodule NicheNotesWeb.WidgetControllerTest do
              json_response(read(token(conn, note)), 200)["rows"]
   end
 
+  test "repeated and empty lines carry their 0-based occurrence across trimmed blanks, tables and dividers",
+       %{conn: conn, note: note} do
+    paragraph = fn text ->
+      Yex.XmlElementPrelim.new("paragraph", [Yex.XmlTextPrelim.from(text)])
+    end
+
+    cell = fn text -> Yex.XmlElementPrelim.new("tableCell", [paragraph.(text)]) end
+    row = fn texts -> Yex.XmlElementPrelim.new("tableRow", Enum.map(texts, cell)) end
+
+    edit!(note, fn doc ->
+      content = Yex.Doc.get_xml_fragment(doc, "content")
+      Yex.XmlFragment.insert(content, 0, paragraph.(""))
+      Yex.XmlFragment.push(content, paragraph.(""))
+      Yex.XmlFragment.push(content, paragraph.("milk"))
+      Yex.XmlFragment.push(content, Yex.XmlElementPrelim.new("table", [row.(["", "milk"])]))
+      Yex.XmlFragment.push(content, Yex.XmlElementPrelim.new("horizontalRule", []))
+
+      Yex.XmlFragment.push(
+        content,
+        Yex.XmlElementPrelim.new("taskList", [
+          Yex.XmlElementPrelim.new("taskItem", [paragraph.("")], %{"checked" => false})
+        ])
+      )
+
+      Yex.XmlFragment.push(content, paragraph.("milk"))
+      Yex.XmlFragment.push(content, paragraph.(""))
+    end)
+
+    assert json_response(read(token(conn, note)), 200)["rows"] == [
+             %{"line" => "milk", "text" => "milk", "depth" => 0, "checked" => true},
+             %{"line" => "", "text" => "", "depth" => 0, "at" => 1},
+             %{"line" => "milk", "text" => "milk", "depth" => 0, "at" => 1},
+             %{"line" => " | milk", "text" => " | milk", "depth" => 0},
+             %{"line" => "", "text" => "", "depth" => 0},
+             %{"line" => "", "text" => "", "depth" => 0, "checked" => false, "at" => 3},
+             %{"line" => "milk", "text" => "milk", "depth" => 0, "at" => 3}
+           ]
+  end
+
+  test "hidden checked items still count toward a later matching line's occurrence", %{
+    conn: conn,
+    note: note
+  } do
+    task = fn text, checked ->
+      paragraph = Yex.XmlElementPrelim.new("paragraph", [Yex.XmlTextPrelim.from(text)])
+      Yex.XmlElementPrelim.new("taskItem", [paragraph], %{"checked" => checked})
+    end
+
+    edit!(note, fn doc ->
+      Yex.Map.set(Yex.Doc.get_map(doc, "meta"), "hideChecked", true)
+
+      Yex.XmlFragment.push(
+        Yex.Doc.get_xml_fragment(doc, "content"),
+        Yex.XmlElementPrelim.new("taskList", [
+          task.("", true),
+          task.("milk", false),
+          task.("", false),
+          task.("eggs", false)
+        ])
+      )
+    end)
+
+    assert json_response(read(token(conn, note)), 200)["rows"] == [
+             %{"line" => "milk", "text" => "milk", "depth" => 0, "checked" => false, "at" => 1},
+             %{"line" => "", "text" => "", "depth" => 0, "checked" => false, "at" => 1},
+             %{"line" => "eggs", "text" => "eggs", "depth" => 0, "checked" => false}
+           ]
+  end
+
   test "a widget wears the color its user's app gives the note", %{conn: conn, me: me, note: note} do
     {:ok, _} = Docs.open(me.id, me.id)
 

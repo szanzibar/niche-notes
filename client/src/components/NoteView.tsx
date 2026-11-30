@@ -176,7 +176,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
   const s = useStore()
   const navigate = useNavigate()
   // New with every link that opens this note, so a link to the note already open still goes to its line.
-  const { key: visit } = useLocation()
+  const { key: visit, search } = useLocation()
   const meta = doc.getMap('meta')
   useY(meta)
   const titleRef = useRef<HTMLInputElement>(null)
@@ -282,12 +282,17 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
   // edited since, or that reaches this device only after the note opens, isn't found, so the note opens as usual.
   useEffect(() => {
     if (!editor || locked) return
-    const line = new URLSearchParams(location.search).get('line')
+    const params = new URLSearchParams(search)
+    const line = params.get('line')
+    const at = Number(params.get('at') ?? 0)
     let end: number | null = null
-    editor.state.doc.descendants((node, pos) => {
-      if (end == null && line && node.isTextblock && node.textContent === line) end = pos + node.nodeSize - 1
-      return end == null
-    })
+    let seen = 0
+    if (line != null) {
+      editor.state.doc.descendants((node, pos) => {
+        if (end == null && node.isTextblock && node.textContent === line && seen++ === at) end = pos + node.nodeSize - 1
+        return end == null
+      })
+    }
     const linked = end != null
     if (end == null && titleRef.current && !titleRef.current.value) {
       titleRef.current.focus()
@@ -324,7 +329,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
       clearTimeout(settled)
       removeEventListener('resize', center)
     }
-  }, [editor, locked, id, doc, visit])
+  }, [editor, locked, id, doc, visit, search])
 
   // A phone raises the keyboard for a tap, not for a note a widget opened in the running app, so we ask for it.
   // Chrome says no on a page nobody has tapped since it loaded.

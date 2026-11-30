@@ -172,9 +172,10 @@ defmodule NicheNotes.Docs do
       hide = meta["hideChecked"] == true or meta["deleteChecked"] == true
       blank? = &(String.trim(&1.line) == "")
 
+      {rows, _counts} = Enum.flat_map_reduce(content, %{}, &lines(&1, 0, hide, &2))
+
       rows =
-        content
-        |> Enum.flat_map(&lines(&1, 0, hide))
+        rows
         |> Enum.drop_while(blank?)
         |> Enum.reverse()
         |> Enum.drop_while(blank?)
@@ -513,47 +514,80 @@ defmodule NicheNotes.Docs do
   defp dated(_text), do: []
 
   # One row per paragraph, heading, list item or table row: what it shows, its own text, which a tap on it opens the
-  # note at, and how deep it is nested. A checkbox item says whether it is checked, and a heading its level. A note
-  # that hides or deletes its checked items leaves out each one that is done, with what is nested under it.
-  defp lines(element, depth, hide) do
+  # note at, and how deep it is nested. A repeated text adds its 0-based `at` among every textblock in the note,
+  # matching ProseMirror's walk even across hidden checked items and trimmed blanks. A checkbox item says whether it is
+  # checked, and a heading its level. A note that hides or deletes its checked items leaves out each one that is done,
+  # with what is nested under it.
+  defp lines(element, depth, hide, counts) do
     case Yex.XmlElement.get_tag(element) do
       list when list in ["bulletList", "orderedList", "taskList"] ->
         element
         |> Yex.XmlElement.children()
         |> Enum.with_index(1)
-        |> Enum.reject(fn {item, _n} -> hide && list == "taskList" && done?(item) end)
-        |> Enum.flat_map(fn {item, n} ->
+        |> Enum.flat_map_reduce(counts, fn {item, n}, counts ->
           [first | rest] = Enum.to_list(Yex.XmlElement.children(item))
-          row = %{line: mark(list, n) <> text(first), text: text(first), depth: depth}
+          text = text(first)
+
+          {row, counts} =
+            count_row(%{line: mark(list, n) <> text, text: text, depth: depth}, counts)
 
           row =
             if list == "taskList",
               do: Map.put(row, :checked, Yex.XmlElement.get_attribute(item, "checked") == true),
               else: row
 
-          [row | Enum.flat_map(rest, &lines(&1, depth + 1, hide))]
+          {under, counts} = Enum.flat_map_reduce(rest, counts, &lines(&1, depth + 1, hide, &2))
+
+          if hide && list == "taskList" && done?(item),
+            do: {[], counts},
+            else: {[row | under], counts}
         end)
 
       "blockquote" ->
-        element |> Yex.XmlElement.children() |> Enum.flat_map(&lines(&1, depth, hide))
+        element
+        |> Yex.XmlElement.children()
+        |> Enum.flat_map_reduce(counts, &lines(&1, depth, hide, &2))
 
       "table" ->
-        for row <- Yex.XmlElement.children(element) do
-          cells =
-            for cell <- Yex.XmlElement.children(row),
-                do: cell |> Yex.XmlElement.children() |> Enum.map_join(" ", &text/1)
+        element
+        |> Yex.XmlElement.children()
+        |> Enum.flat_map_reduce(counts, fn row, counts ->
+          before = counts
+
+          {cells, counts} =
+            row
+            |> Yex.XmlElement.children()
+            |> Enum.map_reduce(counts, fn cell, counts ->
+              texts = cell |> Yex.XmlElement.children() |> Enum.map(&text/1)
+              counts = Enum.reduce(texts, counts, &Map.update(&2, &1, 1, fn n -> n + 1 end))
+              {Enum.join(texts, " "), counts}
+            end)
 
           line = Enum.join(cells, " | ")
-          %{line: line, text: line, depth: depth}
-        end
+          at = Map.get(before, line, 0)
+          item = %{line: line, text: line, depth: depth}
+          {[if(at > 0, do: Map.put(item, :at, at), else: item)], counts}
+        end)
 
       "heading" ->
         level = element |> Yex.XmlElement.get_attribute("level") |> trunc()
-        [%{line: text(element), text: text(element), depth: depth, heading: level}]
+        text = text(element)
+        {row, counts} = count_row(%{line: text, text: text, depth: depth, heading: level}, counts)
+        {[row], counts}
+
+      "horizontalRule" ->
+        {[%{line: "", text: "", depth: depth}], counts}
 
       _ ->
-        [%{line: text(element), text: text(element), depth: depth}]
+        text = text(element)
+        {row, counts} = count_row(%{line: text, text: text, depth: depth}, counts)
+        {[row], counts}
     end
+  end
+
+  defp count_row(row, counts) do
+    at = Map.get(counts, row.text, 0)
+    {if(at > 0, do: Map.put(row, :at, at), else: row), Map.put(counts, row.text, at + 1)}
   end
 
   # An item is done once it and every item nested under it are checked, the same rule the editor hides by.

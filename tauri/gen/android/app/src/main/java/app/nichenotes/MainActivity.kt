@@ -29,8 +29,9 @@ import org.json.JSONObject
 
 class MainActivity : TauriActivity() {
   companion object {
-    // The text of the line a widget tap was on, which the note opens at.
+    // The text of the line a widget tap was on, and which match it is when repeated, which the note opens at.
     const val LINE = "line"
+    const val AT = "at"
     const val NEW_NOTE = "/?new"
     private const val UPDATES = "updates"
     private const val OFFERED = "updateOffered"
@@ -177,6 +178,9 @@ class MainActivity : TauriActivity() {
 
   private fun withLine(intent: Intent) = intent.apply {
     val line = getStringExtra(LINE) ?: return@apply
-    data = data?.buildUpon()?.appendQueryParameter("line", line)?.build()
+    val uri = data?.buildUpon()?.appendQueryParameter("line", line)
+    val at = getIntExtra(AT, 0)
+    if (at > 0) uri?.appendQueryParameter("at", at.toString())
+    data = uri?.build()
   }
 }

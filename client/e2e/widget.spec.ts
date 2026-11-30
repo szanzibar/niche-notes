@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { newNote, phoneOnly, row, signIn, test, uid } from './helpers'
+import { lineEnd, newNote, phoneOnly, row, signIn, test, uid } from './helpers'
 
 // Desktop Chromium can't open the Android app, so the hand-off shows up as a failed request.
 const handOff = async (page: Page) => {
@@ -221,4 +221,62 @@ test('a widget line edited since opens the note at its cursor, in the middle, an
   await page.setViewportSize({ width: 1280, height: 360 })
   await expect.poll(cursor).toBeLessThanOrEqual(0.6)
   expect(await cursor()).toBeGreaterThanOrEqual(0.4)
+})
+
+test('tapping an empty or repeated line in a widget opens the note at that exact line', async ({ browser, request }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'launchQueue', {
+      value: { setConsumer: (consumer: unknown) => Object.assign(window, { launch: consumer }) },
+    })
+  })
+  await newNote(page, 'List', 'milk')
+  const id = page.url().split('/n/')[1]
+  await page.getByRole('button', { name: 'Task list', exact: true }).click()
+  for (const text of ['x', 'milk', 'y', 'bread']) {
+    await page.keyboard.press('Enter')
+    await page.keyboard.type(text)
+  }
+  for (const placeholder of ['x', 'y']) {
+    await page.locator('.editor-body p', { hasText: new RegExp(`^${placeholder}$`) }).click()
+    await page.keyboard.press(lineEnd)
+    await page.keyboard.press('Backspace')
+  }
+  await expect(page.locator('.editor-body p')).toHaveText(['milk', '', 'milk', '', 'bread'])
+
+  const { token } = (await (await page.request.get(`/api/docs/${id}/widget_token`)).json()) as { token: string }
+  const headers = { authorization: `Bearer ${token}` }
+  const rows = async () => (await (await request.get('/api/widget', { headers })).json()).rows
+  await expect.poll(rows).toEqual([
+    { line: 'milk', text: 'milk', depth: 0, checked: false },
+    { line: '', text: '', depth: 0, checked: false },
+    { line: 'milk', text: 'milk', depth: 0, checked: false, at: 1 },
+    { line: '', text: '', depth: 0, checked: false, at: 1 },
+    { line: 'bread', text: 'bread', depth: 0, checked: false },
+  ])
+
+  await page.goto(`/?${new URLSearchParams({ n: id, line: '', at: '1' })}`)
+  await expect(page.locator('.editor-body')).toBeFocused()
+  await page.keyboard.type('second')
+  await expect(page.locator('.editor-body p')).toHaveText(['milk', '', 'milk', 'second', 'bread'])
+  await expect.poll(() => rows().then((r: { text: string }[]) => r.map((x) => x.text))).toEqual([
+    'milk',
+    '',
+    'milk',
+    'second',
+    'bread',
+  ])
+
+  await page.goto(`/?${new URLSearchParams({ n: id, line: '' })}`)
+  await expect(page.locator('.editor-body')).toBeFocused()
+  await page.keyboard.type('first')
+  await expect(page.locator('.editor-body p')).toHaveText(['milk', 'first', 'milk', 'second', 'bread'])
+
+  await page.evaluate(
+    (targetURL) => (window as unknown as { launch(params: { targetURL: string }): void }).launch({ targetURL }),
+    `${new URL('/', page.url())}?${new URLSearchParams({ n: id, line: 'milk', at: '1' })}`,
+  )
+  await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.textContent)).toBe('milk')
+  await page.keyboard.type('!')
+  await expect(page.locator('.editor-body p')).toHaveText(['milk', 'first', 'milk!', 'second', 'bread'])
 })
