@@ -192,6 +192,8 @@ html[data-look="retro"] :is([data-push], [data-tool], aside > header > button):i
   box-shadow: var(--chosen-bevel);
 }
 html[data-look="retro"] [data-default] { outline: 1px solid var(--dk); }
+/* Push buttons stand apart on their own, so the rule between Confetti's word buttons goes. */
+html[data-look="retro"] [data-window] span[aria-hidden][class~="bg-border"] { display: none; }
 
 /* A button on a bar is flat until it is pointed at. */
 html[data-look="retro"] :is(aside > footer button, [data-tool], [data-field] > button) {
