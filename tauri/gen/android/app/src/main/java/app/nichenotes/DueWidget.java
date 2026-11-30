@@ -124,7 +124,7 @@ public class DueWidget extends NoteWidget {
                 lastTick = tapped;
                 change.put("due", intent.getStringExtra("due")).put("text", intent.getStringExtra("text"));
                 String next = intent.getStringExtra("next");
-                if (next != null) change.put("move_to", next); else change.put("checked", true);
+                if (next != null) change.put("move_to", next).put("done", true); else change.put("checked", true);
             }
             mark(context, widgets, intent, true);
         } catch (JSONException e) {

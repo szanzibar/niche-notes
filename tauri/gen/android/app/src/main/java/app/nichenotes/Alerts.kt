@@ -98,7 +98,7 @@ class AlertAction : BroadcastReceiver() {
       } else {
         alert.getString("next")
       }
-    if (to != null) change.put("move_to", to) else change.put("checked", true)
+    if (to != null) change.put("move_to", to).put("done", intent.action != Alerts.SNOOZE) else change.put("checked", true)
     val finished = goAsync()
     Thread {
       val status = Alerts.send(context, "PATCH", "/api/docs/${alert.getString("note")}/line", change)

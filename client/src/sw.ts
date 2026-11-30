@@ -54,7 +54,7 @@ self.addEventListener('notificationclick', (event) => {
   const change =
     event.action === 'done'
       ? next
-        ? { move_to: next }
+        ? { move_to: next, done: true }
         : { checked: true }
       : event.action === 'snooze'
         ? { move_to: `${dayOf(later)}T${later.toTimeString().slice(0, 5)}` }
