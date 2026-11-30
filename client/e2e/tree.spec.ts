@@ -72,6 +72,20 @@ test('a folded note still shows its pinned notes', async ({ browser }) => {
   await expect(page.getByPlaceholder('Title')).toHaveValue('Daily')
   await expect(page.getByRole('button', { name: 'Expand' })).toBeVisible()
   await expect(row(page, 'Old')).toBeHidden()
+
+  // Under the pinned notes, a count of the rest unfolds the note.
+  await page.getByRole('button', { name: '1 hidden' }).click()
+  await expect(row(page, 'Old')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Collapse' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /hidden$/ })).toHaveCount(0)
+
+  // With every note under it pinned, nothing is hidden to count.
+  await row(page, 'Old').click()
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'Pin', exact: true }).click()
+  await page.getByRole('button', { name: 'Collapse' }).click()
+  expect(await rowTitles(page)).toEqual(['Archive', 'Daily', 'Old'])
+  await expect(page.getByRole('button', { name: /hidden$/ })).toHaveCount(0)
 })
 
 test('on a touch screen a finger drags a row once it holds it anywhere, and the row shows a grip on its left', async ({

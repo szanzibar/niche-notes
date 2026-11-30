@@ -57,6 +57,7 @@ import {
   CloseIcon,
   FilterIcon,
   GripIcon,
+  MoreIcon,
   PinIcon,
   PlusIcon,
   TrashIcon,
@@ -803,6 +804,7 @@ function Row({
   if (inTrash(id)) return null
 
   const kids = children(id)
+  const shown = shownChildren(id)
   const open = !isCollapsed(id)
   // While notes are picked, the fill marks them instead of the open note.
   const active = picked.size > 0 ? picked.has(id) : selected === id
@@ -865,9 +867,24 @@ function Row({
           <PlusIcon className="size-4.5" />
         </IconButton>
       </div>
-      {shownChildren(id).map((kid) => (
+      {shown.map((kid) => (
         <Row key={kid} id={kid} depth={depth + 1} selected={selected} picked={picked} onPick={onPick} mark={mark} />
       ))}
+      {/* Pinned notes showing under a folded note would make it look open, so the rest are counted under them. */}
+      {!open && shown.length > 0 && shown.length < kids.length && (
+        <button
+          type="button"
+          className="flex h-8 w-full items-center text-xs font-bold text-ink-muted hover:bg-bg"
+          style={{ paddingLeft: 4 + (depth + 1) * INDENT }}
+          onClick={() => expand(id)}
+        >
+          <span className="hidden w-7 shrink-0 pointer-coarse:block" />
+          <span className="flex w-7 shrink-0 justify-center">
+            <MoreIcon className="size-4" />
+          </span>
+          {kids.length - shown.length} hidden
+        </button>
+      )}
     </>
   )
 }
