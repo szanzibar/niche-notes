@@ -218,3 +218,43 @@ test('History collapses identical neighboring versions to the earliest one, and 
   )
   await expect(versions).toHaveText(expected)
 })
+
+test('Restore never brings back an assignment alert', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Groceries', 'milk')
+  await page.getByRole('button', { name: 'Task list', exact: true }).click()
+  const history = `/api/docs/${page.url().split('/n/')[1]}/history`
+
+  // Assigned along with a new word, then the server takes `assignedBy` off again, which shows nothing.
+  await page.route(`**${history}`, async (route) => {
+    const response = await route.fetch()
+    const { rows } = await response.json()
+    const doc = new Y.Doc()
+    for (const [, , update] of rows) Y.applyUpdate(doc, Buffer.from(update, 'base64'))
+    const last: number = rows.at(-1)[0]
+    const item = doc.getXmlFragment('content').querySelectorAll('taskItem')[0] as Y.XmlElement
+    const sv1 = Y.encodeStateVector(doc)
+    item.setAttribute('assignedBy', 'someone')
+    ;((item.get(0) as Y.XmlElement).get(0) as Y.XmlText).insert(4, ' eggs')
+    const assigned = [last + 1, '2026-01-10T06:05:00.000Z', Buffer.from(Y.encodeStateAsUpdate(doc, sv1)).toString('base64')]
+    const sv2 = Y.encodeStateVector(doc)
+    item.removeAttribute('assignedBy')
+    const taken = [last + 2, '2026-01-10T06:10:00.000Z', Buffer.from(Y.encodeStateAsUpdate(doc, sv2)).toString('base64')]
+    await route.fulfill({ response, json: { rows: [...rows, assigned, taken] } })
+  })
+
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'History' }).click()
+  await expect(page.locator('.editor-body')).toHaveText('milk eggs')
+  await page.getByRole('button', { name: 'Restore' }).click()
+  await expect(page.locator('.editor-body')).toHaveText('milk eggs')
+  const assignedBy = await page.evaluate(() => {
+    const editor = (document.querySelector('.editor-body') as HTMLElement & { editor: import('@tiptap/react').Editor }).editor
+    let found: unknown = 'missing'
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === 'taskItem') found = node.attrs.assignedBy
+    })
+    return found
+  })
+  expect(assignedBy).toBeNull()
+})

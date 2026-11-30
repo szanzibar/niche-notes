@@ -44,7 +44,6 @@ function canonical(value: unknown): unknown {
   if (value instanceof Y.XmlFragment) {
     return value.toArray().filter((c) => !(c instanceof Y.XmlText) || c.length > 0).map(canonical)
   }
-  if (value instanceof Y.XmlHook) return null
   if (Array.isArray(value)) return value.map(canonical)
   if (value && typeof value === 'object') {
     return Object.entries(value)
@@ -88,7 +87,8 @@ export function History({
     }
   }, [id, online])
 
-  // The last row of each minute whose title or content differs from the one before, newest first.
+  // The last row of each minute whose title or content differs from the one before, newest first. Known and accepted:
+  // it serializes the whole note once per minute of history, which is fine at a few thousand rows.
   const versions = useMemo(() => {
     if (!rows) return []
     const last = new Map<string, number>()
@@ -104,6 +104,7 @@ export function History({
       previous = state
       kept.push(row)
     })
+    seen.destroy()
     return kept.reverse()
   }, [rows])
   const chosen = seq ?? versions[0]?.seq
@@ -162,6 +163,8 @@ export function History({
           .toArray()
           .map((child) => child.clone() as Y.XmlElement | Y.XmlText),
       )
+      // The server already alerted whoever was assigned, and `assignedBy` is what alerts them.
+      for (const line of content.querySelectorAll('taskItem') as Y.XmlElement[]) line.removeAttribute('assignedBy')
     })
     onClose()
   }
