@@ -20,6 +20,13 @@ const APPEARANCES: [string, string | undefined][] = [
 const LOOKS: [string, string | undefined][] = [
   ['Confetti', undefined],
   ['Retro 95', 'retro'],
+  ['Organic', 'organic'],
+]
+
+const PLANTS: [string, string | undefined][] = [
+  ['Task notes', undefined],
+  ['All notes', 'all'],
+  ['Hide', 'hide'],
 ]
 
 const DENSITIES: [string, string | undefined][] = [
@@ -36,6 +43,7 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
   useY(prefs)
   const theme = prefs.get('theme') as string | undefined
   const look = prefs.get('look') as string | undefined
+  const plant = prefs.get('plantShows') as string | undefined
   // Density stays on this device, since a phone and a desktop want different sizes.
   const [density, setDensity] = useState(localStorage.getItem('density') ?? undefined)
   const chooseDensity = (value: string | undefined) => {
@@ -117,6 +125,22 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
                 </Button>
               ))}
             </div>
+            {look === 'organic' && (
+              <>
+                <p className="mb-2 mt-4 font-medium">Plant</p>
+                <div className="flex flex-wrap gap-2">
+                  {PLANTS.map(([name, value]) => (
+                    <Button
+                      key={name}
+                      aria-pressed={plant === value}
+                      onClick={() => (value ? prefs.set('plantShows', value) : prefs.delete('plantShows'))}
+                    >
+                      {name}
+                    </Button>
+                  ))}
+                </div>
+              </>
+            )}
           </section>
           <section data-group className="mt-5">
             <p className="mb-2 font-medium">Density</p>

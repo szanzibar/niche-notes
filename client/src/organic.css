@@ -1,0 +1,298 @@
+@import "@fontsource-variable/shantell-sans/full.css";
+
+/* The Organic look, a notebook drawn by hand: wobbly pen borders, a plant that grows as tasks get done. Everything is
+   scoped to the look, so Confetti and Retro 95 draw from their own sheets alone. The borders are masks that
+   organic/borders.ts sets on each element's two pseudo-elements. */
+
+html[data-look="organic"] {
+  --paper: light-dark(#fffdf8, #1d1b19);
+  --ink: light-dark(#27231f, #f1ebdf);
+  --ink-muted: light-dark(#675f57, #b4ab9d);
+  --link: light-dark(#2257d6, #9db8ff);
+  --leaf: light-dark(#4f9a3a, #7cc062);
+  --note: var(--accent);
+  --note-ink: light-dark(color-mix(in oklab, var(--note) 62%, #000), color-mix(in oklab, var(--note) 70%, #fff));
+
+  --bg: light-dark(color-mix(in oklab, var(--accent) 12%, #fffdf8), color-mix(in oklab, var(--accent) 16%, #1d1b19));
+  --tint: var(--bg);
+  --surface: light-dark(#ffffff, #26231f);
+  --sunken: var(--bg);
+  --border: var(--ink);
+  --accent-ink: var(--note-ink);
+
+  --hand: "Shantell Sans Variable", system-ui, sans-serif;
+  --hand-axes: "INFM" 100, "BNCE" 45;
+  --calm-axes: "INFM" 0, "BNCE" 0;
+  --plant-w: 184px;
+  --plant-h: 258px;
+}
+@media (max-width: 767px) {
+  html[data-look="organic"] {
+    --plant-w: 132px;
+    --plant-h: 185px;
+  }
+}
+
+html[data-look="organic"] body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--hand);
+  font-variation-settings: var(--calm-axes);
+}
+html[data-look="organic"] ::selection { background: color-mix(in oklab, var(--note) 40%, transparent); }
+
+/* Titles, headings and bars take the hand axes, and the text of a note stays calm. */
+html[data-look="organic"] :is(.note-header, aside > header, aside > footer, [data-toolbar], [data-push], [data-menu-item], [data-popover] p, [data-window] p.font-medium, [data-section-head], [data-row] [data-name], .due-chip, .person-chip, .editor-body :is(h1, h2, h3)) {
+  font-variation-settings: var(--hand-axes);
+}
+
+/* ---- Borders ---- */
+
+html[data-look="organic"] [data-sk] { isolation: isolate; }
+html[data-look="organic"] [data-sk]::before,
+html[data-look="organic"] [data-sk]::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--sk-out, 0px) * -1);
+  z-index: -1;
+  pointer-events: none;
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+}
+html[data-look="organic"] [data-sk]::before {
+  background: var(--sk-fill-color, var(--surface));
+  mask-image: var(--sk-fill, linear-gradient(#0000, #0000));
+  -webkit-mask-image: var(--sk-fill, linear-gradient(#0000, #0000));
+}
+html[data-look="organic"] [data-sk]::after {
+  background: var(--sk-ink-color, var(--ink));
+  mask-image: var(--sk-ink, linear-gradient(#0000, #0000));
+  -webkit-mask-image: var(--sk-ink, linear-gradient(#0000, #0000));
+}
+/* Each kind draws only the layers it has, since an empty mask still leaves a hairline in Chrome. */
+html[data-look="organic"] [data-sk="side"]::before,
+html[data-look="organic"] [data-sk="blob"]::after { display: none; }
+/* A window that scrolls keeps its drawing in view. */
+html[data-look="organic"] [data-window][data-sk]::before,
+html[data-look="organic"] [data-window][data-sk]::after {
+  position: sticky;
+  inset: auto;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: var(--sk-h);
+  margin-bottom: calc(var(--sk-h) * -1);
+}
+/* A bar's twigs and leaves are a plain picture reaching past the bar, behind its line. */
+html[data-look="organic"] :is([data-sk="under"], [data-sk="over"])::before {
+  inset: calc(var(--sk-twig) * -1) 0;
+  background: var(--sk-deco) no-repeat 0 0 / 100% 100%;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
+html[data-look="organic"] :is([data-window], [data-popover]) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--ink);
+}
+html[data-look="organic"] [data-overlay] { background: light-dark(rgb(39 35 31 / 0.28), rgb(0 0 0 / 0.5)); }
+html[data-look="organic"] [data-field] { border: 0; background: transparent; padding-inline: 0.75rem; }
+html[data-look="organic"] [data-field]:focus-within { --sk-ink-color: var(--note-ink); }
+
+html[data-look="organic"] :is(aside > header, aside > footer, [data-toolbar], .note-header) { border: 0; }
+html[data-look="organic"] aside { border: 0; background: transparent; }
+html[data-look="organic"] aside > :is(nav, section) { border: 0; background: transparent; }
+html[data-look="organic"] aside > section > p { color: var(--ink-muted); }
+html[data-look="organic"] [data-toolbar] { background: transparent; }
+html[data-look="organic"] [data-toolbar] > div:not([data-popover]) { border: 0; }
+html[data-look="organic"] [data-section-head] { border: 0; }
+html[data-look="organic"] aside nav section { border: 0; }
+
+/* ---- Rows ---- */
+
+html[data-look="organic"] [data-row] {
+  background: none;
+  color: var(--ink);
+  margin-block: 1.5px;
+  --sk-fill-color: light-dark(color-mix(in oklab, var(--note) 34%, transparent), color-mix(in oklab, var(--note) 40%, transparent));
+}
+html[data-look="organic"] [data-row][data-active] {
+  color: var(--on-accent);
+  --sk-fill-color: var(--note);
+}
+html[data-look="organic"] [data-row][data-active] .note-ink { color: inherit; }
+html[data-look="organic"] [data-row][data-active] [class*="text-on-accent"] { color: inherit; }
+html[data-look="organic"] [data-row] [data-stripe] { display: none; }
+html[data-look="organic"] [data-row] [data-name] { font-weight: 500; }
+
+/* ---- Buttons and menus ---- */
+
+html[data-look="organic"] [data-push]:not([aria-pressed]) { text-decoration-thickness: 2px; text-decoration-style: wavy; }
+html[data-look="organic"] [data-push][aria-pressed] { border-radius: 47% 53% 42% 58% / 58% 45% 55% 42%; }
+html[data-look="organic"] [data-push][aria-pressed="true"],
+html[data-look="organic"] [data-menu-item][aria-pressed="true"] { background: var(--note); color: var(--on-accent); }
+html[data-look="organic"] [data-menu-item] { border-radius: 14px 9px 12px 8px / 9px 13px 8px 12px; }
+html[data-look="organic"] [data-menu-item]:hover:not(:disabled) { background: color-mix(in oklab, var(--note) 22%, transparent); }
+html[data-look="organic"] [data-popover] p { color: var(--ink-muted); }
+html[data-look="organic"] [data-popover] [class~="border-t-2"],
+html[data-look="organic"] [data-window] [class~="border-t-2"] { border: 0; border-top: 2px dashed var(--ink-muted); }
+html[data-look="organic"] [data-tool] { background: transparent; }
+html[data-look="organic"] [data-tool][aria-pressed="true"] {
+  background: color-mix(in oklab, var(--note) 30%, transparent);
+  border-radius: 50% 45% 55% 48%;
+  color: var(--note-ink);
+}
+html[data-look="organic"] :is(button, a):focus-visible { outline: 2px dashed var(--note-ink); outline-offset: 2px; border-radius: 12px 8px 14px 9px; }
+
+/* ---- The note ---- */
+
+html[data-look="organic"] .note-header {
+  --sk-fill-color: var(--note);
+  background: none;
+  color: var(--on-accent);
+  font-weight: 700;
+}
+html[data-look="organic"] .note-header :is(input, [data-title]) { font-size: 1.5rem; font-variation-settings: var(--hand-axes); }
+html[data-look="organic"] [data-body] { background: transparent; color: var(--ink); }
+html[data-look="organic"] .editor-body { font-variation-settings: var(--calm-axes); line-height: 1.55; }
+html[data-look="organic"] .editor-body :is(h1, h2, h3) { font-weight: 700; }
+html[data-look="organic"] .editor-body a { color: var(--link); text-decoration: underline wavy; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+html[data-look="organic"] .editor-body mark {
+  background: color-mix(in oklab, var(--note) 55%, var(--paper));
+  border-radius: 12px 7px 11px 8px / 8px 11px 7px 12px;
+  padding: 0 0.3em;
+}
+html[data-look="organic"] .editor-body ::selection { background: color-mix(in oklab, var(--note) 40%, transparent); }
+html[data-look="organic"] .editor-body :is(pre, code) { background: color-mix(in oklab, var(--note) 12%, var(--paper)); border: 1.5px dashed var(--ink-muted); border-radius: 10px 7px 11px 8px; }
+html[data-look="organic"] .editor-body blockquote { border-left: 3px solid var(--note-ink); border-radius: 2px 0 0 3px; }
+html[data-look="organic"] .editor-body :is(td, th) { border-width: 1.5px; border-style: dashed; }
+html[data-look="organic"] .editor-body ul:not([data-type="taskList"]) > li::marker { color: var(--note-ink); }
+
+/* A date or a person is circled by hand. These sit inside the editor, which redraws a line when anything in it
+   changes, so their circle is an uneven border and not a drawing. */
+html[data-look="organic"] :is(.due-chip, .person-chip) {
+  border: 2px solid var(--ink);
+  border-radius: 58% 42% 55% 45% / 62% 55% 45% 38%;
+  padding-inline: 0.65rem;
+}
+html[data-look="organic"] .editor-body .due-chip[data-overdue] { border-color: var(--note-ink); }
+html[data-look="organic"] .editor-body :is(.typed-words, li > .due-chip[data-typed]) { background: color-mix(in oklab, var(--note) 40%, transparent); color: var(--ink); border-radius: 12px 8px 14px 9px; }
+
+/* A tick is drawn in the note's color, and a ticked task grows a leaf. */
+html[data-look="organic"] input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 1.35rem;
+  height: 1.35rem;
+  border: 2px solid var(--ink);
+  border-radius: 42% 58% 46% 54% / 55% 45% 55% 45%;
+  background: var(--surface);
+  color: var(--note-ink);
+}
+html[data-look="organic"] input[type="checkbox"]:checked::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  background: currentColor;
+  mask: var(--sk-tick) center / 100% 100% no-repeat;
+  -webkit-mask: var(--sk-tick) center / 100% 100% no-repeat;
+}
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > label { position: relative; }
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > label::after {
+  content: "";
+  position: absolute;
+  top: -0.45rem;
+  left: 0.95rem;
+  width: 17px;
+  height: 14px;
+  background: var(--leaf);
+  mask: var(--sk-leaf) center / 100% 100% no-repeat;
+  -webkit-mask: var(--sk-leaf) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-of-type {
+  position: relative;
+  width: fit-content;
+  color: var(--ink-muted);
+  text-decoration: line-through 2px var(--leaf);
+}
+/* The vine's leaves, one near each end of the first line. */
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-of-type::after {
+  content: "";
+  position: absolute;
+  inset: -0.55em 0 auto;
+  height: 0.8em;
+  background: var(--leaf);
+  mask: var(--sk-leaf) 24% 0 / 0.9em 0.75em no-repeat, var(--sk-leaf) 68% 0 / 0.9em 0.75em no-repeat;
+  -webkit-mask: var(--sk-leaf) 24% 0 / 0.9em 0.75em no-repeat, var(--sk-leaf) 68% 0 / 0.9em 0.75em no-repeat;
+  pointer-events: none;
+}
+
+/* ---- The plant ---- */
+
+html[data-look="organic"] [data-planted] .editor-body { padding-bottom: calc(var(--plant-h) + 4px); }
+
+html[data-look="organic"] .plant { position: absolute; right: 14px; bottom: 0; z-index: 3; width: var(--plant-w); height: var(--plant-h); pointer-events: none; }
+@media (max-width: 767px) { html[data-look="organic"] .plant { right: 2px; } }
+html[data-look="organic"] .plant-pot, html[data-look="organic"] .plant-pot svg { width: 100%; height: 100%; overflow: visible; display: block; }
+html[data-look="organic"] .plant-water { position: absolute; inset: 12% 10% 0; border-radius: 40% 40% 12px 12px; pointer-events: auto; cursor: pointer; }
+html[data-look="organic"] .plant .soil { transition: fill 3s; }
+html[data-look="organic"] .plant[data-wet] .soil { fill: #2f1e14; transition: fill 0.4s; }
+html[data-look="organic"] .plant-rain { position: absolute; inset: 0; z-index: 2; }
+html[data-look="organic"] .plant-rain svg.cloud { position: absolute; left: 22%; top: 0; width: 56%; height: auto; overflow: visible; }
+html[data-look="organic"] .plant-drop { position: absolute; width: 2.5px; height: 9px; top: 18%; border-radius: 2px; background: #4a9fe0; opacity: 0; --h: calc(var(--plant-h) * 0.56); }
+html[data-look="organic"] .plant-drop { background: light-dark(#4a9fe0, #8cc8ff); }
+
+html[data-look="organic"] .plant-bee { display: none; position: absolute; left: 0; top: 0; width: 18px; height: 14px; offset-path: path('M40 80 C 70 20, 150 30, 160 90 S 80 150, 40 80'); offset-rotate: 0deg; color: light-dark(#27231f, transparent); }
+html[data-look="organic"] .plant-bee-b { offset-path: path('M150 60 C 120 120, 50 120, 30 70 S 120 10, 150 60'); }
+@media (max-width: 767px) {
+  html[data-look="organic"] .plant-bee { offset-path: path('M28 58 C 50 14, 108 22, 116 65 S 58 108, 28 58'); }
+  html[data-look="organic"] .plant-bee-b { offset-path: path('M108 43 C 86 86, 36 86, 22 50 S 86 7, 108 43'); }
+}
+html[data-look="organic"] .plant.blooming .plant-bee { display: block; }
+html[data-look="organic"] .plant-bee svg { width: 100%; height: 100%; stroke: currentColor; stroke-width: 1.2; }
+html[data-look="organic"] .plant-bee .wing { fill: light-dark(#eaf4ff, transparent); }
+html[data-look="organic"] .plant-bee .body { fill: light-dark(#FFD23F, transparent); stroke-width: 1.4; }
+html[data-look="organic"] .plant-flies { position: absolute; inset: 0; }
+html[data-look="organic"] .plant-fly { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: light-dark(transparent, #ffe58a); box-shadow: 0 0 8px 3px light-dark(transparent, rgb(255 214 90 / 0.55)); opacity: 0.25; }
+
+html[data-look="organic"] .plant-gap { float: right; clear: right; pointer-events: none; }
+html[data-look="organic"] .plant-burst { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
+html[data-look="organic"] .plant-float {
+  position: fixed;
+  z-index: 61;
+  pointer-events: none;
+  color: var(--leaf);
+  font: 800 20px var(--hand, system-ui);
+  font-variation-settings: "INFM" 100;
+  transform: translate(-50%, -20px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-look="organic"] .plant.wiggle .plant-pot svg { animation: plant-wiggle 0.9s ease-in-out; transform-origin: 50% 78%; }
+  @keyframes plant-wiggle { 30% { transform: rotate(-1.6deg); } 65% { transform: rotate(1.2deg); } }
+  html[data-look="organic"] .plant-bee { animation: plant-buzz 8s linear infinite; }
+  html[data-look="organic"] .plant-bee-b { animation-duration: 11s; animation-direction: reverse; }
+  @keyframes plant-buzz { to { offset-distance: 100%; } }
+  html[data-look="organic"] .plant-fly { animation: plant-fly var(--t) ease-in-out infinite alternate, plant-blink 2.4s ease-in-out infinite; }
+  @keyframes plant-fly { to { transform: translate(var(--dx), var(--dy)); } }
+  @keyframes plant-blink { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+  html[data-look="organic"] .plant-rain svg.cloud { animation: plant-cloud 1.8s ease-out forwards; }
+  @keyframes plant-cloud { 0% { transform: translateY(-8px) scale(.6); opacity: 0; } 15% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(10px); } }
+  html[data-look="organic"] .plant-drop { animation: plant-fall 0.55s linear infinite; animation-delay: var(--d); }
+  @keyframes plant-fall { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(var(--h)); opacity: 0.9; } }
+  html[data-look="organic"] .plant-float { animation: plant-rise 0.9s ease-out forwards; }
+  @keyframes plant-rise { from { transform: translate(-50%, 0) scale(0.8); opacity: 1; } to { transform: translate(-50%, -36px) scale(1.1); opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-look="organic"] .plant-drop, html[data-look="organic"] .plant-flies { display: none; }
+}
+
+/* ---- Scrollbars ---- */
+
+html[data-look="organic"] * { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--note) 55%, var(--paper)) transparent; }

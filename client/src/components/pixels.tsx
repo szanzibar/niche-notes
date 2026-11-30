@@ -89,7 +89,7 @@ export const TreeBitmap = () => <PageOrFolder kind="doc" color={THEMES[0].color}
 
 // Pinstripes either side of a title bar's icon and title.
 export function TitleStripes({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
-  if (!useContext(Look)) return children
+  if (useContext(Look) !== 'retro') return children
   return (
     <>
       <span data-stripes aria-hidden />

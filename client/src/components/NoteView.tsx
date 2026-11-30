@@ -10,11 +10,13 @@ import {
   yCursorPluginKey,
   ySyncPluginKey,
 } from '@tiptap/y-tiptap'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { Awareness } from 'y-protocols/awareness'
 import * as Y from 'yjs'
 import { useDoc, useStore, useY } from '../sync/hooks'
+import { Plant } from '../organic/Plant'
+import { PlantWrap } from '../organic/wrap'
 import { getAwareness, getDoc } from '../sync/store'
 import {
   children,
@@ -30,6 +32,7 @@ import {
   removeNote,
   restoreNote,
   setColor,
+  settings,
   titleOf,
   togglePin,
 } from '../sync/tree'
@@ -56,6 +59,7 @@ import {
 import { contentExtensions } from './content'
 import { find, FindInNote } from './find'
 import { History } from './History'
+import { Look } from './look'
 import { OfflineIcon } from './OfflineIcon'
 import { NoteBitmap, TitleStripes } from './pixels'
 import { Popover } from './Popover'
@@ -209,6 +213,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         JoinLists,
         LineGrips,
         Placeholder.configure({ placeholder: 'Write…' }),
+        PlantWrap,
         HideChecked(hidingChecked),
         Assignees(() => people(id)),
         Suggestions,
@@ -251,6 +256,14 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
       return found
     },
   })
+
+  // The plant shows in Organic, in the notes the person chose, and not above a touch screen's keyboard.
+  const prefs = settings()
+  useY(prefs)
+  const showPlant = prefs.get('plantShows') as string | undefined
+  const typing = useEditorState({ editor, selector: ({ editor }) => editor?.isFocused ?? false })
+  const planted =
+    useContext(Look) === 'organic' && showPlant !== 'hide' && (showPlant === 'all' || tasks.any) && !(typing && matchMedia('(pointer: coarse)').matches)
 
   // List lines have their own grips, so the floating handle stays off them. It stays laid out while unseen, since
   // it measures where to go even then.
@@ -597,13 +610,17 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
           </>
         )}
       </header>
-      <EditorContent
-        editor={editor}
-        className="relative flex-1 overflow-y-auto bg-surface"
-        data-body
-        data-hide-checked={(hiding && !clearing) || undefined}
-        data-finding={panel === 'find' || undefined}
-      />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <EditorContent
+          editor={editor}
+          className="relative flex-1 overflow-y-auto bg-surface"
+          data-body
+          data-planted={planted || undefined}
+          data-hide-checked={(hiding && !clearing) || undefined}
+          data-finding={panel === 'find' || undefined}
+        />
+        {planted && <Plant />}
+      </div>
       {editor && !reading && (
         // Pointing at a heading or paragraph shows its handle, and dragging the handle moves it. List lines have
         // their own grips. By default a pointer near a nested block's left edge picks its parent.

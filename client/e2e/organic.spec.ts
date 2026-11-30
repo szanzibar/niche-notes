@@ -1,0 +1,153 @@
+import { expect, type Page } from '@playwright/test'
+import { newNote, signIn, test, uid } from './helpers'
+
+const look = (page: Page) => page.evaluate(() => document.documentElement.dataset.look)
+const plant = (page: Page) => page.locator('[data-plant]')
+
+async function chooseTheme(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name, exact: true }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+}
+
+// A note whose lines are all tasks.
+async function taskNote(page: Page, title: string, tasks: string[]) {
+  await newNote(page, title)
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Task list' }).click()
+  for (const [i, task] of tasks.entries()) {
+    await page.keyboard.insertText(task)
+    if (i < tasks.length - 1) await page.keyboard.press('Enter')
+  }
+}
+
+test('Organic follows the person to every device', async ({ browser }) => {
+  const name = `alice-${uid()}`
+  const page = await signIn(browser, name)
+  expect(await look(page)).toBeUndefined()
+
+  await chooseTheme(page, 'Organic')
+  await expect.poll(() => look(page)).toBe('organic')
+  await page.reload()
+  await expect.poll(() => look(page)).toBe('organic')
+
+  const other = await signIn(browser, name)
+  await expect.poll(() => look(other)).toBe('organic')
+})
+
+test('a tick grows the plant by how long since the last one, in any theme, and unticking takes nothing back', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await taskNote(page, 'Groceries', ['Oat milk', 'Eggs', 'Bananas'])
+  const boxes = page.locator('.editor-body input[type=checkbox]')
+
+  // The first tick after a quiet time is 3 steps, and the Confetti theme has no plant to show it on.
+  await boxes.nth(0).click()
+  await chooseTheme(page, 'Organic')
+  await expect(plant(page)).toHaveAttribute('data-step', '3')
+
+  // Another within 10 minutes is 1 step.
+  await boxes.nth(1).click()
+  await expect(plant(page)).toHaveAttribute('data-step', '4')
+  await boxes.nth(1).click()
+  await boxes.nth(0).click()
+  await expect(boxes.nth(0)).not.toBeChecked()
+  await expect(plant(page)).toHaveAttribute('data-step', '4')
+  await boxes.nth(0).click()
+  await expect(plant(page)).toHaveAttribute('data-step', '5')
+
+  // A tick 11 hours after the last is 2 steps.
+  await page.clock.install()
+  await page.clock.fastForward('11:00:00')
+  await boxes.nth(2).click()
+  await expect(plant(page)).toHaveAttribute('data-step', '7')
+})
+
+test('watering grows the plant once, then waits 10 minutes', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await page.clock.install()
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await chooseTheme(page, 'Organic')
+  await expect(plant(page)).toHaveAttribute('data-step', '0')
+
+  await page.getByRole('button', { name: 'Water the plant' }).click()
+  await expect(plant(page)).toHaveAttribute('data-step', '1')
+  await expect(page.locator('.plant-rain')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Water the plant' }).click()
+  await expect(plant(page)).toHaveAttribute('data-step', '1')
+
+  await page.clock.fastForward('09:30')
+  await page.getByRole('button', { name: 'Water the plant' }).click()
+  await expect(plant(page)).toHaveAttribute('data-step', '1')
+  await page.clock.fastForward('00:40')
+  await page.getByRole('button', { name: 'Water the plant' }).click()
+  await expect(plant(page)).toHaveAttribute('data-step', '2')
+})
+
+test('the plant shows in the notes the Plant setting names', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await newNote(page, 'Poem', 'Roses are red')
+  await chooseTheme(page, 'Organic')
+  const open = (title: string) => page.locator('aside').getByRole('button', { name: new RegExp(`^${title}`) }).click()
+  const choose = async (name: string) => {
+    await page.getByRole('button', { name: 'Settings' }).click()
+    await page.getByRole('button', { name, exact: true }).click()
+    await page.getByRole('button', { name: 'Close' }).click()
+  }
+
+  await expect(plant(page)).toHaveCount(0)
+  await open('Groceries')
+  await expect(plant(page)).toHaveCount(1)
+
+  await choose('All notes')
+  await expect(plant(page)).toHaveCount(1)
+  await open('Poem')
+  await expect(plant(page)).toHaveCount(1)
+
+  await choose('Hide')
+  await expect(plant(page)).toHaveCount(0)
+  await open('Groceries')
+  await expect(plant(page)).toHaveCount(0)
+
+  await choose('Task notes')
+  await expect(plant(page)).toHaveCount(1)
+  await open('Poem')
+  await expect(plant(page)).toHaveCount(0)
+})
+
+test('the plant is Organic only, and its setting shows only there', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByText('Task notes')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(plant(page)).toHaveCount(0)
+})
+
+test('a long task line beside the plant wraps narrower than the same line above it', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await page.setViewportSize({ width: 1100, height: 700 })
+  const line = 'Pick up the photo prints from the pharmacy counter and the good sponges with the scrubby green side '.repeat(2)
+  await taskNote(page, 'Errands', Array(14).fill(line))
+  await chooseTheme(page, 'Organic')
+  await expect(plant(page)).toBeVisible()
+
+  const area = (await plant(page).boundingBox())!
+  // Scrolled to the middle, some lines sit beside the plant, and the rest above and below it do not.
+  await page.locator('[data-body]').evaluate((el) => (el.scrollTop = (el.scrollHeight - el.clientHeight) / 2))
+  await expect
+    .poll(async () => {
+      const lines = await page.locator('.editor-body > ul > li').evaluateAll(
+        (lis, plantArea) =>
+          lis.map((li) => {
+            const box = li.getBoundingClientRect()
+            return { width: box.width, beside: box.bottom > plantArea.y && box.top < plantArea.y + plantArea.height }
+          }),
+        area,
+      )
+      const beside = lines.filter((l) => l.beside).map((l) => l.width)
+      const clear = lines.filter((l) => !l.beside).map((l) => l.width)
+      return beside.length > 0 && clear.length > 0 && Math.min(...clear) - Math.max(...beside) > area.width / 2
+    })
+    .toBe(true)
+})

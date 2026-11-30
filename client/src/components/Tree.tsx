@@ -19,6 +19,7 @@ import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { MOD } from '../lib/keys'
 import { useStore, useY } from '../sync/hooks'
+import { tickPlant } from '../sync/plant'
 import { search } from '../sync/search'
 import { moveDue, store, textOf, tickDue } from '../sync/store'
 import {
@@ -217,9 +218,12 @@ export function Tree({ open }: { open?: string }) {
   // Ticked lines stay until the ticking stops for two seconds, as in the Due widget, so a wrong tap can be taken back.
   const [ticked, setTicked] = useState(new Map<string, string>())
   const ticking = useRef<number>(undefined)
-  const tick = (id: string, item: string) => {
+  const tick = (id: string, item: string, box: Element) => {
     const next = new Map(ticked)
-    if (!next.delete(item)) next.set(item, id)
+    if (!next.delete(item)) {
+      next.set(item, id)
+      tickPlant(box)
+    }
     setTicked(next)
     clearTimeout(ticking.current)
     ticking.current = window.setTimeout(
@@ -584,7 +588,7 @@ export function Tree({ open }: { open?: string }) {
                                       aria-label={line.text}
                                       disabled={readOnly(id)}
                                       checked={ticked.has(line.item)}
-                                      onChange={() => tick(id, line.item)}
+                                      onChange={(e) => tick(id, line.item, e.currentTarget)}
                                       className="size-[1.15rem] accent-accent"
                                     />
                                   </label>
@@ -752,7 +756,7 @@ function NoteTitle({ id, depth = 0, active = false }: { id: string; depth?: numb
   const ink = active ? undefined : ({ '--note': color } as React.CSSProperties)
   return (
     <>
-      {look && <NoteBitmap id={id} />}
+      {look === 'retro' && <NoteBitmap id={id} />}
       <span data-name className="truncate font-medium" style={{ '--nc': color, '--nt': text } as React.CSSProperties}>
         {titleOf(id)}
       </span>
@@ -773,9 +777,10 @@ function NoteTitle({ id, depth = 0, active = false }: { id: string; depth?: numb
       {!isMine(id) && (
         <span className={`shrink-0 text-xs ${active ? 'text-on-accent/80' : 'text-ink-muted'}`}>{ownerName(id)}</span>
       )}
-      {!look && (
+      {look !== 'retro' && (
         <span
           aria-hidden
+          data-stripe
           className="pointer-events-none absolute inset-y-0 w-1.5"
           style={{ left: 4 + depth * INDENT, background: color }}
         />
@@ -835,6 +840,7 @@ function Row({
         ref={dropRef}
         {...listeners}
         data-row
+        data-id={id}
         data-active={active || undefined}
         className={`relative flex select-none items-center pr-1 ${active ? 'bg-accent text-on-accent' : 'hover:bg-bg'} ${isDragging ? 'opacity-40' : ''} ${into ? `outline-2 -outline-offset-2 ${active ? 'outline-ink' : 'outline-accent-ink'}` : ''}`}
         style={{ paddingLeft: 4 + depth * INDENT, '--note': noteTheme(id).color } as React.CSSProperties}

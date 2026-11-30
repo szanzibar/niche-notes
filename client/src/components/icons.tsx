@@ -1,5 +1,6 @@
 import { useContext, type CSSProperties } from 'react'
 import { Look } from './look'
+import { RoughIcon } from '../organic/RoughIcon'
 import { MoreBitmap, PixelIcon } from './pixels'
 
 const base = {
@@ -15,7 +16,9 @@ const SIZE = 'h-[22px] w-[22px]'
 // One stroked path on a 24-unit square, in the text color. Circles are drawn as two arcs.
 function icon(d: string) {
   return function Icon({ className = SIZE }: { className?: string }) {
-    if (useContext(Look)) return <PixelIcon d={d} className={className} />
+    const look = useContext(Look)
+    if (look === 'retro') return <PixelIcon d={d} className={className} />
+    if (look === 'organic') return <RoughIcon d={d} className={className} />
     return (
       <svg {...base} className={className} fill="none" aria-hidden>
         <path d={d} />
@@ -28,7 +31,9 @@ const PIN =
   'M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z'
 
 export function PinIcon({ filled, className = SIZE, style }: { filled?: boolean; className?: string; style?: CSSProperties }) {
-  if (useContext(Look)) return <PixelIcon d={PIN} fill={filled} className={className} style={style} />
+  const look = useContext(Look)
+  if (look === 'retro') return <PixelIcon d={PIN} fill={filled} className={className} style={style} />
+  if (look === 'organic') return <RoughIcon d={PIN} fill={filled} className={className} style={style} />
   return (
     <svg {...base} className={className} style={style} fill={filled ? 'currentColor' : 'none'} aria-hidden>
       <path d={PIN} />
@@ -48,7 +53,9 @@ export const LeaveIcon = icon('M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5
 const USERS = 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'
 // Filled on a shared note, like a pinned note's pin.
 export function UsersIcon({ filled, className = SIZE }: { filled?: boolean; className?: string }) {
-  if (useContext(Look)) return <PixelIcon d={USERS} fill={filled} className={className} />
+  const look = useContext(Look)
+  if (look === 'retro') return <PixelIcon d={USERS} fill={filled} className={className} />
+  if (look === 'organic') return <RoughIcon d={USERS} fill={filled} className={className} />
   return (
     <svg {...base} className={className} fill={filled ? 'currentColor' : 'none'} aria-hidden>
       <path d={USERS} />
@@ -67,7 +74,7 @@ export const CHEVRON_DOWN = 'M6 9l6 6 6-6'
 export const ChevronDownIcon = icon(CHEVRON_DOWN)
 export const ChevronUpIcon = icon('M18 15l-6-6-6 6')
 export function MoreIcon({ className = SIZE }: { className?: string }) {
-  if (useContext(Look)) return <MoreBitmap className={className} />
+  if (useContext(Look) === 'retro') return <MoreBitmap className={className} />
   return (
     <svg {...base} strokeWidth={3.5} className={className} fill="none" aria-hidden>
       <path d="M5 12h.01M12 12h.01M19 12h.01" />

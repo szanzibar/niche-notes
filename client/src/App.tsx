@@ -3,6 +3,7 @@ import { BrowserRouter, useMatch, useNavigate } from 'react-router-dom'
 import { Look } from './components/look'
 import { TitleStripes, TreeBitmap } from './components/pixels'
 import { appTheme } from './components/themes'
+import { drawBorders } from './organic/borders'
 import { Tree } from './components/Tree'
 import { registerAlerts } from './lib/alerts'
 import { api } from './lib/api'
@@ -70,6 +71,7 @@ function Looked({ children }: { children: React.ReactNode }) {
     if (look) document.documentElement.dataset.look = look
     else delete document.documentElement.dataset.look
   }, [look])
+  useEffect(() => (look === 'organic' ? drawBorders() : undefined), [look])
   return <Look value={look}>{children}</Look>
 }
 
@@ -141,7 +143,7 @@ function Shell() {
         data-idle={noteId ? '' : undefined}
         className={`${noteId ? 'hidden md:flex' : 'flex'} h-full flex-col overflow-hidden border-border bg-tint md:border-r-2`}
       >
-        {look && (
+        {look === 'retro' && (
           <div data-titlebar>
             <TitleStripes icon={<TreeBitmap />}>
               <span data-name>Notes</span>

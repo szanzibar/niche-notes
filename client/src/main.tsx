@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './index.css'
 import './retro.css'
+import './organic.css'
 
 // A widget names its note as /?n=<id>, so Chrome hands it to the open page instead of loading a new one.
 const params = new URLSearchParams(location.search)
