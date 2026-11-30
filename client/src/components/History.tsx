@@ -8,6 +8,7 @@ import { useStore } from '../sync/hooks'
 import { titleOf } from '../sync/tree'
 import { Button } from './Button'
 import { contentExtensions } from './content'
+import { NoteBitmap, TitleStripes } from './pixels'
 import { ScrollRow } from './ScrollRow'
 
 function label(at: string | null) {
@@ -169,17 +170,19 @@ export function History({
     <>
       <header className="note-header flex items-center gap-2 border-b-2 border-border bg-accent px-3 py-2 text-on-accent">
         {children}
-        <span data-title className="min-w-0 flex-1 truncate text-lg font-bold">
-          {rows ? (version.getMap('meta').get('title') as string | undefined) || 'Untitled' : titleOf(id)}
-        </span>
-        <Button disabled={chosen == null} onClick={restore}>
+        <TitleStripes icon={<NoteBitmap id={id} />}>
+          <span data-title className="min-w-0 flex-1 truncate text-lg font-bold">
+            {rows ? (version.getMap('meta').get('title') as string | undefined) || 'Untitled' : titleOf(id)}
+          </span>
+        </TitleStripes>
+        <Button data-default disabled={chosen == null} onClick={restore}>
           Restore
         </Button>
         <Button onClick={onClose}>Cancel</Button>
       </header>
       {rows ? (
         <>
-          <ScrollRow name="versions" role="group" aria-label="Versions" className="shrink-0 border-b-2 border-border bg-surface">
+          <ScrollRow name="versions" data-tabs role="group" aria-label="Versions" className="shrink-0 border-b-2 border-border bg-surface">
             {versions.map((v) => (
               <Button
                 key={v.seq}
@@ -194,7 +197,7 @@ export function History({
             ))}
           </ScrollRow>
           {/* Sunken and muted, as a note in the trash: readable, clearly not for writing. */}
-          <EditorContent ref={scroller} editor={editor} className="flex-1 overflow-y-auto bg-sunken text-ink-muted" />
+          <EditorContent ref={scroller} editor={editor} data-body className="flex-1 overflow-y-auto bg-sunken text-ink-muted" />
         </>
       ) : (
         (failed || !online) && <p className="m-auto text-ink-muted">History needs a connection.</p>

@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { signIn, test, uid } from './helpers'
+import { newNote, signIn, test, uid } from './helpers'
 
 const surface = (page: Page) => page.evaluate(() => getComputedStyle(document.querySelector('[role=dialog]')!).backgroundColor)
 
@@ -37,6 +37,39 @@ test('density scales the whole interface and stays on this device', async ({ bro
   const other = await signIn(browser, name)
   await expect.poll(() => other.evaluate(() => document.documentElement.dataset.theme)).toBe('dark')
   expect(await rootSize(other)).toBe('16px')
+})
+
+test('Retro 95 follows the person to every device, with bitmaps for the stripes and pixels for the icons', async ({
+  browser,
+}) => {
+  const name = `alice-${uid()}`
+  const page = await signIn(browser, name)
+  await newNote(page, 'Groceries')
+  const look = (p: Page) => p.evaluate(() => document.documentElement.dataset.look)
+  const stripes = page.locator('aside nav span.pointer-events-none')
+  await expect(stripes).toHaveCount(1)
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Retro 95' }).click()
+  await expect.poll(() => look(page)).toBe('retro')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.reload()
+  await expect.poll(() => look(page)).toBe('retro')
+
+  await expect(page.locator('aside nav [data-note-bitmap="doc"]')).toHaveCount(1)
+  await expect(stripes).toHaveCount(0)
+  const plus = page.getByRole('button', { name: 'New note', exact: true }).locator('svg')
+  await expect(plus).toHaveAttribute('shape-rendering', 'crispEdges')
+  await expect(plus.locator('path')).toHaveAttribute('d', /^M\d+ \d+h1v1h-1z/)
+
+  const other = await signIn(browser, name)
+  await expect.poll(() => look(other)).toBe('retro')
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Confetti' }).click()
+  await expect.poll(() => look(page)).toBeUndefined()
+  await expect.poll(() => look(other)).toBeUndefined()
+  await expect(page.locator('aside nav [data-note-bitmap]')).toHaveCount(0)
 })
 
 test('Settings offers alerts only on a device with Web Push', async ({ browser }) => {

@@ -38,6 +38,7 @@ export function Button({ className = '', type = 'button', ...props }: ButtonHTML
   return (
     <button
       type={type}
+      data-push
       className={`inline-flex h-10 items-center whitespace-nowrap font-bold disabled:opacity-50 ${choice ? 'px-3 aria-pressed:bg-accent aria-pressed:text-on-accent' : 'underline underline-offset-4'} ${className}`}
       {...props}
     />
@@ -55,6 +56,7 @@ export function MenuItem({
   return (
     <button
       type={type}
+      data-menu-item
       className={`flex h-10 w-full shrink-0 items-center gap-3 px-2 text-left font-bold not-aria-pressed:hover:bg-bg aria-pressed:bg-accent aria-pressed:text-on-accent disabled:opacity-50 ${className}`}
       {...props}
     >

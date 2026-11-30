@@ -33,6 +33,7 @@ export function Popover({
           sticky="always"
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
+          data-popover
           className={`flex items-center gap-2 border-2 border-border bg-surface p-1 ${className}`}
         >
           {children}
@@ -55,6 +56,7 @@ export function Info({ label, children }: { label: string; children: React.React
         <Radix.Content
           side="top"
           collisionPadding={8}
+          data-popover
           className="max-w-72 border-2 border-border bg-surface p-3 text-sm"
         >
           {children}

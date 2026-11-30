@@ -6,6 +6,7 @@ import { useStore } from '../sync/hooks'
 import { refreshSharing } from '../sync/store'
 import { Button, IconButton } from './Button'
 import { CheckIcon, CloseIcon, EditIcon, ShareIcon, UsersIcon, ViewIcon } from './icons'
+import { TitleStripes } from './pixels'
 import { Info } from './Popover'
 
 const day = (at: string) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -97,13 +98,16 @@ export function ShareDialog({ id }: { id: string }) {
         )}
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/40" />
+        <Dialog.Overlay data-overlay className="fixed inset-0 bg-black/40" />
         <Dialog.Content
           aria-describedby={undefined}
+          data-window
           className="fixed left-1/2 top-1/2 max-h-[calc(100dvh-2rem)] w-[min(92vw,24rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border-2 border-border bg-surface p-5"
         >
-          <div className="mb-3 flex items-center justify-between">
-            <Dialog.Title className="text-lg font-bold">Share this note</Dialog.Title>
+          <div data-titlebar className="mb-3 flex items-center justify-between">
+            <TitleStripes icon={<UsersIcon />}>
+              <Dialog.Title className="text-lg font-bold">Share this note</Dialog.Title>
+            </TitleStripes>
             <Dialog.Close asChild>
               <IconButton label="Close" className="-mr-2.5">
                 <CloseIcon />
@@ -147,6 +151,7 @@ export function ShareDialog({ id }: { id: string }) {
                 enterKeyHint="done"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                data-field
                 className="h-10 w-full border-2 border-border bg-bg px-2 outline-none focus:border-accent-ink"
               />
             </form>

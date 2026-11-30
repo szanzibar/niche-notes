@@ -8,12 +8,18 @@ import { wipeLocal } from '../sync/store'
 import { settings } from '../sync/tree'
 import { Button, IconButton } from './Button'
 import { CloseIcon, SettingsIcon } from './icons'
+import { TitleStripes } from './pixels'
 import { Info } from './Popover'
 
 const APPEARANCES: [string, string | undefined][] = [
   ['Follow device', undefined],
   ['Light', 'light'],
   ['Dark', 'dark'],
+]
+
+const LOOKS: [string, string | undefined][] = [
+  ['Confetti', undefined],
+  ['Retro 95', 'retro'],
 ]
 
 const DENSITIES: [string, string | undefined][] = [
@@ -29,6 +35,7 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
   const prefs = settings()
   useY(prefs)
   const theme = prefs.get('theme') as string | undefined
+  const look = prefs.get('look') as string | undefined
   // Density stays on this device, since a phone and a desktop want different sizes.
   const [density, setDensity] = useState(localStorage.getItem('density') ?? undefined)
   const chooseDensity = (value: string | undefined) => {
@@ -67,46 +74,67 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
         </IconButton>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/40" />
+        <Dialog.Overlay data-overlay className="fixed inset-0 bg-black/40" />
         <Dialog.Content
           aria-describedby={undefined}
+          data-window
           className="fixed left-1/2 top-1/2 max-h-[92dvh] w-[min(92vw,24rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border-2 border-border bg-surface p-5"
         >
-          <div className="mb-3 flex items-center justify-between">
-            <Dialog.Title className="text-lg font-bold">Settings</Dialog.Title>
+          <div data-titlebar className="mb-3 flex items-center justify-between">
+            <TitleStripes icon={<SettingsIcon />}>
+              <Dialog.Title className="text-lg font-bold">Settings</Dialog.Title>
+            </TitleStripes>
             <Dialog.Close asChild>
               <IconButton label="Close" className="-mr-2.5">
                 <CloseIcon />
               </IconButton>
             </Dialog.Close>
           </div>
-          <p className="mb-2 font-medium">Appearance</p>
-          <div className="flex flex-wrap gap-2">
-            {APPEARANCES.map(([name, value]) => (
-              <Button
-                key={name}
-                aria-pressed={theme === value}
-                onClick={() => (value ? prefs.set('theme', value) : prefs.delete('theme'))}
-              >
-                {name}
-              </Button>
-            ))}
-          </div>
-          <p className="mb-2 mt-5 font-medium">Density</p>
-          <div className="flex flex-wrap gap-2">
-            {DENSITIES.map(([name, value]) => (
-              <Button
-                key={name}
-                aria-pressed={density === value}
-                onClick={() => chooseDensity(value)}
-              >
-                {name}
-              </Button>
-            ))}
-          </div>
+          <section data-group>
+            <p className="mb-2 font-medium">Appearance</p>
+            <div className="flex flex-wrap gap-2">
+              {APPEARANCES.map(([name, value]) => (
+                <Button
+                  key={name}
+                  aria-pressed={theme === value}
+                  onClick={() => (value ? prefs.set('theme', value) : prefs.delete('theme'))}
+                >
+                  {name}
+                </Button>
+              ))}
+            </div>
+          </section>
+          <section data-group className="mt-5">
+            <p className="mb-2 font-medium">Theme</p>
+            <div className="flex flex-wrap gap-2">
+              {LOOKS.map(([name, value]) => (
+                <Button
+                  key={name}
+                  aria-pressed={look === value}
+                  onClick={() => (value ? prefs.set('look', value) : prefs.delete('look'))}
+                >
+                  {name}
+                </Button>
+              ))}
+            </div>
+          </section>
+          <section data-group className="mt-5">
+            <p className="mb-2 font-medium">Density</p>
+            <div className="flex flex-wrap gap-2">
+              {DENSITIES.map(([name, value]) => (
+                <Button
+                  key={name}
+                  aria-pressed={density === value}
+                  onClick={() => chooseDensity(value)}
+                >
+                  {name}
+                </Button>
+              ))}
+            </div>
+          </section>
           {alerts && (
-            <>
-              <div className="mb-2 mt-5 flex items-center">
+            <section data-group className="mt-5">
+              <div className="mb-2 flex items-center">
                 <p className="font-medium">Alerts</p>
                 {alerts === 'denied' && (
                   <Info label="About alerts">
@@ -124,40 +152,44 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
                 <Button onClick={() => void turnOnAlerts().then(() => setAlerts(alertState()))}>Turn on alerts</Button>
               )}
               {alerts === 'denied' && <p className="text-sm text-ink-muted">Blocked on this device.</p>}
-            </>
+            </section>
           )}
-          <div className="mb-2 mt-5 flex items-center">
-            <p className="font-medium">Calendar</p>
-            <Info label="About the calendar">
-              Dated tasks go to a Niche Notes calendar in your Google Calendar, a minute after each change.
-              Edit them here, since changes made in Google Calendar don't come back.
-            </Info>
-          </div>
-          {google?.email ? (
-            <>
-              <p className="mb-2 text-sm text-ink-muted">{google.email}</p>
-              <Button onClick={() => void api.disconnectGoogleCalendar().then(() => setGoogle({ email: null }))}>
-                Disconnect
+          <section data-group className="mt-5">
+            <div className="mb-2 flex items-center">
+              <p className="font-medium">Calendar</p>
+              <Info label="About the calendar">
+                Dated tasks go to a Niche Notes calendar in your Google Calendar, a minute after each change.
+                Edit them here, since changes made in Google Calendar don't come back.
+              </Info>
+            </div>
+            {google?.email ? (
+              <>
+                <p className="mb-2 text-sm text-ink-muted">{google.email}</p>
+                <Button onClick={() => void api.disconnectGoogleCalendar().then(() => setGoogle({ email: null }))}>
+                  Disconnect
+                </Button>
+              </>
+            ) : (
+              <Button
+                disabled={!google}
+                onClick={() => {
+                  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+                  window.location.href = `/auth/google?${new URLSearchParams({ time_zone: timeZone })}`
+                }}
+              >
+                Connect Google Calendar
               </Button>
-            </>
-          ) : (
-            <Button
-              disabled={!google}
-              onClick={() => {
-                const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-                window.location.href = `/auth/google?${new URLSearchParams({ time_zone: timeZone })}`
-              }}
-            >
-              Connect Google Calendar
-            </Button>
-          )}
-          <p className="mb-2 mt-5 font-medium">Account</p>
-          <p className="mb-2 text-sm text-ink-muted">{s.me!.name}</p>
-          <Button onClick={() => void signOut()}>Sign out</Button>
+            )}
+          </section>
+          <section data-group className="mt-5">
+            <p className="mb-2 font-medium">Account</p>
+            <p className="mb-2 text-sm text-ink-muted">{s.me!.name}</p>
+            <Button onClick={() => void signOut()}>Sign out</Button>
+          </section>
           {/* Android's WebView drops downloads. */}
           {!inAndroidApp() && (
-            <>
-              <p className="mb-2 mt-5 font-medium">Advanced</p>
+            <section data-group className="mt-5">
+              <p className="mb-2 font-medium">Advanced</p>
               <div className="flex flex-wrap gap-x-3">
                 <Dialog.Close asChild>
                   <Button onClick={onExportNote}>Export note</Button>
@@ -166,13 +198,15 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
                   Export all notes
                 </Button>
               </div>
-            </>
+            </section>
           )}
-          <p className="mb-2 mt-5 font-medium">Version</p>
-          <p className="text-sm text-ink-muted">
-            Server {import.meta.env.VITE_BUILD || 'dev'}
-            {app && ` · App ${app.version || 'dev'}`}
-          </p>
+          <section data-group className="mt-5">
+            <p className="mb-2 font-medium">Version</p>
+            <p className="text-sm text-ink-muted">
+              Server {import.meta.env.VITE_BUILD || 'dev'}
+              {app && ` · App ${app.version || 'dev'}`}
+            </p>
+          </section>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -1,0 +1,557 @@
+@import "@fontsource/pixelify-sans/400.css";
+@import "@fontsource/pixelify-sans/600.css";
+@import "@fontsource/pixelify-sans/700.css";
+@import "@fontsource/tinos/400.css";
+@import "@fontsource/tinos/700.css";
+
+/* The Retro 95 look, a Windows 95 window with a Mac OS 8 title bar and push buttons. Everything is scoped to the
+   look, so Confetti draws from index.css alone. Only inset bevels give depth. */
+
+html[data-look="retro"] {
+  --face: light-dark(#dddddd, #45474c);
+  --hi: light-dark(#ffffff, #6f737b);
+  --lt: light-dark(#eeeeee, #55585e);
+  --sh: light-dark(#9a9a9a, #2a2c30);
+  --dk: light-dark(#262626, #0d0e10);
+  --field: light-dark(#ffffff, #202125);
+  --paper: light-dark(#ffffff, #c9ccd3);
+  --desk: light-dark(#666a9e, #2c2e4c);
+  --sel: light-dark(#ccccff, #5a5fa8);
+  --on-sel: light-dark(#000000, #ffffff);
+  --idle-ink: light-dark(#6b6b6b, #9a9993);
+  --link: light-dark(#0000c8, #9cb8ff);
+  --mark: light-dark(#ffff00, #6a5d00);
+  --on-mark: light-dark(#000000, #fff7c2);
+  --red: light-dark(#a00000, #ff8278);
+  /* Rings that stay at 3:1 on the field in both modes. */
+  --ring: light-dark(#262626, #9a9993);
+
+  --raised: inset -1px -1px var(--dk), inset 1px 1px var(--hi), inset -2px -2px var(--sh), inset 2px 2px var(--lt);
+  --sunken-bevel: inset 1px 1px var(--sh), inset -1px -1px var(--hi), inset 2px 2px var(--dk), inset -2px -2px var(--lt);
+  --push-bevel: inset 0 0 0 1px var(--dk), inset 2px 2px var(--hi), inset -2px -2px var(--sh);
+  --chosen-bevel: inset 1px 1px var(--dk), inset -1px -1px var(--hi), inset 2px 2px var(--sh), inset -2px -2px var(--lt);
+  --dither: repeating-conic-gradient(var(--face) 0 25%, var(--hi) 0 50%) 0 0 / 2px 2px;
+
+  --chrome: "Pixelify Sans", system-ui, sans-serif;
+  --body: "Tinos", "Times New Roman", serif;
+  --fs: 13px;
+  --row: 24px;
+  --icon: 16px;
+  --cap: 18px;
+  --bar: 22px;
+  --box: 13px;
+  --tick: 7px;
+
+  /* The app's own tokens, so what the app already paints with them lands on the face and the field. */
+  --ink: light-dark(#000000, #ecebe4);
+  --ink-muted: light-dark(#3f3f3f, #b5b4ac);
+  --bg: var(--face);
+  --tint: var(--face);
+  --surface: var(--field);
+  --sunken: var(--face);
+  --border: var(--ring);
+}
+
+/* A touch screen gets the phone's sizes. */
+@media (pointer: coarse) {
+  html[data-look="retro"] {
+    --fs: 16px;
+    --row: 44px;
+    --icon: 24px;
+    --cap: 40px;
+    --bar: 44px;
+    --box: 22px;
+    --tick: 14px;
+  }
+}
+
+html[data-look="retro"] body {
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--chrome);
+  font-size: var(--fs);
+  line-height: 1.25;
+  -webkit-font-smoothing: none;
+}
+html[data-look="retro"] :is(.text-lg, .text-sm, .text-xs) { font-size: inherit; }
+html[data-look="retro"] .uppercase { letter-spacing: 0; text-transform: none; }
+html[data-look="retro"] [data-note-bitmap] { align-self: center; }
+html[data-look="retro"] svg.px { width: var(--icon); height: var(--icon); display: block; flex-shrink: 0; }
+
+/* ---- Windows ---- */
+
+/* Beside each other on the desktop, one filling the screen on a phone. */
+html[data-look="retro"] [data-shell] { background: var(--desk); }
+@media (min-width: 768px) {
+  html[data-look="retro"] [data-shell] {
+    grid-template-columns: 330px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px;
+  }
+}
+html[data-look="retro"] :is([data-win], [data-window]) {
+  background: var(--face);
+  color: var(--ink);
+  border: 0;
+  padding: 3px;
+  gap: 2px;
+  box-shadow: var(--raised);
+}
+html[data-look="retro"] [data-window] { max-height: calc(100dvh - 2rem); }
+html[data-look="retro"] [data-overlay] { background: transparent; }
+html[data-look="retro"] [data-window] > :not([data-titlebar]) { margin-inline: 10px; }
+html[data-look="retro"] [data-window] > [data-titlebar] { position: sticky; top: 0; z-index: 1; margin: 0; }
+html[data-look="retro"] [data-window] > [data-titlebar] + * { margin-top: 12px; }
+html[data-look="retro"] [data-window] > :last-child { margin-bottom: 12px; }
+
+html[data-look="retro"] :is([data-titlebar], .note-header) {
+  --stripe-a: var(--hi);
+  --stripe-b: var(--sh);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--cap);
+  flex-shrink: 0;
+  padding: 0 2px 0 4px;
+  border: 0;
+  background: var(--face);
+  color: var(--ink);
+  font-weight: 700;
+}
+/* The note's color pinstripes its title bar. */
+html[data-look="retro"] .note-header { --stripe-a: var(--accent); --stripe-b: var(--face); }
+html[data-look="retro"] [data-win][data-idle] > [data-titlebar] { background: var(--face); color: var(--idle-ink); }
+html[data-look="retro"] [data-stripes] {
+  flex: 1;
+  align-self: center;
+  height: 60%;
+  min-width: 12px;
+  background: repeating-linear-gradient(to bottom, var(--stripe-a) 0 1px, var(--stripe-b) 1px 2px);
+}
+html[data-look="retro"] :is([data-titlebar], .note-header) > :is([data-name], [data-title], input, h2) {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 6px 0 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-look="retro"] .note-header input { field-sizing: content; font: inherit; color: inherit; }
+html[data-look="retro"] .note-header input::placeholder { color: var(--ink-muted); }
+
+/* Caption buttons: Back, Share, More and Close. */
+html[data-look="retro"] :is([data-titlebar], .note-header) > button:not([data-push]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: calc(var(--cap) - 2px);
+  height: calc(var(--cap) - 4px);
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+  background: var(--face);
+  color: var(--ink);
+  box-shadow: var(--raised);
+}
+html[data-look="retro"] :is([data-titlebar], .note-header) > button:has(> span) { padding: 0 5px; }
+@media (pointer: coarse) {
+  html[data-look="retro"] :is([data-titlebar], .note-header) > button:not([data-push]) { min-width: 40px; height: 36px; }
+}
+@media (min-width: 768px) {
+  html[data-look="retro"] .note-header > button[aria-label="Back"] { display: none; }
+}
+
+/* ---- Buttons ---- */
+
+html[data-look="retro"] :is([data-push], aside > header > button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--bar);
+  height: var(--bar);
+  padding: 0 10px;
+  flex-shrink: 0;
+  background: var(--face);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 4px;
+  box-shadow: var(--push-bevel);
+}
+html[data-look="retro"] aside > header > button { padding: 0 6px; }
+html[data-look="retro"] :is([data-titlebar], .note-header) > [data-push] { height: calc(var(--cap) - 4px); }
+html[data-look="retro"] :is([data-push], [data-tool], aside > header > button):is(:active, [aria-pressed="true"]):not(:disabled) {
+  background: var(--dither);
+  border-radius: 0;
+  box-shadow: var(--chosen-bevel);
+}
+html[data-look="retro"] [data-default] { outline: 1px solid var(--dk); }
+
+/* A button on a bar is flat until it is pointed at. */
+html[data-look="retro"] :is(aside > footer button, [data-tool], [data-field] > button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--bar);
+  height: var(--bar);
+  padding: 0 4px;
+  flex-shrink: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: none;
+}
+html[data-look="retro"] [data-tool] { min-width: calc(var(--bar) + 2px); padding: 0 6px; }
+html[data-look="retro"] :is(aside > footer button, [data-tool], [data-field] > button):hover:not(:disabled) {
+  box-shadow: inset -1px -1px var(--sh), inset 1px 1px var(--hi);
+}
+html[data-look="retro"] :is(aside > footer button[aria-expanded="true"], [data-tool][aria-pressed="true"]) {
+  background: var(--dither);
+  box-shadow: var(--chosen-bevel);
+}
+html[data-look="retro"] [data-tool]:disabled { color: var(--sh); }
+html[data-look="retro"] [data-field] > button { position: absolute; right: 0; height: calc(var(--bar) - 6px); min-width: calc(var(--bar) - 6px); }
+
+/* ---- Fields ---- */
+
+html[data-look="retro"] [data-field] {
+  display: flex;
+  align-items: center;
+  height: calc(var(--bar) - 2px);
+  padding: 3px 6px;
+  border: 0;
+  background: var(--field);
+  color: var(--ink);
+  font-family: var(--body);
+  font-weight: 400;
+  box-shadow: var(--sunken-bevel);
+}
+html[data-look="retro"] [data-field]:focus-within { outline: 1px dotted var(--ink); outline-offset: -4px; }
+html[data-look="retro"] aside > header [data-field] { flex: 1; }
+html[data-look="retro"] [data-field] input { font-weight: 400; }
+html[data-look="retro"] :is(input, textarea)::selection { background: var(--sel); color: var(--on-sel); }
+
+html[data-look="retro"] input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--box);
+  height: var(--box);
+  margin: 0;
+  background: var(--field);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--ring), inset 2px 2px var(--sh);
+}
+html[data-look="retro"] input[type="checkbox"]:checked::before {
+  content: "";
+  width: 100%;
+  height: 100%;
+  background: var(--ink);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M6 1h1v1h-1zM5 2h2v1h-2zM0 3h1v1h-1zM4 3h2v1h-2zM0 4h2v1h-2zM3 4h2v1h-2zM1 5h3v1h-3zM2 6h1v1h-1z'/%3E%3C/svg%3E") center / var(--tick) var(--tick) no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M6 1h1v1h-1zM5 2h2v1h-2zM0 3h1v1h-1zM4 3h2v1h-2zM0 4h2v1h-2zM3 4h2v1h-2zM1 5h3v1h-3zM2 6h1v1h-1z'/%3E%3C/svg%3E") center / var(--tick) var(--tick) no-repeat;
+}
+html[data-look="retro"] input[type="checkbox"]:focus-visible { outline: 1px dotted var(--ink); outline-offset: 2px; }
+
+/* ---- The tree ---- */
+
+html[data-look="retro"] aside > header {
+  gap: 3px;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+html[data-look="retro"] aside > header[data-drop-into] { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+html[data-look="retro"] aside > :is(nav, section) {
+  min-height: 0;
+  padding: 4px 2px;
+  border: 0;
+  background: var(--field);
+  box-shadow: var(--sunken-bevel);
+}
+html[data-look="retro"] aside > section { padding: 0 2px 4px; }
+html[data-look="retro"] aside > section > p { padding: 4px 6px 2px; color: var(--ink); font-size: inherit; font-weight: 700; letter-spacing: 0; text-transform: none; }
+html[data-look="retro"] aside :is(nav, section) [class*="hover:bg-bg"]:hover { background: none; }
+
+html[data-look="retro"] [data-row] {
+  min-height: var(--row);
+  align-items: center;
+  background: none;
+  color: var(--ink);
+}
+html[data-look="retro"] button[data-row] { padding: 0 4px 0 calc(var(--icon) + 2px); gap: 5px; }
+html[data-look="retro"] div[data-row] > button:not([aria-label]), html[data-look="retro"] li[data-row] > button:not([aria-label]) {
+  align-items: center;
+  gap: 5px;
+  height: var(--row);
+  padding: 0;
+}
+html[data-look="retro"] [data-row] > span[aria-hidden]:not([data-note-bitmap]) { display: none; }
+html[data-look="retro"] [data-row] > span.w-7 { width: var(--icon); }
+html[data-look="retro"] li[data-row] > button[class*="py-2"] { height: auto; min-height: var(--row); padding: 2px 0; }
+html[data-look="retro"] [data-row] [data-name] {
+  padding: 1px 3px;
+  font-family: var(--body);
+  font-weight: 400;
+}
+html[data-look="retro"] [data-row] .note-ink { color: var(--ink); }
+html[data-look="retro"] [data-row] .text-xs { font-family: var(--body); font-size: 0.85em; }
+html[data-look="retro"] [data-row][data-active] [class*="text-on-accent"] { color: var(--ink-muted); }
+/* The open note's title takes the note's color, and nothing else on its row. */
+html[data-look="retro"] [data-row][data-active] [data-name] {
+  background: var(--nc);
+  color: var(--nt);
+  outline: 1px dotted var(--ink);
+  outline-offset: -1px;
+}
+html[data-look="retro"] [data-row] > button[aria-label="New note inside"] {
+  width: var(--row);
+  min-width: 0;
+  height: var(--row);
+  padding: 0;
+  color: var(--ink-muted);
+}
+@media (hover: hover) {
+  html[data-look="retro"] [data-row] > button[aria-label="New note inside"] { opacity: 0; }
+  html[data-look="retro"] [data-row]:is(:hover, :focus-within) > button[aria-label="New note inside"] { opacity: 1; }
+}
+
+/* A fold is a 9px box with a minus in it, or a plus when shut. */
+html[data-look="retro"] :is([data-row] > button:is([aria-label="Collapse"], [aria-label="Expand"]), [data-section-head] > button[aria-expanded]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+html[data-look="retro"] [data-row] > button:is([aria-label="Collapse"], [aria-label="Expand"]) { width: var(--icon); height: var(--row); flex-shrink: 0; padding: 0; }
+html[data-look="retro"] :is([data-row] > button:is([aria-label="Collapse"], [aria-label="Expand"]), [data-section-head] > button[aria-expanded]) > svg { display: none; }
+html[data-look="retro"] :is([data-row] > button:is([aria-label="Collapse"], [aria-label="Expand"]), [data-section-head] > button[aria-expanded])::before {
+  content: "";
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border: 1px solid var(--sh);
+  background:
+    linear-gradient(var(--ink), var(--ink)) center / 5px 1px no-repeat,
+    var(--field);
+}
+html[data-look="retro"] :is([data-row] > button[aria-label="Expand"], [data-section-head] > button[aria-expanded="false"])::before {
+  background:
+    linear-gradient(var(--ink), var(--ink)) center / 5px 1px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) center / 1px 5px no-repeat,
+    var(--field);
+}
+@media (pointer: coarse) {
+  html[data-look="retro"] :is([data-row] > button:is([aria-label="Collapse"], [aria-label="Expand"]), [data-section-head] > button[aria-expanded])::before {
+    width: 15px;
+    height: 15px;
+    background:
+      linear-gradient(var(--ink), var(--ink)) center / 7px 2px no-repeat,
+      var(--field);
+  }
+  html[data-look="retro"] :is([data-row] > button[aria-label="Expand"], [data-section-head] > button[aria-expanded="false"])::before {
+    background:
+      linear-gradient(var(--ink), var(--ink)) center / 7px 2px no-repeat,
+      linear-gradient(var(--ink), var(--ink)) center / 2px 7px no-repeat,
+      var(--field);
+  }
+}
+
+/* Due sections */
+html[data-look="retro"] aside nav section { margin-top: 6px; border: 0; }
+html[data-look="retro"] aside nav section:first-child { margin-top: 0; }
+html[data-look="retro"] [data-section-head] { gap: 6px; padding: 0 4px; }
+html[data-look="retro"] [data-section-head] > button[aria-expanded] {
+  flex: 0 0 auto;
+  height: var(--row);
+  padding: 0;
+  color: var(--ink);
+  font-size: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html[data-look="retro"] [data-section-head] > button[aria-expanded] > span { color: var(--ink-muted); font-weight: 600; }
+html[data-look="retro"] [data-section-head]::after {
+  content: "";
+  order: 1;
+  flex: 1;
+  height: 2px;
+  margin: 3px 2px;
+  border-top: 1px solid var(--sh);
+  border-bottom: 1px solid var(--hi);
+}
+html[data-look="retro"] [data-section-head] > [data-push] { order: 2; }
+html[data-look="retro"] aside nav ul[aria-label] > li > div { font-family: var(--body); }
+html[data-look="retro"] aside nav label { padding-left: calc(var(--icon) * 2 + 8px); padding-right: 8px; }
+html[data-look="retro"] [data-late] { color: var(--red); }
+
+html[data-look="retro"] aside > footer {
+  gap: 3px;
+  height: var(--bar);
+  padding: 0;
+  border: 0;
+  align-items: stretch;
+}
+html[data-look="retro"] aside > footer > span {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  font-family: var(--body);
+  box-shadow: var(--sunken-bevel);
+}
+html[data-look="retro"] [data-tray] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 3px;
+  box-shadow: var(--sunken-bevel);
+}
+
+/* ---- The note ---- */
+
+html[data-look="retro"] [data-body] {
+  min-height: 0;
+  background: var(--field);
+  color: var(--ink);
+  font-family: var(--body);
+  box-shadow: var(--sunken-bevel);
+}
+html[data-look="retro"] [data-toolbar] { border: 0; background: none; }
+html[data-look="retro"] [data-toolbar] > div:not([data-popover]) { margin: 0; }
+html[data-look="retro"] [data-tools] { gap: 1px; padding: 2px; }
+html[data-look="retro"] [data-tools] > * + * {
+  padding-left: 7px;
+  border: 0;
+  background: linear-gradient(to right, var(--sh) 1px, var(--hi) 1px) 2px center / 2px 70% no-repeat;
+}
+html[data-look="retro"] [data-toolbar] .key-box { background: var(--face); }
+
+html[data-look="retro"] .editor-body {
+  font-size: calc(var(--fs) + 1px);
+  line-height: 1.5;
+}
+html[data-look="retro"] .editor-body :is(h1, h2, h3) { font-family: var(--chrome); }
+html[data-look="retro"] .editor-body h1 { font-size: calc(var(--fs) + 9px); }
+html[data-look="retro"] .editor-body h2 { font-size: calc(var(--fs) + 6px); }
+html[data-look="retro"] .editor-body h3 { font-size: calc(var(--fs) + 4px); }
+html[data-look="retro"] .editor-body a { color: var(--link); }
+html[data-look="retro"] .editor-body :is(mark, .find-match) { background: var(--mark); color: var(--on-mark); }
+html[data-look="retro"] .editor-body .find-current { background: var(--sel); color: var(--on-sel); outline: 1px dotted var(--ink); }
+html[data-look="retro"] .editor-body ::selection { background: var(--sel); color: var(--on-sel); }
+html[data-look="retro"] .editor-body, html[data-look="retro"] input { caret-color: var(--ink); }
+html[data-look="retro"] .editor-body ul:not([data-type="taskList"]) { list-style: square; }
+html[data-look="retro"] .editor-body blockquote { border-left: 2px solid var(--ring); }
+html[data-look="retro"] .editor-body :is(pre, code) { background: var(--face); border-color: var(--sh); }
+html[data-look="retro"] .editor-body :is(td, th) { border-width: 1px; border-color: var(--sh); }
+html[data-look="retro"] .editor-body input[type="checkbox"] { margin-top: 0.15rem; }
+
+/* A date or a person on a line is an etched label. */
+html[data-look="retro"] :is(.due-chip, .person-chip, .key-chip) {
+  border: 1px solid var(--sh);
+  box-shadow: inset 1px 1px var(--hi);
+  font-family: var(--chrome);
+  font-weight: 600;
+}
+html[data-look="retro"] .editor-body .due-chip[data-overdue] { color: var(--red); border-color: var(--red); }
+html[data-look="retro"] .editor-body .typed-words,
+html[data-look="retro"] .editor-body li > .due-chip[data-typed] { background: var(--sel); color: var(--on-sel); border-color: var(--sh); }
+
+/* ---- Menus and boxes ---- */
+
+html[data-look="retro"] [data-popover] {
+  padding: 3px;
+  border: 0;
+  background: var(--face);
+  color: var(--ink);
+  box-shadow: var(--raised);
+}
+html[data-look="retro"] [data-popover] p {
+  padding: 4px 6px 2px;
+  color: var(--ink-muted);
+  font-size: inherit;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html[data-look="retro"] :is([data-popover], [data-window]) [class~="border-t-2"] {
+  border: 0;
+  border-top: 1px solid var(--sh);
+  box-shadow: inset 0 1px var(--hi);
+}
+html[data-look="retro"] [data-menu-item] {
+  gap: 8px;
+  height: calc(var(--row) - 2px);
+  padding: 0 18px 0 4px;
+  background: none;
+  color: var(--ink);
+  font-weight: 400;
+}
+html[data-look="retro"] [data-menu-item]:hover:not(:disabled) { background: var(--sel); color: var(--on-sel); }
+html[data-look="retro"] [data-menu-item][aria-pressed="true"] { background: var(--dither); box-shadow: var(--chosen-bevel); }
+
+/* ---- Windows' contents ---- */
+
+html[data-look="retro"] [data-group] {
+  position: relative;
+  margin-top: 18px;
+  padding: 12px 8px 8px;
+  border: 1px solid var(--sh);
+  box-shadow: inset 1px 1px var(--hi);
+}
+html[data-look="retro"] [data-group] > :first-child {
+  position: absolute;
+  top: -0.7em;
+  left: 8px;
+  margin: 0;
+  padding: 0 4px;
+  background: var(--face);
+  color: var(--ink);
+  font-weight: 700;
+}
+html[data-look="retro"] [data-group] .font-medium { font-weight: 700; }
+
+/* ---- Versions ---- */
+
+html[data-look="retro"] [data-tabs] {
+  align-items: flex-end;
+  gap: 0;
+  padding: 4px 2px 0;
+  border: 0;
+  background: none;
+}
+html[data-look="retro"] [data-tabs] > [data-push] {
+  position: relative;
+  top: 2px;
+  height: auto;
+  margin-right: -1px;
+  padding: 3px 9px 4px;
+  border-radius: 0;
+  background: var(--face);
+  font-weight: 400;
+  box-shadow: inset 1px 1px var(--hi), inset -1px 0 var(--dk), inset -2px 0 var(--sh);
+}
+html[data-look="retro"] [data-tabs] > [data-push][aria-pressed="true"] { z-index: 1; padding: 5px 11px 6px; font-weight: 700; }
+html[data-look="retro"] [aria-label^="Scroll "] {
+  width: calc(var(--cap) + 4px);
+  border: 0;
+  background: var(--face);
+  color: var(--ink);
+  box-shadow: var(--raised);
+}
+
+/* ---- Scrollbars ---- */
+
+html[data-look="retro"] ::-webkit-scrollbar { width: 16px; height: 16px; }
+html[data-look="retro"] ::-webkit-scrollbar-track { background: var(--dither); }
+html[data-look="retro"] ::-webkit-scrollbar-thumb { background: var(--face); box-shadow: var(--raised); }
+html[data-look="retro"] ::-webkit-scrollbar-button:single-button { display: block; width: 16px; height: 16px; background: var(--face); box-shadow: var(--raised); }
+@media (pointer: coarse) {
+  html[data-look="retro"] ::-webkit-scrollbar { width: 10px; height: 10px; }
+  html[data-look="retro"] ::-webkit-scrollbar-button { display: none; }
+}

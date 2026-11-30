@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { BrowserRouter, useMatch, useNavigate } from 'react-router-dom'
+import { Look } from './components/look'
+import { TitleStripes, TreeBitmap } from './components/pixels'
 import { appTheme } from './components/themes'
 import { Tree } from './components/Tree'
 import { registerAlerts } from './lib/alerts'
@@ -52,9 +54,23 @@ export default function App() {
   if (!me) return null
   return (
     <BrowserRouter>
-      <Shell />
+      <Looked>
+        <Shell />
+      </Looked>
     </BrowserRouter>
   )
+}
+
+// The look follows the person to every device, like the theme.
+function Looked({ children }: { children: React.ReactNode }) {
+  const prefs = settings()
+  useY(prefs)
+  const look = prefs.get('look') as string | undefined
+  useEffect(() => {
+    if (look) document.documentElement.dataset.look = look
+    else delete document.documentElement.dataset.look
+  }, [look])
+  return <Look value={look}>{children}</Look>
 }
 
 function Shell() {
@@ -91,6 +107,7 @@ function Shell() {
   useY(prefs)
   useY(nodes())
   const theme = prefs.get('theme') as string | undefined
+  const look = useContext(Look)
   const { color, text } = appTheme(noteId)
   // The notes opened on this device, the last one first, for the tree's Recent list.
   useEffect(() => {
@@ -118,13 +135,22 @@ function Shell() {
     )
   }
   return (
-    <div className="h-dvh md:grid md:grid-cols-[320px_1fr]">
+    <div className="h-dvh md:grid md:grid-cols-[320px_1fr]" data-shell>
       <aside
+        data-win="tree"
+        data-idle={noteId ? '' : undefined}
         className={`${noteId ? 'hidden md:flex' : 'flex'} h-full flex-col overflow-hidden border-border bg-tint md:border-r-2`}
       >
+        {look && (
+          <div data-titlebar>
+            <TitleStripes icon={<TreeBitmap />}>
+              <span data-name>Notes</span>
+            </TitleStripes>
+          </div>
+        )}
         <Tree open={noteId} />
       </aside>
-      <main className={`${noteId ? 'flex' : 'hidden md:flex'} h-full flex-col overflow-hidden`}>
+      <main data-win="note" className={`${noteId ? 'flex' : 'hidden md:flex'} h-full flex-col overflow-hidden`}>
         <Note id={noteId} />
       </main>
     </div>

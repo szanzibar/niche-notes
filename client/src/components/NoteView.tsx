@@ -57,6 +57,7 @@ import { contentExtensions } from './content'
 import { find, FindInNote } from './find'
 import { History } from './History'
 import { OfflineIcon } from './OfflineIcon'
+import { NoteBitmap, TitleStripes } from './pixels'
 import { Popover } from './Popover'
 import { ShareDialog } from './ShareDialog'
 import {
@@ -431,7 +432,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
       <>
         <header className="note-header flex items-center gap-2 border-b-2 border-border bg-accent px-3 py-2 text-on-accent">
           {back}
-          {title}
+          <TitleStripes icon={<NoteBitmap id={id} />}>{title}</TitleStripes>
           {!guest && <OfflineIcon />}
           {owner}
           {(mine || hasLeft(id)) && (
@@ -444,7 +445,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
           )}
         </header>
         {/* Sunken and muted: readable, clearly not for writing. */}
-        <EditorContent editor={editor} className="flex-1 overflow-y-auto bg-sunken text-ink-muted" />
+        <EditorContent editor={editor} data-body className="flex-1 overflow-y-auto bg-sunken text-ink-muted" />
       </>
     )
   }
@@ -574,18 +575,20 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
     <>
       <header className="note-header flex items-center gap-2 border-b-2 border-border bg-accent px-3 py-2 text-on-accent">
         {back}
-        {guest || reading ? (
-          title
-        ) : (
-          <input
-            ref={titleRef}
-            className="min-w-0 flex-1 truncate bg-transparent text-lg font-bold outline-none placeholder:text-ink-muted"
-            placeholder="Title"
-            value={(meta.get('title') as string | undefined) ?? ''}
-            onChange={(e) => meta.set('title', e.target.value)}
-            onKeyDown={toBody}
-          />
-        )}
+        <TitleStripes icon={<NoteBitmap id={id} />}>
+          {guest || reading ? (
+            title
+          ) : (
+            <input
+              ref={titleRef}
+              className="min-w-0 flex-1 truncate bg-transparent text-lg font-bold outline-none placeholder:text-ink-muted"
+              placeholder="Title"
+              value={(meta.get('title') as string | undefined) ?? ''}
+              onChange={(e) => meta.set('title', e.target.value)}
+              onKeyDown={toBody}
+            />
+          )}
+        </TitleStripes>
         {!guest && (
           <>
             <OfflineIcon />
@@ -597,6 +600,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
       <EditorContent
         editor={editor}
         className="relative flex-1 overflow-y-auto bg-surface"
+        data-body
         data-hide-checked={(hiding && !clearing) || undefined}
         data-finding={panel === 'find' || undefined}
       />
@@ -653,6 +657,7 @@ function FindBox({
           e.preventDefault()
           send({ step: e.shiftKey ? -1 : 1 })
         }}
+        data-field
         className="h-9 min-w-0 flex-1 border-2 border-border bg-bg px-2 outline-none focus:border-accent-ink"
       />
       {query && (

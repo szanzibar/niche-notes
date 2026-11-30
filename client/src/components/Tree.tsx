@@ -13,7 +13,7 @@ import {
   type DragStartEvent,
   type Modifier,
 } from '@dnd-kit/core'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
@@ -64,6 +64,8 @@ import {
   UsersIcon,
 } from './icons'
 import { OfflineIcon } from './OfflineIcon'
+import { Look } from './look'
+import { NoteBitmap } from './pixels'
 import { Popover } from './Popover'
 import { SettingsDialog } from './SettingsDialog'
 import { noteTheme } from './themes'
@@ -399,7 +401,7 @@ export function Tree({ open }: { open?: string }) {
         </div>
       )}
       <RootDropZone active={hint?.id === ROOT}>
-        <div className="relative flex min-w-0 flex-1 items-center">
+        <div data-field className="relative flex min-w-0 flex-1 items-center">
           <KeyChip keys={`${MOD}K`} className="key-start" />
           <input
             type="search"
@@ -482,6 +484,8 @@ export function Tree({ open }: { open?: string }) {
                   <li
                     key={result.path}
                     role="option"
+                    data-row
+                    data-active={active || undefined}
                     aria-selected={i === cursor}
                     className={`relative flex items-start pr-4 ${active ? 'bg-accent text-on-accent' : i === cursor ? 'bg-bg' : 'hover:bg-bg'} ${i === cursor ? 'outline-2 -outline-offset-2 outline-accent-ink' : ''}`}
                     style={{ paddingLeft: 4 + result.depth * INDENT, '--note': noteTheme(result.id).color } as React.CSSProperties}
@@ -530,7 +534,7 @@ export function Tree({ open }: { open?: string }) {
               ([name, notes]) =>
                 notes.size > 0 && (
                   <section key={name} className="border-t-2 border-border first:border-t-0">
-                    <div className="flex items-center pr-4">
+                    <div data-section-head className="flex items-center pr-4">
                       <button
                         type="button"
                         aria-expanded={!dueCollapsed.includes(name)}
@@ -565,6 +569,7 @@ export function Tree({ open }: { open?: string }) {
                           <li key={id}>
                             <button
                               type="button"
+                              data-row
                               className="relative flex w-full items-baseline gap-2 px-4 py-3 text-left hover:bg-bg"
                               onClick={() => showNote(id)}
                             >
@@ -590,6 +595,7 @@ export function Tree({ open }: { open?: string }) {
                                   >
                                     <span className="min-w-0 flex-1 truncate">{line.text}</span>
                                     <span
+                                      data-late={overdue(line.due) || undefined}
                                       className={`shrink-0 text-xs font-bold ${overdue(line.due) ? 'text-accent-ink' : 'text-ink-muted'}`}
                                     >
                                       {dueLabel(line.due)}
@@ -633,6 +639,7 @@ export function Tree({ open }: { open?: string }) {
               <li key={id}>
                 <button
                   type="button"
+                  data-row
                   className="relative flex w-full min-w-0 items-baseline gap-2 px-4 py-3 text-left hover:bg-bg"
                   onClick={() => openNote(id)}
                 >
@@ -653,36 +660,38 @@ export function Tree({ open }: { open?: string }) {
       )}
       <footer className="flex items-center gap-1 border-t-2 border-border py-1.5 pl-4 pr-2 text-sm">
         <span className="flex-1 truncate">{s.me!.name}</span>
-        {recent.length > 0 && (
-          <IconButton
-            label="Recent"
-            aria-expanded={recentOpen}
-            className={recentOpen ? 'text-accent-ink' : ''}
-            onClick={() => {
-              localStorage.setItem('recentOpen', String(!recentOpen))
-              setRecentOpen(!recentOpen)
+        <div data-tray className="contents">
+          {recent.length > 0 && (
+            <IconButton
+              label="Recent"
+              aria-expanded={recentOpen}
+              className={recentOpen ? 'text-accent-ink' : ''}
+              onClick={() => {
+                localStorage.setItem('recentOpen', String(!recentOpen))
+                setRecentOpen(!recentOpen)
+              }}
+            >
+              <ClockIcon />
+            </IconButton>
+          )}
+          {trash.length > 0 && (
+            <IconButton
+              label={`Trash (${trash.length})`}
+              aria-expanded={trashOpen}
+              className={`px-1 ${trashOpen ? 'text-accent-ink' : ''}`}
+              onClick={() => setTrashOpen(!trashOpen)}
+            >
+              <TrashIcon />
+              <span className="font-bold">{trash.length}</span>
+            </IconButton>
+          )}
+          <SettingsDialog
+            onExportNote={() => {
+              setDueOpen(false)
+              setExporting(true)
             }}
-          >
-            <ClockIcon />
-          </IconButton>
-        )}
-        {trash.length > 0 && (
-          <IconButton
-            label={`Trash (${trash.length})`}
-            aria-expanded={trashOpen}
-            className={`px-1 ${trashOpen ? 'text-accent-ink' : ''}`}
-            onClick={() => setTrashOpen(!trashOpen)}
-          >
-            <TrashIcon />
-            <span className="font-bold">{trash.length}</span>
-          </IconButton>
-        )}
-        <SettingsDialog
-          onExportNote={() => {
-            setDueOpen(false)
-            setExporting(true)
-          }}
-        />
+          />
+        </div>
       </footer>
       {createPortal(
         <DragOverlay dropAnimation={null} modifiers={[aboveFinger]}>
@@ -706,6 +715,8 @@ function TrashRow({ id, selected }: { id: string; selected?: string }) {
   const active = selected === id
   return (
     <div
+      data-row
+      data-active={active || undefined}
       className={`relative flex items-center gap-3 px-4 ${active ? 'bg-accent text-on-accent' : 'hover:bg-bg'}`}
     >
       <button
@@ -736,11 +747,15 @@ function TrashRow({ id, selected }: { id: string; selected?: string }) {
 // A note looks the same wherever it is listed: its color beside it, moving in with its nesting, then its title, pin,
 // share and owner. The row it sits in is positioned, for the color.
 function NoteTitle({ id, depth = 0, active = false }: { id: string; depth?: number; active?: boolean }) {
-  const { color } = noteTheme(id)
+  const look = useContext(Look)
+  const { color, text } = noteTheme(id)
   const ink = active ? undefined : ({ '--note': color } as React.CSSProperties)
   return (
     <>
-      <span className="truncate font-medium">{titleOf(id)}</span>
+      {look && <NoteBitmap id={id} />}
+      <span data-name className="truncate font-medium" style={{ '--nc': color, '--nt': text } as React.CSSProperties}>
+        {titleOf(id)}
+      </span>
       {isPinned(id) && (
         <PinIcon filled className={`h-3.5 w-3.5 shrink-0 self-center ${active ? '' : 'note-ink'}`} style={ink} />
       )}
@@ -758,11 +773,13 @@ function NoteTitle({ id, depth = 0, active = false }: { id: string; depth?: numb
       {!isMine(id) && (
         <span className={`shrink-0 text-xs ${active ? 'text-on-accent/80' : 'text-ink-muted'}`}>{ownerName(id)}</span>
       )}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-y-0 w-1.5"
-        style={{ left: 4 + depth * INDENT, background: color }}
-      />
+      {!look && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 w-1.5"
+          style={{ left: 4 + depth * INDENT, background: color }}
+        />
+      )}
     </>
   )
 }
@@ -773,6 +790,7 @@ function RootDropZone({ active, children }: { active: boolean; children: React.R
   return (
     <header
       ref={setNodeRef}
+      data-drop-into={active || undefined}
       className={`flex items-center gap-2 border-b-2 border-border px-4 py-2 ${active ? 'bg-accent text-on-accent' : ''}`}
     >
       {children}
@@ -816,6 +834,8 @@ function Row({
       <div
         ref={dropRef}
         {...listeners}
+        data-row
+        data-active={active || undefined}
         className={`relative flex select-none items-center pr-1 ${active ? 'bg-accent text-on-accent' : 'hover:bg-bg'} ${isDragging ? 'opacity-40' : ''} ${into ? `outline-2 -outline-offset-2 ${active ? 'outline-ink' : 'outline-accent-ink'}` : ''}`}
         style={{ paddingLeft: 4 + depth * INDENT, '--note': noteTheme(id).color } as React.CSSProperties}
         data-drop-into={into || undefined}

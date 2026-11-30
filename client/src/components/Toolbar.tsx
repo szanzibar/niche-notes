@@ -200,7 +200,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   }
 
   return (
-    <div className="shrink-0 border-t-2 border-border bg-surface">
+    <div data-toolbar className="shrink-0 border-t-2 border-border bg-surface">
       <BubbleMenu editor={editor} pluginKey="linkBox" shouldShow={inLink} options={LINK_BOX} className="z-10 w-max">
         <a
           href={link}
@@ -258,7 +258,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
             </div>
           ))}
         </div>
-        <ScrollRow name="tools" className="gap-2 [&>*+*]:border-l-2 [&>*+*]:border-border [&>*+*]:pl-2">
+        <ScrollRow name="tools" data-tools className="gap-2 [&>*+*]:border-l-2 [&>*+*]:border-border [&>*+*]:pl-2">
           <Group>
             <Tool
               label="Task list"
@@ -313,7 +313,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                 </Group>
                 {/* An empty field holds the value it shows in grey, so a change to one part of it saves the whole. */}
                 <div className="flex gap-1">
-                  <label className={`${FIELD} flex flex-1 items-center gap-1 focus-within:border-accent-ink`}>
+                  <label data-field className={`${FIELD} flex flex-1 items-center gap-1 focus-within:border-accent-ink`}>
                     {day && <span className="shrink-0">{start.toLocaleDateString(undefined, { weekday: 'short' })}</span>}
                     <input
                       type="date"
@@ -328,6 +328,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                     aria-label="Time"
                     value={time || '12:30'}
                     onChange={(e) => setDue(e.target.value ? `${day || inDays(0)}T${e.target.value}` : day || null)}
+                    data-field
                     className={`${FIELD} w-28 ${time ? '' : 'text-ink-muted'}`}
                   />
                 </div>
@@ -442,7 +443,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                       <span className="min-w-0 flex-1 text-sm font-bold">{describeRule(rule, start)}</span>
                     </div>
                     <div className="flex items-center gap-1">
-                      <label className={`${FIELD} flex flex-1 items-center gap-2 focus-within:border-accent-ink`}>
+                      <label data-field className={`${FIELD} flex flex-1 items-center gap-2 focus-within:border-accent-ink`}>
                         <span className="shrink-0 text-sm font-bold">Until</span>
                         <input
                           type="date"
@@ -617,6 +618,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                   autoFocus
                   value={href}
                   onChange={(e) => setHref(e.target.value)}
+                  data-field
                   className="h-9 min-w-0 flex-1 border-2 border-border bg-bg px-2 outline-none focus:border-accent-ink"
                 />
                 <Tool label="Apply link" onClick={applyLink}>
@@ -660,6 +662,7 @@ function Tool({ label, active, ...props }: React.ComponentProps<'button'> & { la
       type="button"
       aria-label={label}
       aria-pressed={active}
+      data-tool
       title={label}
       // Keep the editor focused and the keyboard open while tapping the bar.
       onMouseDown={(e) => e.preventDefault()}
