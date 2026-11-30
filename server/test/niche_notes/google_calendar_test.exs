@@ -176,6 +176,69 @@ defmodule NicheNotes.GoogleCalendarTest do
     assert %{"start" => %{"timeZone" => "America/Chicago"}} = Jason.decode!(event)
   end
 
+  test "a repeating line's UNTIL stays a date for all-day events and becomes UTC date-time for timed ones",
+       %{me: me} do
+    note = Ecto.UUID.generate()
+    {:ok, _} = Docs.open(note, me.id)
+
+    edit!(note, fn doc ->
+      items =
+        for {text, attrs} <- [
+              {"All-day course",
+               %{
+                 "checked" => false,
+                 "due" => "2026-11-14",
+                 "repeat" => "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=20261231"
+               }},
+              {"Evening pills",
+               %{
+                 "checked" => false,
+                 "due" => "2026-11-14T20:00",
+                 "repeat" => "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=20261231"
+               }},
+              {"Already ended",
+               %{
+                 "checked" => false,
+                 "due" => "2026-11-20",
+                 "repeat" => "FREQ=WEEKLY;BYDAY=FR;UNTIL=20261115"
+               }}
+            ] do
+          paragraph = Yex.XmlElementPrelim.new("paragraph", [Yex.XmlTextPrelim.from(text)])
+          Yex.XmlElementPrelim.new("taskItem", [paragraph], attrs)
+        end
+
+      Yex.XmlFragment.push(
+        Yex.Doc.get_xml_fragment(doc, "content"),
+        Yex.XmlElementPrelim.new("taskList", items)
+      )
+    end)
+
+    google([])
+    GoogleCalendar.sync(%{})
+
+    assert_received {"POST", @events, one}
+    assert_received {"POST", @events, two}
+    assert_received {"POST", @events, three}
+    refute_received {"POST", @events, _}
+
+    %{
+      "All-day course" => all_day,
+      "Evening pills" => timed,
+      "Already ended" => ended
+    } = Map.new([one, two, three], &{Jason.decode!(&1)["summary"], Jason.decode!(&1)})
+
+    assert all_day["recurrence"] == [
+             "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=20261231"
+           ]
+
+    # 2026-12-31 23:59:59 in Europe/Zurich (UTC+1) is 22:59:59Z.
+    assert timed["recurrence"] == [
+             "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=20261231T225959Z"
+           ]
+
+    assert ended["recurrence"] == []
+  end
+
   test "a person who removed the app's access is disconnected, so Settings offers Connect again",
        %{me: me} do
     Req.Test.stub(GoogleCalendar, fn conn ->

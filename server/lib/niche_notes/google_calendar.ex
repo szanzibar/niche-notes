@@ -247,9 +247,46 @@ defmodule NicheNotes.GoogleCalendar do
       description: "#{title}\n\nEdit in Niche Notes: #{url(~p"/n/#{id}?#{[line: line.text]}")}",
       start: start,
       end: finish,
-      recurrence: List.wrap(line.repeat && "RRULE:#{line.repeat}"),
+      recurrence: recurrence(line, time_zone),
       reminders: %{useDefault: false}
     }
+  end
+
+  # RFC 5545 requires UNTIL to match DTSTART's type: a date for all-day events, UTC date-time for timed ones.
+  defp recurrence(%{repeat: nil}, _time_zone), do: []
+
+  defp recurrence(%{date: date, time: time, repeat: repeat}, time_zone) do
+    case Regex.run(~r/UNTIL=(\d{4})(\d{2})(\d{2})$/, repeat) do
+      nil ->
+        ["RRULE:#{repeat}"]
+
+      [_, y, m, d] ->
+        until = Date.from_iso8601!("#{y}-#{m}-#{d}")
+        raw = y <> m <> d
+
+        cond do
+          Date.before?(until, date) ->
+            []
+
+          is_nil(time) ->
+            ["RRULE:#{repeat}"]
+
+          true ->
+            at =
+              case DateTime.new(until, ~T[23:59:59], time_zone) do
+                {:ok, dt} -> dt
+                {:ambiguous, _first, second} -> second
+                {:gap, before, _after} -> before
+                {:error, _} -> DateTime.new!(until, ~T[23:59:59], "Etc/UTC")
+              end
+
+            utc = DateTime.shift_zone!(at, "Etc/UTC")
+
+            [
+              "RRULE:#{String.replace_suffix(repeat, raw, Calendar.strftime(utc, "%Y%m%dT%H%M%SZ"))}"
+            ]
+        end
+    end
   end
 
   defp path(connection),

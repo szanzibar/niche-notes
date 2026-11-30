@@ -2,8 +2,8 @@
 // time zone and each device alerts at its own 9:00 or 15:30.
 
 // A repeat is the calendar standard's rule (RFC 5545), in the shapes the date box writes: FREQ=WEEKLY;BYDAY=MO,TH,
-// FREQ=MONTHLY;BYDAY=1SU,3SU or BYMONTHDAY=15, and FREQ=YEARLY, each with an optional INTERVAL. Google Calendar
-// takes it as it is.
+// FREQ=MONTHLY;BYDAY=1SU,3SU or BYMONTHDAY=15, and FREQ=YEARLY, each with an optional INTERVAL and UNTIL. Google
+// Calendar takes it as it is, with UNTIL rewritten to UTC date-time for timed events.
 export const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'] as const
 export type Day = (typeof DAYS)[number]
 // The week starts on Monday, as it does in Switzerland.
@@ -15,12 +15,16 @@ export interface Rule {
   // Which of a month's weekdays: 1 to 4, or -1 for the last. Empty for a monthly rule on a day of the month.
   weeks: number[]
   monthDay: number | null
+  until: string | null
 }
 
 export function parseRule(text: string | null | undefined): Rule | null {
   const parts = Object.fromEntries((text ?? '').split(';').map((part) => part.split('=')))
   if (!['WEEKLY', 'MONTHLY', 'YEARLY'].includes(parts.FREQ)) return null
   const byDay: string[] = parts.BYDAY?.split(',') ?? []
+  const rawUntil = parts.UNTIL && /^\d{8}$/.test(parts.UNTIL)
+    ? `${parts.UNTIL.slice(0, 4)}-${parts.UNTIL.slice(4, 6)}-${parts.UNTIL.slice(6, 8)}`
+    : null
   return {
     freq: parts.FREQ,
     interval: Number(parts.INTERVAL ?? 1),
@@ -29,16 +33,18 @@ export function parseRule(text: string | null | undefined): Rule | null {
       (a, b) => (a < 0 ? 9 : a) - (b < 0 ? 9 : b),
     ),
     monthDay: parts.BYMONTHDAY ? Number(parts.BYMONTHDAY) : null,
+    until: rawUntil && dayOf(parseDay(rawUntil)) === rawUntil ? rawUntil : null,
   }
 }
 
-export function formatRule({ freq, interval, days, weeks, monthDay }: Rule) {
+export function formatRule({ freq, interval, days, weeks, monthDay, until }: Rule) {
   const byDay = freq === 'WEEKLY' ? days : weeks.flatMap((week) => days.map((day) => `${week}${day}`))
   return [
     `FREQ=${freq}`,
     interval > 1 && `INTERVAL=${interval}`,
     byDay.length && `BYDAY=${byDay.join(',')}`,
     monthDay && `BYMONTHDAY=${monthDay}`,
+    until && `UNTIL=${until.replace(/-/g, '')}`,
   ]
     .filter(Boolean)
     .join(';')
@@ -64,6 +70,7 @@ const monday = (date: Date) => new Date(date.getFullYear(), date.getMonth(), dat
 // on the 31st skips shorter months. The server's `occurs?` in reminders.ex alerts by the same rules, so a new
 // shape needs both.
 function occurs(rule: Rule, start: Date, date: Date) {
+  if (rule.until && dayOf(date) > rule.until) return false
   const months = (date.getFullYear() - start.getFullYear()) * 12 + date.getMonth() - start.getMonth()
   const weekday = DAYS[date.getDay()]
   if (rule.freq === 'WEEKLY') {
@@ -84,50 +91,60 @@ function after(rule: Rule, start: Date, from: Date) {
   const date = new Date(from)
   for (let i = 0; i < 5 * 366; i++) {
     date.setDate(date.getDate() + 1)
+    if (rule.until && dayOf(date) > rule.until) return null
     if (occurs(rule, start, date)) return date
   }
   return null
 }
 
-const withTime = (date: Date | null, due: string) => {
+const withTime = (date: Date, due: string) => {
   const time = due.split('T')[1]
-  return date ? `${dayOf(date)}${time ? `T${time}` : ''}` : due
+  return `${dayOf(date)}${time ? `T${time}` : ''}`
 }
 
-// The rule's first day after the line's own that hasn't gone by, so a line ticked late lands on its next coming
-// day and one ticked early skips one. Today hasn't gone by while its time is still to come.
-export function nextDue(due: string, repeat: string, today = new Date()) {
+// The rule's first day after the line's own that hasn't gone by, or null when no occurrence remains on or before
+// `until`. Today hasn't gone by while its time is still to come.
+export function nextDue(due: string, repeat: string, today = new Date()): string | null {
   const rule = parseRule(repeat)
+  if (!rule) return null
   const [day, time] = due.split('T')
   const start = parseDay(day)
   const from = parseDay(dayOf(today))
   if (time && today.toTimeString().slice(0, 5) < time) from.setDate(from.getDate() - 1)
-  return rule ? withTime(after(rule, start, from > start ? from : start), due) : due
+  const next = after(rule, start, from > start ? from : start)
+  return next ? withTime(next, due) : null
 }
 
 // A line given a repeat moves to the rule's first day from its own date, so its date is always one of the rule's days.
 export function onRule(due: string, repeat: string) {
+  const rule = parseRule(repeat)
+  if (!rule) return due
   const start = parseDay(due.split('T')[0])
   const from = new Date(start)
   from.setDate(from.getDate() - 1)
-  return withTime(after(parseRule(repeat)!, start, from), due)
+  const found = after(rule, start, from)
+  return found ? withTime(found, due) : due
 }
 
-// A monthly rule on a day of the month repeats on the day the line moves to.
+// A monthly rule on a day of the month repeats on the day the line moves to, and an end date never sits before it.
 export function ruleOn(repeat: string | null | undefined, day: string) {
   const rule = parseRule(repeat)
-  return rule && formatRule(rule.monthDay ? { ...rule, monthDay: Number(day.slice(8, 10)) } : rule)
+  if (!rule) return null
+  const d = day.slice(0, 10)
+  const until = rule.until && rule.until < d ? d : rule.until
+  return formatRule({ ...rule, monthDay: rule.monthDay ? Number(d.slice(8, 10)) : null, until })
 }
 
 // A date in the words of a line, the way Todoist reads one: "today", "friday at 5pm", "nov 20", "every other monday",
-// "every day at 9:00". `from` and `to` are where the words sit in the text. English, with weekdays spelled out,
-// since "sun" and "sat" are words of their own.
+// "every day at 9:00", "every day until dec 31". `from` and `to` are where the words sit in the text. English, with
+// weekdays spelled out, since "sun" and "sat" are words of their own.
 export interface Typed {
   from: number
   to: number
   day?: string
   time?: string
   rule?: Rule
+  until?: string
 }
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
@@ -140,34 +157,73 @@ const EACH: Record<string, string> = { daily: 'day', weekly: 'week', monthly: 'm
 const NTH = ['first', 'second', 'third', 'fourth', 'last']
 const HOUR = '(?:[01]?\\d|2[0-3])'
 const CLOCK = `(?:at )?(?:${HOUR}:[0-5]\\d(?: ?[ap]m)?|${HOUR} ?[ap]m)`
-const HEAD = [
-  '(?<near>today|tomorrow|next week)',
-  `(?:next )?(?<weekday>${WEEKDAY})`,
-  `(?<month>${MONTH}) (?<date>\\d{1,2})(?:st|nd|rd|th)?`,
-  `(?<date2>\\d{1,2})(?:st|nd|rd|th)? (?<month2>${MONTH})`,
-  `(?:every (?:(?<apart>other|\\d{1,2}) )?(?<each>day|weekday|weeks?|months?|years?|(?:${WEEKDAY})(?:(?:,| and|, and) (?:${WEEKDAY}))*)|(?<ly>daily|weekly|monthly|yearly))` +
-    `(?: on the (?<nth>${NTH.join('|')}|\\d{1,2}(?:st|nd|rd|th)?)(?: (?<nthday>${WEEKDAY}))?)?`,
+const TIME = `${CLOCK}|at ${HOUR}`
+const DAY = [
+  'today|tomorrow|next week',
+  `(?:next )?(?:${WEEKDAY})`,
+  `(?:${MONTH}) \\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4})?`,
+  `\\d{1,2}(?:st|nd|rd|th)? (?:${MONTH})(?: \\d{4})?`,
+  '\\d{4}-\\d{2}-\\d{2}',
 ].join('|')
-// "at 5" is as likely a count as a time, so a bare hour only counts after a day. "today's" and "Monday:" are
-// not dates.
-const TYPED = new RegExp(`(?<![\\w'’-])(?:(?:${HEAD})(?: (?<then>${CLOCK}|at ${HOUR}))?|(?<alone>${CLOCK}))(?![\\w'’:-])`, 'gi')
+const REPEAT =
+  `(?:every (?:(?<apart>other|\\d{1,2}) )?(?<each>day|weekday|weeks?|months?|years?|(?:${WEEKDAY})(?:(?:,| and|, and) (?:${WEEKDAY}))*)|(?<ly>daily|weekly|monthly|yearly))` +
+  `(?: on the (?<nth>${NTH.join('|')}|\\d{1,2}(?:st|nd|rd|th)?)(?: (?<nthday>${WEEKDAY}))?)?`
+// "at 5" is as likely a count as a time, so a bare hour only counts after a day or repeat. "today's" and "Monday:"
+// are not dates. Standalone "until <date>" matches before a bare day so prose like "wait until tomorrow" stays text
+// unless the line already repeats.
+const TYPED = new RegExp(
+  `(?<![\\w'’-])(?:` +
+    `until (?<suntil>${DAY})|` +
+    `(?<day>${DAY})(?: (?<dtime>${TIME}))?|` +
+    `(?:${REPEAT})(?: (?<rtime>${TIME})(?: until (?<runtil>${DAY}))?| until (?<runtil2>${DAY})(?: (?<rtime2>${TIME}))?)?|` +
+    `(?<alone>${CLOCK})` +
+    `)(?![\\w'’:-])`,
+  'gi',
+)
+const MONTH_DAY = new RegExp(
+  `^(?:(${MONTH}) (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?|(\\d{1,2})(?:st|nd|rd|th)? (${MONTH})(?: (\\d{4}))?)$`,
+)
 
-export function typedDates(text: string, now = new Date()): Typed[] {
+function parseTypedDay(raw: string, now: Date): string | null {
+  const text = raw.toLowerCase()
+  if (text in NEAR) return inDays(NEAR[text], now)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return dayOf(parseDay(text)) === text ? text : null
+  const weekday = /^(?:next )?([a-z]+)$/.exec(text)
+  if (weekday && WEEKDAYS.includes(weekday[1])) {
+    // The coming one, a week on when it is today.
+    return inDays(((WEEKDAYS.indexOf(weekday[1]) - now.getDay() + 6) % 7) + 1, now)
+  }
+  const md = MONTH_DAY.exec(text)
+  if (!md) return null
+  const month = (md[1] ?? md[5]).slice(0, 3)
+  const day = Number(md[2] ?? md[4])
+  const year = md[3] ?? md[6]
+  const at = (y: number) => new Date(y, MONTHS.indexOf(month), day)
+  const date = year
+    ? at(Number(year))
+    : dayOf(at(now.getFullYear())) < dayOf(now)
+      ? at(now.getFullYear() + 1)
+      : at(now.getFullYear())
+  // The 30th of February rolls into March.
+  return MONTHS[date.getMonth()] === month ? dayOf(date) : null
+}
+
+export function typedDates(text: string, now = new Date(), repeating = false): Typed[] {
   const found: Typed[] = []
   for (const match of text.matchAll(TYPED)) {
     const g = Object.fromEntries(Object.entries(match.groups!).map(([name, value]) => [name, value?.toLowerCase()]))
     const typed: Typed = { from: match.index, to: match.index + match[0].length }
 
-    if (g.near) typed.day = inDays(NEAR[g.near], now)
-    // The coming one, a week on when it is today.
-    if (g.weekday) typed.day = inDays(((WEEKDAYS.indexOf(g.weekday) - now.getDay() + 6) % 7) + 1, now)
-    const month = g.month ?? g.month2
-    if (month) {
-      const at = (year: number) => new Date(year, MONTHS.indexOf(month.slice(0, 3)), Number(g.date ?? g.date2))
-      const date = dayOf(at(now.getFullYear())) < dayOf(now) ? at(now.getFullYear() + 1) : at(now.getFullYear())
-      // The 30th of February rolls into March.
-      if (MONTHS[date.getMonth()] !== month.slice(0, 3)) continue
-      typed.day = dayOf(date)
+    if (g.suntil) {
+      if (!repeating) continue
+      const until = parseTypedDay(g.suntil, now)
+      if (!until) continue
+      typed.until = until
+    }
+    if (g.day) {
+      const day = parseTypedDay(g.day, now)
+      if (!day) continue
+      typed.day = day
     }
 
     const each = g.each ?? EACH[g.ly ?? '']
@@ -182,6 +238,7 @@ export function typedDates(text: string, now = new Date()): Typed[] {
         days: each === 'day' ? WEEK : each === 'weekday' ? WEEK.slice(0, 5) : named,
         weeks: [],
         monthDay: null,
+        until: null,
       }
       // "On the first" is a day of the month, "on the first monday" a week of it, as the date box writes them.
       if (g.nth) {
@@ -191,9 +248,15 @@ export function typedDates(text: string, now = new Date()): Typed[] {
         if (weekday) Object.assign(typed.rule, { days: [weekday], weeks: [n] })
         else typed.rule.monthDay = n
       }
+      const rawUntil = g.runtil ?? g.runtil2
+      if (rawUntil) {
+        const until = parseTypedDay(rawUntil, now)
+        if (!until) continue
+        typed.until = until
+      }
     }
 
-    const clock = /(\d{1,2})(?::(\d\d))?(?: ?([ap])m)?$/.exec(g.then ?? g.alone ?? '')
+    const clock = /(\d{1,2})(?::(\d\d))?(?: ?([ap])m)?$/.exec(g.dtime ?? g.rtime ?? g.rtime2 ?? g.alone ?? '')
     if (clock) {
       const hour = clock[3] ? (Number(clock[1]) % 12) + (clock[3] === 'p' ? 12 : 0) : Number(clock[1])
       typed.time = `${pad(hour)}:${clock[2] ?? '00'}`
@@ -204,7 +267,7 @@ export function typedDates(text: string, now = new Date()): Typed[] {
 }
 
 // The line's date once the words are read into it. What they leave unsaid stays as the line had it: "at 9" keeps
-// the day, and "friday" keeps the time and the repeat.
+// the day, "friday" keeps the time and the repeat, and "until dec 31" sets the end date on an existing repeat.
 export function withTyped(line: { due?: string | null; repeat?: string | null }, typed: Typed, now = new Date()) {
   const [lineDay, lineTime] = line.due?.split('T') ?? []
   const time = typed.time ?? lineTime
@@ -214,15 +277,20 @@ export function withTyped(line: { due?: string | null; repeat?: string | null },
   if (typed.rule) {
     // "Every week" and "every month" take their day from the line's date, as the date box does.
     const start = parseDay(due.split('T')[0])
-    const rule = { ...typed.rule }
+    const rule = { ...typed.rule, until: typed.until ?? null }
     if (rule.freq === 'WEEKLY' && !rule.days.length) rule.days = [DAYS[start.getDay()]]
     if (rule.freq === 'MONTHLY' && !rule.weeks.length) rule.monthDay ??= start.getDate()
     repeat = formatRule(rule)
     // Every other week counts from the first of its days, not from this week.
     due = onRule(due, formatRule({ ...rule, interval: 1 }))
+  } else if (typed.until) {
+    const existing = parseRule(repeat)
+    if (existing) repeat = formatRule({ ...existing, until: typed.until })
   }
   // With no day said, a time that has gone by today means the next one.
-  if (!typed.day && !lineDay && time && new Date(due) < now) due = repeat ? nextDue(due, repeat, now) : at(inDays(1, now))
+  if (!typed.day && !lineDay && time && new Date(due) < now) {
+    due = repeat ? (nextDue(due, repeat, now) ?? due) : at(inDays(1, now))
+  }
   return { due, repeat }
 }
 
@@ -236,14 +304,26 @@ const dayName = (day: Day, width: 'long' | 'short') =>
 export function describeRule(rule: Rule, start: Date) {
   const every = (unit: string) => (rule.interval > 1 ? `Every ${rule.interval} ${unit}s` : `Every ${unit}`)
   const days = rule.days.map((day) => dayName(day, rule.days.length > 1 ? 'short' : 'long'))
-  if (rule.freq === 'WEEKLY') {
-    if (rule.interval === 1 && rule.days.length === 7) return 'Every day'
-    if (rule.interval === 1 && rule.days.join() === 'MO,TU,WE,TH,FR') return 'Every weekday'
-    return `${every('week')} on ${list(days)}`
-  }
-  if (rule.freq === 'YEARLY') return `${every('year')} on ${start.toLocaleDateString('en', { month: 'long', day: 'numeric' })}`
-  if (!rule.weeks.length) return `${every('month')} on the ${nth(rule.monthDay ?? start.getDate())}`
-  return `${every('month')} on the ${list(rule.weeks.map(nth))} ${list(days)}`
+  const base =
+    rule.freq === 'WEEKLY'
+      ? rule.interval === 1 && rule.days.length === 7
+        ? 'Every day'
+        : rule.interval === 1 && rule.days.join() === 'MO,TU,WE,TH,FR'
+          ? 'Every weekday'
+          : `${every('week')} on ${list(days)}`
+      : rule.freq === 'YEARLY'
+        ? `${every('year')} on ${start.toLocaleDateString('en', { month: 'long', day: 'numeric' })}`
+        : !rule.weeks.length
+          ? `${every('month')} on the ${nth(rule.monthDay ?? start.getDate())}`
+          : `${every('month')} on the ${list(rule.weeks.map(nth))} ${list(days)}`
+  if (!rule.until) return base
+  const end = parseDay(rule.until)
+  const until = end.toLocaleDateString('en', {
+    month: 'short',
+    day: 'numeric',
+    year: end.getFullYear() === start.getFullYear() ? undefined : 'numeric',
+  })
+  return `${base}, until ${until}`
 }
 
 export function overdue(due: string) {

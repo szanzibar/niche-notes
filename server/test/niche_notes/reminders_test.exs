@@ -260,5 +260,58 @@ defmodule NicheNotes.RemindersTest do
     assert next.("2026-10-31", "FREQ=MONTHLY;BYMONTHDAY=31", today) == ~D[2026-12-31]
     assert next.("2026-11-14", "FREQ=YEARLY", today) == ~D[2027-11-14]
     assert next.("2026-11-10", "FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH,FR,SA", today) == ~D[2026-11-17]
+    assert next.("2026-11-16", "FREQ=WEEKLY;BYDAY=MO,TH;UNTIL=20261119", today) == ~D[2026-11-19]
+    assert next.("2026-11-16", "FREQ=WEEKLY;BYDAY=MO,TH;UNTIL=20261118", today) == nil
+
+    assert next.(
+             "2026-11-17",
+             "FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH,FR,SA;UNTIL=20261117",
+             ~D[2026-11-17]
+           ) == nil
+  end
+
+  test "a repeating line with an end date stops alerting after it and sends nil next on its last day" do
+    me = user!("me")
+    note = Ecto.UUID.generate()
+    {:ok, _} = Docs.open(note, me.id)
+
+    edit!(note, fn doc ->
+      items =
+        for {text, repeat} <- [
+              {"Antibiotics", "FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH,FR,SA;UNTIL=20261117"},
+              {"Bad until", "FREQ=WEEKLY;BYDAY=MO;UNTIL=20260230"}
+            ] do
+          paragraph = Yex.XmlElementPrelim.new("paragraph", [Yex.XmlTextPrelim.from(text)])
+          attrs = %{"checked" => false, "due" => "2026-11-16T09:00", "repeat" => repeat}
+          Yex.XmlElementPrelim.new("taskItem", [paragraph], attrs)
+        end
+
+      Yex.XmlFragment.push(
+        Yex.Doc.get_xml_fragment(doc, "content"),
+        Yex.XmlElementPrelim.new("taskList", items)
+      )
+    end)
+
+    :ok = Push.listen(me.id, "Europe/Amsterdam")
+
+    # Monday 9:00 in Amsterdam (8:00 UTC): Antibiotics has Tuesday left; Bad until's repeat was dropped.
+    state =
+      Reminders.pass(
+        %{notes: %{}, seen: 0, at: ~U[2026-11-16 07:00:00Z]},
+        ~U[2026-11-16 08:30:00Z]
+      )
+
+    assert_received {:alert, %{text: "Antibiotics", next: "2026-11-17T09:00"}}
+    assert_received {:alert, %{text: "Bad until", repeat: nil, next: nil}}
+    refute_received {:alert, _}
+
+    # Tuesday is the end date: alerts with next: nil so Done checks it off.
+    state = Reminders.pass(%{state | at: ~U[2026-11-17 07:00:00Z]}, ~U[2026-11-17 08:30:00Z])
+    assert_received {:alert, %{text: "Antibiotics", next: nil}}
+    refute_received {:alert, _}
+
+    # Wednesday is past the end date: silent.
+    Reminders.pass(%{state | at: ~U[2026-11-18 07:00:00Z]}, ~U[2026-11-18 08:30:00Z])
+    refute_received {:alert, _}
   end
 end

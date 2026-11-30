@@ -2,7 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import { Socket, type Channel } from 'phoenix'
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness'
 import * as Y from 'yjs'
-import { nextDue, parseRule, ruleOn } from '../components/dates'
+import { nextDue, ruleOn } from '../components/dates'
 import { api } from '../lib/api'
 import type { Share, User } from '../lib/types'
 
@@ -152,7 +152,8 @@ export async function tickDue(id: string, items: string[]) {
       const due = line.getAttribute('due') as string | undefined
       if (!due || line.getAttribute('checked') || !items.includes(itemOf(line))) continue
       const repeat = line.getAttribute('repeat') as string | undefined
-      if (parseRule(repeat)) line.setAttribute('due', nextDue(due, repeat!))
+      const next = repeat ? nextDue(due, repeat) : null
+      if (next) line.setAttribute('due', next)
       else line.setAttribute('checked', true)
     }
   })

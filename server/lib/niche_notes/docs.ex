@@ -470,7 +470,7 @@ defmodule NicheNotes.Docs do
   end
 
   # The repeat rules the date box writes, which a calendar reads as they are.
-  @repeat ~r/^FREQ=(WEEKLY|MONTHLY|YEARLY)(;INTERVAL=[1-9]\d*)?(;BYDAY=(-1|[1-4])?(SU|MO|TU|WE|TH|FR|SA)(,(-1|[1-4])?(SU|MO|TU|WE|TH|FR|SA))*|;BYMONTHDAY=([1-9]|[12]\d|3[01]))?$/
+  @repeat ~r/^FREQ=(WEEKLY|MONTHLY|YEARLY)(;INTERVAL=[1-9]\d*)?(;BYDAY=(-1|[1-4])?(SU|MO|TU|WE|TH|FR|SA)(,(-1|[1-4])?(SU|MO|TU|WE|TH|FR|SA))*|;BYMONTHDAY=([1-9]|[12]\d|3[01]))?(;UNTIL=(?<y>\d{4})(?<m>\d{2})(?<d>\d{2}))?$/
 
   # A date is "2026-11-14" or "2026-11-14T15:30" in the reader's own time zone. One a device wrote wrong is
   # left out, since the server alerts and draws calendars from these.
@@ -487,8 +487,13 @@ defmodule NicheNotes.Docs do
          {:ok, date} <- Date.from_iso8601(day),
          {:ok, time} <- if(time == [], do: {:ok, nil}, else: Time.from_iso8601("#{time}:00")) do
       repeat =
-        if is_binary(attribute.("repeat")) and attribute.("repeat") =~ @repeat,
-          do: attribute.("repeat")
+        with raw when is_binary(raw) <- attribute.("repeat"),
+             %{"y" => y, "m" => m, "d" => d} <- Regex.named_captures(@repeat, raw),
+             true <- y == "" or match?({:ok, _}, Date.from_iso8601("#{y}-#{m}-#{d}")) do
+          raw
+        else
+          _ -> nil
+        end
 
       # Minutes, up to a day.
       duration =

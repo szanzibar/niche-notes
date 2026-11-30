@@ -145,51 +145,72 @@ defmodule NicheNotes.Reminders do
   # finds it. Five years without one means the rule never comes round.
   @doc false
   def next(rule, start, from) do
+    until = until(rule)
+
     Enum.max([start, from], Date)
     |> Stream.iterate(&Date.add(&1, 1))
     |> Stream.drop(1)
     |> Stream.take(5 * 366)
+    |> Stream.take_while(&(is_nil(until) or not Date.after?(&1, until)))
     |> Enum.find(&occurs?(rule, start, &1))
+  end
+
+  defp until(rule) do
+    with [_, y, m, d] <- Regex.run(~r/(?:^|;)UNTIL=(\d{4})(\d{2})(\d{2})(?:;|$)/, rule),
+         {:ok, last} <- Date.from_iso8601("#{y}-#{m}-#{d}"),
+         do: last,
+         else: (_ -> nil)
   end
 
   # Whether `date` is one of the rule's days, counting intervals from `start`. The app's `occurs` in
   # dates.ts says the same, and the tests hold both to the same cases.
   @doc false
   def occurs?(rule, start, date) do
-    parts = rule |> String.split(";") |> Map.new(&List.to_tuple(String.split(&1, "=", parts: 2)))
-    interval = String.to_integer(parts["INTERVAL"] || "1")
-    by_day = String.split(parts["BYDAY"] || "", ",", trim: true)
-    days = Enum.map(by_day, &String.slice(&1, -2, 2))
+    until = until(rule)
 
-    weeks =
-      by_day
-      |> Enum.map(&String.slice(&1, 0..-3//1))
-      |> Enum.reject(&(&1 == ""))
-      |> Enum.map(&String.to_integer/1)
+    if until && Date.after?(date, until) do
+      false
+    else
+      parts =
+        rule |> String.split(";") |> Map.new(&List.to_tuple(String.split(&1, "=", parts: 2)))
 
-    weekday = Enum.at(@days, Date.day_of_week(date) - 1)
-    months = (date.year - start.year) * 12 + date.month - start.month
+      interval = String.to_integer(parts["INTERVAL"] || "1")
+      by_day = String.split(parts["BYDAY"] || "", ",", trim: true)
+      days = Enum.map(by_day, &String.slice(&1, -2, 2))
 
-    case parts["FREQ"] do
-      "WEEKLY" ->
-        apart = div(Date.diff(Date.beginning_of_week(date), Date.beginning_of_week(start)), 7)
+      weeks =
+        by_day
+        |> Enum.map(&String.slice(&1, 0..-3//1))
+        |> Enum.reject(&(&1 == ""))
+        |> Enum.map(&String.to_integer/1)
 
-        rem(apart, interval) == 0 and
-          weekday in if(days == [], do: [Enum.at(@days, Date.day_of_week(start) - 1)], else: days)
+      weekday = Enum.at(@days, Date.day_of_week(date) - 1)
+      months = (date.year - start.year) * 12 + date.month - start.month
 
-      "YEARLY" ->
-        rem(months, 12 * interval) == 0 and date.day == start.day
+      case parts["FREQ"] do
+        "WEEKLY" ->
+          apart = div(Date.diff(Date.beginning_of_week(date), Date.beginning_of_week(start)), 7)
 
-      "MONTHLY" when rem(months, interval) != 0 ->
-        false
+          rem(apart, interval) == 0 and
+            weekday in if(days == [],
+              do: [Enum.at(@days, Date.day_of_week(start) - 1)],
+              else: days
+            )
 
-      "MONTHLY" when weeks == [] ->
-        date.day == String.to_integer(parts["BYMONTHDAY"] || "#{start.day}")
+        "YEARLY" ->
+          rem(months, 12 * interval) == 0 and date.day == start.day
 
-      "MONTHLY" ->
-        nth = div(date.day + 6, 7)
-        last = date.day + 7 > Date.days_in_month(date)
-        weekday in days and Enum.any?(weeks, &(&1 == nth or (&1 == -1 and last)))
+        "MONTHLY" when rem(months, interval) != 0 ->
+          false
+
+        "MONTHLY" when weeks == [] ->
+          date.day == String.to_integer(parts["BYMONTHDAY"] || "#{start.day}")
+
+        "MONTHLY" ->
+          nth = div(date.day + 6, 7)
+          last = date.day + 7 > Date.days_in_month(date)
+          weekday in days and Enum.any?(weeks, &(&1 == nth or (&1 == -1 and last)))
+      end
     end
   end
 end

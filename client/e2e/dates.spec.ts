@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { nextDue, onRule, typedDates, withTyped } from '../src/components/dates'
+import { describeRule, formatRule, nextDue, onRule, parseDay, parseRule, ruleOn, typedDates, withTyped } from '../src/components/dates'
 import { lineEnd, newNote, phoneOnly, row, signIn, test, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -316,6 +316,21 @@ test('repeat rules land on the right next day', () => {
   expect(onRule('2026-11-16T09:30', 'FREQ=MONTHLY;BYDAY=-1SU', today)).toBe('2026-11-29T09:30')
   // Today is the first day of a yearly rule given today.
   expect(onRule('2026-11-16', 'FREQ=YEARLY', today)).toBe('2026-11-16')
+  // An end date stops advancing once no occurrence remains on or before it.
+  expect(nextDue('2026-11-16', `${daily};UNTIL=20261117`, today)).toBe('2026-11-17')
+  expect(nextDue('2026-11-17', `${daily};UNTIL=20261117`, new Date(2026, 10, 17))).toBeNull()
+  expect(nextDue('2026-11-16', 'FREQ=WEEKLY;BYDAY=MO,TH;UNTIL=20261118', today)).toBeNull()
+  expect(nextDue('2026-11-16T18:00', `${daily};UNTIL=20261116`, new Date(2026, 10, 16, 14))).toBeNull()
+  expect(nextDue('2026-11-15T18:00', `${daily};UNTIL=20261116`, new Date(2026, 10, 16, 14))).toBe('2026-11-16T18:00')
+  // Invalid UNTIL values are ignored; valid ones round-trip and describe themselves.
+  expect(parseRule(`${daily};UNTIL=20260230`)?.until).toBeNull()
+  const withUntil = parseRule(`${daily};UNTIL=20261231`)!
+  expect(withUntil.until).toBe('2026-12-31')
+  expect(formatRule(withUntil)).toBe('FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=20261231')
+  expect(describeRule(withUntil, parseDay('2026-11-16'))).toBe('Every day, until Dec 31')
+  expect(describeRule({ ...withUntil, until: '2027-01-15' }, parseDay('2026-11-16'))).toBe('Every day, until Jan 15, 2027')
+  // Moving a repeating line past its end date pulls the end date along rather than making it repeat forever.
+  expect(ruleOn(`${daily};UNTIL=20261115`, '2026-11-20')).toBe('FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=20261120')
 })
 
 test('words typed as a date turn into the date of their line once it is left', async ({ browser }) => {
@@ -778,9 +793,152 @@ test('typed words read as the dates they say', () => {
   })
   expect(read('call bank tomorrow', { due: '2026-12-01T08:00' })).toEqual({ words: 'tomorrow', due: '2026-11-17T08:00', repeat: null })
 
-  for (const text of ['sun cream', "today's special", 'Monday: pasta', 'look at 5 houses', 'feb 30', 'every other day', 'ratio 16:9', 'every week on the 1st', 'every month on the 5th monday']) {
+  // A repeat can end on a date, either typed with the repeat or added onto a line that already repeats.
+  expect(read('take pills every day until dec 31')).toEqual({
+    words: 'every day until dec 31',
+    due: '2026-11-16',
+    repeat: `${daily};UNTIL=20261231`,
+  })
+  expect(read('standup every monday until 2026-12-31')).toEqual({
+    words: 'every monday until 2026-12-31',
+    due: '2026-11-16',
+    repeat: 'FREQ=WEEKLY;BYDAY=MO;UNTIL=20261231',
+  })
+  expect(read('bins every week until next friday')).toEqual({
+    words: 'every week until next friday',
+    due: '2026-11-16',
+    repeat: 'FREQ=WEEKLY;BYDAY=MO;UNTIL=20261120',
+  })
+  expect(read('rent every month until jan 15')).toEqual({
+    words: 'every month until jan 15',
+    due: '2026-11-16',
+    repeat: 'FREQ=MONTHLY;BYMONTHDAY=16;UNTIL=20270115',
+  })
+  expect(read('take pills every day at 9:00 until dec 31')).toEqual({
+    words: 'every day at 9:00 until dec 31',
+    due: '2026-11-17T09:00',
+    repeat: `${daily};UNTIL=20261231`,
+  })
+  expect(read('take pills every day until dec 31 2027 at 21:00')).toEqual({
+    words: 'every day until dec 31 2027 at 21:00',
+    due: '2026-11-16T21:00',
+    repeat: `${daily};UNTIL=20271231`,
+  })
+  const [untilOnly] = typedDates('take pills until tomorrow', now, true)
+  expect({ words: 'take pills until tomorrow'.slice(untilOnly.from, untilOnly.to), ...withTyped({ due: '2026-11-16', repeat: daily }, untilOnly, now) }).toEqual({
+    words: 'until tomorrow',
+    due: '2026-11-16',
+    repeat: `${daily};UNTIL=20261117`,
+  })
+
+  for (const text of [
+    'sun cream',
+    "today's special",
+    'Monday: pasta',
+    'look at 5 houses',
+    'feb 30',
+    'every other day',
+    'ratio 16:9',
+    'every week on the 1st',
+    'every month on the 5th monday',
+    'wait until tomorrow',
+    'open until dec 31',
+    'valid until 2026-12-31',
+    'take pills every day until feb 30',
+  ]) {
     expect(typedDates(text, now), text).toEqual([])
   }
+})
+
+test('a repeating line can have an end date, and ticking its last occurrence checks it off', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Health', 'Antibiotics')
+  await tool(page, 'Task list').click()
+  await tool(page, 'Date').click()
+  await tool(page, 'Today').click()
+  await tool(page, 'Daily').click()
+
+  const until = page.getByLabel('Until', { exact: true })
+  await expect(tool(page, 'Clear until')).toBeHidden()
+  await until.fill(inDays(1))
+  await expect(line(page, 'Antibiotics')).toHaveAttribute(
+    'data-repeat',
+    `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=${inDays(1).replace(/-/g, '')}`,
+  )
+  await expect(page.getByText(/^Every day, until /)).toBeVisible()
+  await expect(tool(page, 'Clear until')).toBeVisible()
+
+  // Clearing Until removes the end date, then setting it again restores it.
+  await tool(page, 'Clear until').click()
+  await expect(line(page, 'Antibiotics')).toHaveAttribute('data-repeat', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU')
+  await expect(page.getByText('Every day', { exact: true })).toBeVisible()
+  await until.fill(inDays(1))
+  await page.keyboard.press('Escape')
+
+  // Ticking before the end date moves to tomorrow; ticking the final occurrence checks it off.
+  const box = page.getByRole('checkbox', { name: 'Task item checkbox for Antibiotics' })
+  await box.check()
+  await expect(line(page, 'Antibiotics')).toHaveAttribute('data-due', inDays(1))
+  await expect(box).not.toBeChecked()
+  await box.check()
+  await expect(line(page, 'Antibiotics')).toHaveAttribute('data-checked', 'true')
+  await expect(box).toBeChecked()
+})
+
+test('typing until sets the end date with a repeat or onto a line that already repeats', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Health', 'Milk')
+  await tool(page, 'Task list').click()
+  await page.keyboard.press('Enter')
+  const typed = page.locator('.typed-words')
+
+  // Repeat and end date together.
+  await page.keyboard.type('take pills every day until tomorrow')
+  await expect(typed).toHaveText('every day until tomorrow')
+  await page.keyboard.press('Enter')
+  await expect(line(page, 'take pills')).toHaveAttribute('data-due', inDays(0))
+  await expect(line(page, 'take pills')).toHaveAttribute(
+    'data-repeat',
+    `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=${inDays(1).replace(/-/g, '')}`,
+  )
+
+  // Standalone until on a line that already repeats.
+  await page.keyboard.type('vitamins every day')
+  await page.keyboard.press('Enter')
+  await expect(line(page, 'vitamins')).toHaveAttribute('data-repeat', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU')
+  await page.locator('.editor-body p').getByText('vitamins', { exact: true }).click()
+  await page.keyboard.press(lineEnd)
+  await page.keyboard.type(` until ${inDays(2)}`)
+  await expect(typed).toHaveText(`until ${inDays(2)}`)
+  await page.keyboard.press('Enter')
+  await expect(line(page, 'vitamins')).toHaveAttribute(
+    'data-repeat',
+    `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=${inDays(2).replace(/-/g, '')}`,
+  )
+
+  // Normal prose without a repeat is left alone.
+  await page.keyboard.type('wait until tomorrow')
+  await expect(typed).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(line(page, 'wait until tomorrow')).not.toHaveAttribute('data-due')
+})
+
+test('ticking a repeating line on its final occurrence in Due checks it off', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Health', 'Antibiotics')
+  await tool(page, 'Task list').click()
+  await tool(page, 'Date').click()
+  await tool(page, 'Today').click()
+  await tool(page, 'Daily').click()
+  await page.getByLabel('Until', { exact: true }).fill(inDays(0))
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: /^Due \(/ }).click()
+  const today = page.getByRole('list', { name: 'Today', exact: true })
+  await today.getByRole('checkbox', { name: 'Antibiotics', exact: true }).check()
+  await expect(today).toHaveCount(0)
+  await expect(page.getByRole('list', { name: 'Later', exact: true })).toHaveCount(0)
+  await expect(line(page, 'Antibiotics')).toHaveAttribute('data-checked', 'true')
 })
 
 test('a dated line keeps its date beside its own text when a longer line is nested under it', async ({ browser }) => {

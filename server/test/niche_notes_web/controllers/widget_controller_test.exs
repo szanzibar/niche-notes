@@ -420,6 +420,39 @@ defmodule NicheNotesWeb.WidgetControllerTest do
     assert json_response(get(build_conn(), "/api/widget/due?today=2026-11-21"), 401)
   end
 
+  test "a Due widget gives nil next on a repeating line's final occurrence", %{
+    conn: conn,
+    me: me,
+    note: note
+  } do
+    start_supervised!(NicheNotes.Reminders)
+    {:ok, _} = Docs.open(me.id, me.id)
+
+    edit!(note, fn doc ->
+      items =
+        for {text, repeat} <- [
+              {"more left", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=20261122"},
+              {"last day", "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=20261121"}
+            ] do
+          paragraph = Yex.XmlElementPrelim.new("paragraph", [Yex.XmlTextPrelim.from(text)])
+          attrs = %{"checked" => false, "due" => "2026-11-21", "repeat" => repeat}
+          Yex.XmlElementPrelim.new("taskItem", [paragraph], attrs)
+        end
+
+      Yex.XmlFragment.push(
+        Yex.Doc.get_xml_fragment(doc, "content"),
+        Yex.XmlElementPrelim.new("taskList", items)
+      )
+    end)
+
+    rows = json_response(get(conn, "/api/widget/due?today=2026-11-21"), 200)["rows"]
+
+    assert Map.new(rows, &{&1["text"], &1["next"]}) == %{
+             "more left" => "2026-11-22",
+             "last day" => nil
+           }
+  end
+
   test "a Due widget folds a section in the setting the app folds Due by", %{conn: conn, me: me} do
     start_supervised!(NicheNotes.Reminders)
     {:ok, _} = Docs.open(me.id, me.id)

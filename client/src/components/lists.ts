@@ -537,7 +537,8 @@ function typedIn($pos: ResolvedPos): TypedWords[] {
   if ($pos.depth < 2 || $pos.node(-1).type.name !== 'taskItem' || $pos.index(-1) !== 0) return []
   // Each thing that isn't text counts as one letter, so the words sit where the note has them.
   const text = $pos.parent.textBetween(0, $pos.parent.content.size, undefined, '\ufffc')
-  return typedDates(text).map((typed) => ({
+  const repeating = Boolean(parseRule($pos.node(-1).attrs.repeat))
+  return typedDates(text, undefined, repeating).map((typed) => ({
     ...typed,
     from: $pos.start() + typed.from,
     to: $pos.start() + typed.to,
@@ -723,25 +724,26 @@ export const TaskItem = TipTapTaskItem.extend({
           e.stopPropagation()
           const line = editor.state.doc.nodeAt(pos)!
           const checked = (e.target as HTMLInputElement).checked
-          const repeats = checked && line.attrs.due && parseRule(line.attrs.repeat)
+          const next = checked && line.attrs.due && parseRule(line.attrs.repeat) ? nextDue(line.attrs.due, line.attrs.repeat) : null
           editor
             .chain()
             .command(({ tr }) => {
               if (editor.isFocused) tr.setSelection(TextSelection.create(tr.doc, pos + line.firstChild!.nodeSize))
-              if (!repeats) tr.setNodeMarkup(pos, undefined, { ...line.attrs, checked })
+              if (!next) tr.setNodeMarkup(pos, undefined, { ...line.attrs, checked })
               return true
             })
             .run()
-          if (!repeats) return
+          if (!next) return
           // A repeating line shows its tick for a moment, then moves to its next date, unticked.
           setTimeout(() => {
             const at = getPos()
             const current = at == null ? null : editor.state.doc.nodeAt(at)
             if (!current?.attrs.due || !current.attrs.repeat) return
+            const after = nextDue(current.attrs.due, current.attrs.repeat)
             editor
               .chain()
               .command(({ tr }) => {
-                tr.setNodeMarkup(at!, undefined, { ...current.attrs, due: nextDue(current.attrs.due, current.attrs.repeat) })
+                tr.setNodeMarkup(at!, undefined, after ? { ...current.attrs, due: after } : { ...current.attrs, checked: true })
                 return true
               })
               .run()

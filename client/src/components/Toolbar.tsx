@@ -15,6 +15,7 @@ import {
   BulletListIcon,
   CalendarIcon,
   CheckIcon,
+  CloseIcon,
   CodeBlockIcon,
   ChecklistIcon,
   CodeIcon,
@@ -351,10 +352,10 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                   {(
                     [
                       ['Once', null],
-                      ['Daily', { freq: 'WEEKLY', interval: 1, days: WEEK, weeks: [], monthDay: null }],
-                      ['Weekly', { freq: 'WEEKLY', interval: 1, days: [weekday], weeks: [], monthDay: null }],
-                      ['Monthly', { freq: 'MONTHLY', interval: 1, days: [], weeks: [], monthDay: start.getDate() }],
-                      ['Yearly', { freq: 'YEARLY', interval: 1, days: [], weeks: [], monthDay: null }],
+                      ['Daily', { freq: 'WEEKLY', interval: 1, days: WEEK, weeks: [], monthDay: null, until: rule?.until ?? null }],
+                      ['Weekly', { freq: 'WEEKLY', interval: 1, days: [weekday], weeks: [], monthDay: null, until: rule?.until ?? null }],
+                      ['Monthly', { freq: 'MONTHLY', interval: 1, days: [], weeks: [], monthDay: start.getDate(), until: rule?.until ?? null }],
+                      ['Yearly', { freq: 'YEARLY', interval: 1, days: [], weeks: [], monthDay: null, until: rule?.until ?? null }],
                     ] satisfies [string, Rule | null][]
                   ).map(([label, fresh]) => {
                     const active = label === 'Daily' ? daily : !daily && (rule?.freq ?? null) === (fresh?.freq ?? null)
@@ -422,23 +423,43 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                   </Group>
                 )}
                 {rule && (
-                  <div className="flex items-center gap-2">
-                    {!daily && (
-                      <Group>
-                        <Tool
-                          label="Repeat more often"
-                          disabled={rule.interval === 1}
-                          onClick={() => setRule({ ...rule, interval: rule.interval - 1 })}
-                        >
-                          <span className="text-xl leading-none">−</span>
+                  <>
+                    <div className="flex items-center gap-2">
+                      {!daily && (
+                        <Group>
+                          <Tool
+                            label="Repeat more often"
+                            disabled={rule.interval === 1}
+                            onClick={() => setRule({ ...rule, interval: rule.interval - 1 })}
+                          >
+                            <span className="text-xl leading-none">−</span>
+                          </Tool>
+                          <Tool label="Repeat less often" onClick={() => setRule({ ...rule, interval: rule.interval + 1 })}>
+                            <span className="text-xl leading-none">+</span>
+                          </Tool>
+                        </Group>
+                      )}
+                      <span className="min-w-0 flex-1 text-sm font-bold">{describeRule(rule, start)}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <label className={`${FIELD} flex flex-1 items-center gap-2 focus-within:border-accent-ink`}>
+                        <span className="shrink-0 text-sm font-bold">Until</span>
+                        <input
+                          type="date"
+                          aria-label="Until"
+                          min={day || inDays(0)}
+                          value={rule.until ?? ''}
+                          onChange={(e) => setRule({ ...rule, until: e.target.value || null })}
+                          className={`min-w-0 flex-1 bg-transparent outline-none ${rule.until ? '' : 'text-ink-muted'}`}
+                        />
+                      </label>
+                      {rule.until && (
+                        <Tool label="Clear until" onClick={() => setRule({ ...rule, until: null })}>
+                          <CloseIcon className={ICON} />
                         </Tool>
-                        <Tool label="Repeat less often" onClick={() => setRule({ ...rule, interval: rule.interval + 1 })}>
-                          <span className="text-xl leading-none">+</span>
-                        </Tool>
-                      </Group>
-                    )}
-                    <span className="min-w-0 flex-1 text-sm font-bold">{describeRule(rule, start)}</span>
-                  </div>
+                      )}
+                    </div>
+                  </>
                 )}
                 {due && (
                   <Tool

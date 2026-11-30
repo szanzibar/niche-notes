@@ -1,7 +1,7 @@
 import { clientsClaim } from 'workbox-core'
 import { cleanupOutdatedCaches, createHandlerBoundToURL, type PrecacheEntry, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
-import { dayOf, nextDue, parseRule } from './components/dates'
+import { dayOf, nextDue } from './components/dates'
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (PrecacheEntry | string)[] }
 
@@ -50,10 +50,11 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const alert: Alert = event.notification.data
   const later = new Date(Date.now() + 60 * 60 * 1000)
+  const next = event.action === 'done' && alert.repeat ? nextDue(alert.due!, alert.repeat) : null
   const change =
     event.action === 'done'
-      ? parseRule(alert.repeat)
-        ? { move_to: nextDue(alert.due!, alert.repeat!) }
+      ? next
+        ? { move_to: next }
         : { checked: true }
       : event.action === 'snooze'
         ? { move_to: `${dayOf(later)}T${later.toTimeString().slice(0, 5)}` }
