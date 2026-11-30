@@ -264,3 +264,23 @@ test('Restore never brings back an assignment alert', async ({ browser }) => {
   })
   expect(assignedBy).toBeNull()
 })
+
+test('under Retro, Restore and Cancel sit in a row at the bottom of the window, not in the title bar', async ({
+  browser,
+}) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Groceries', 'milk')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Retro 95' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'History' }).click()
+  const restore = page.getByRole('button', { name: 'Restore' })
+  const cancel = page.getByRole('button', { name: 'Cancel' })
+  await expect(restore).toBeVisible()
+  const body = (await page.locator('[data-body]').boundingBox())!
+  const [r, c] = [(await restore.boundingBox())!, (await cancel.boundingBox())!]
+  expect(r.y).toBeGreaterThanOrEqual(body.y + body.height)
+  expect(c.y).toBe(r.y)
+  expect(c.x).toBeGreaterThan(r.x)
+})

@@ -172,3 +172,16 @@ test('Settings connects Google Calendar through Google, then shows the account w
   await page.getByRole('button', { name: 'Disconnect' }).click()
   await expect(page.getByRole('button', { name: 'Connect Google Calendar' })).toBeEnabled()
 })
+
+test('density changes the rows and text under Retro 95, whose sizes are pixels', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Groceries')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Retro 95' }).click()
+  const height = async () => (await page.locator('aside [data-row]').first().boundingBox())!.height
+  const normal = await height()
+  await page.getByRole('button', { name: 'Compact' }).click()
+  await expect.poll(height).toBeLessThan(normal)
+  await page.getByRole('button', { name: 'Large' }).click()
+  await expect.poll(height).toBeGreaterThan(normal)
+})

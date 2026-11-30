@@ -319,3 +319,19 @@ test('the new-note link starts a note on top in its title, and opens that note a
   await page.goBack()
   await expect(page.getByText('Pick a note, or make a new one.')).toBeVisible()
 })
+
+test('under Retro, a trashed note’s Restore and Delete forever keep their padding and a button’s height', async ({
+  browser,
+}) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Doomed')
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'Delete note' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Retro 95' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Trash (1)' }).click()
+  const restore = page.locator('aside').getByRole('button', { name: 'Restore' })
+  expect(await restore.evaluate((el) => getComputedStyle(el).paddingLeft)).not.toBe('0px')
+  expect((await restore.boundingBox())!.height).toBeLessThanOrEqual(32)
+})

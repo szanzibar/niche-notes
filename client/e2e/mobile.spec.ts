@@ -328,3 +328,14 @@ test('on a phone, a list line shows its grip only while the selection is on it, 
   await page.touchscreen.tap(groupGrip.x + groupGrip.width - 8, groupGrip.y + groupGrip.height / 2)
   await expect(page.locator('.editor-body li p').getByText('Nested', { exact: true })).toBeHidden()
 })
+
+test('on a phone under Retro, a tree row shows its grip', async ({ browser }) => {
+  const page = await phone(browser, `alice-${uid()}`)
+  await page.getByRole('button', { name: 'New note', exact: true }).click()
+  await page.keyboard.type('Milk')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Retro 95' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('aside [data-row] > span[aria-hidden]:not([data-note-bitmap])')).toBeVisible()
+})
