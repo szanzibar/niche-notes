@@ -9,17 +9,11 @@ import { settings } from '../sync/tree'
 import { Button, IconButton } from './Button'
 import { CloseIcon, SettingsIcon } from './icons'
 import { Info } from './Popover'
-import { THEMES } from './themes'
 
 const APPEARANCES: [string, string | undefined][] = [
   ['Follow device', undefined],
   ['Light', 'light'],
   ['Dark', 'dark'],
-]
-
-const SCHEMES: [string, string | undefined][] = [
-  ['Default', undefined],
-  ['Confetti', 'confetti'],
 ]
 
 const DENSITIES: [string, string | undefined][] = [
@@ -34,9 +28,7 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
   const s = useStore()
   const prefs = settings()
   useY(prefs)
-  const accent = (prefs.get('accent') as string | undefined) ?? THEMES[0].color
   const theme = prefs.get('theme') as string | undefined
-  const scheme = prefs.get('scheme') as string | undefined
   // Density stays on this device, since a phone and a desktop want different sizes.
   const [density, setDensity] = useState(localStorage.getItem('density') ?? undefined)
   const chooseDensity = (value: string | undefined) => {
@@ -100,38 +92,6 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
               </Button>
             ))}
           </div>
-          <p className="mb-2 mt-5 font-medium">Color scheme</p>
-          <div className="flex flex-wrap gap-2">
-            {SCHEMES.map(([name, value]) => (
-              <Button
-                key={name}
-                aria-pressed={scheme === value}
-                onClick={() => (value ? prefs.set('scheme', value) : prefs.delete('scheme'))}
-              >
-                {name}
-              </Button>
-            ))}
-          </div>
-          {/* Confetti gives every note its own color, so there is no theme to pick. */}
-          {!scheme && (
-            <>
-              <p className="mb-2 mt-5 font-medium">Theme</p>
-              <div className="grid grid-cols-7 gap-2">
-                {THEMES.map(({ name, color }) => (
-                  <button
-                    key={color}
-                    type="button"
-                    aria-label={name}
-                    aria-pressed={color === accent}
-                    title={name}
-                    className={`aspect-square border-2 border-border ${color === accent ? 'outline-2 outline-offset-2 outline-ink' : ''}`}
-                    style={{ background: color }}
-                    onClick={() => prefs.set('accent', color)}
-                  />
-                ))}
-              </div>
-            </>
-          )}
           <p className="mb-2 mt-5 font-medium">Density</p>
           <div className="flex flex-wrap gap-2">
             {DENSITIES.map(([name, value]) => (

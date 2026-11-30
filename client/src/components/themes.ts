@@ -1,4 +1,4 @@
-import { children, inTrash, nodes, settings } from '../sync/tree'
+import { children, inTrash, nodes } from '../sync/tree'
 
 export interface Theme {
   name: string
@@ -27,24 +27,18 @@ export const THEMES: Theme[] = [
 ]
 
 const byColor = (color: unknown) => THEMES.find((theme) => theme.color === color)
-const confetti = () => settings().get('scheme') === 'confetti'
 
-// A note wears the color its viewer picked for it. Under Confetti an unpicked note gets one from its id, so it is the
-// same on every device and for everyone else on Confetti.
-export function noteTheme(id: string): Theme | undefined {
+// A note wears the color its viewer picked for it, or else one from its id so it matches on every device.
+export function noteTheme(id: string): Theme {
   const picked = byColor(nodes().get(id)?.color)
-  if (picked || !confetti()) return picked
+  if (picked) return picked
   const hash = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 0)
   return THEMES[Math.abs(hash) % THEMES.length]
 }
 
-// The app wears the open note's color, or else the person's own theme. Confetti has no theme of its own, so with no
-// note open it wears the note last opened on this device, or the top note.
+// The app wears the open note's color, or with no note open the note last opened on this device, or the top note.
 export function appTheme(open: string | undefined): Theme {
-  const shown =
-    open ??
-    (confetti()
-      ? [JSON.parse(localStorage.getItem('recent') ?? '[]')[0], children(null)[0]].find((id) => id && nodes().has(id) && !inTrash(id))
-      : undefined)
-  return (shown && noteTheme(shown)) || byColor(settings().get('accent')) || THEMES[0]
+  const recent = JSON.parse(localStorage.getItem('recent') ?? '[]') as string[]
+  const shown = open ?? recent.find((id) => nodes().has(id) && !inTrash(id)) ?? children(null)[0]
+  return shown ? noteTheme(shown) : THEMES[0]
 }

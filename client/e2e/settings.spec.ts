@@ -1,48 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { signIn, test, uid } from './helpers'
 
-const accent = (page: Page) =>
-  page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())
 const surface = (page: Page) => page.evaluate(() => getComputedStyle(document.querySelector('[role=dialog]')!).backgroundColor)
-
-test('the theme is a setting that follows the user to every device', async ({ browser }) => {
-  const name = `alice-${uid()}`
-  const page = await signIn(browser, name)
-  expect(await accent(page)).toBe('#FF4F3B')
-
-  await page.getByRole('button', { name: 'Settings' }).click()
-  await page.getByRole('button', { name: 'Blue' }).click()
-  await page.getByRole('button', { name: 'Close' }).click()
-  await expect.poll(() => accent(page)).toBe('#2F6BFF')
-
-  await page.reload()
-  await expect.poll(() => accent(page)).toBe('#2F6BFF')
-  const other = await signIn(browser, name)
-  await expect.poll(() => accent(other)).toBe('#2F6BFF')
-})
-
-test('a bright theme puts black text on its color', async ({ browser }) => {
-  const page = await signIn(browser, `alice-${uid()}`)
-  await page.getByRole('button', { name: 'Settings' }).click()
-  await page.getByRole('button', { name: 'Yellow' }).click()
-  await expect(page.getByRole('button', { name: 'Follow device' })).toHaveCSS('color', 'rgb(17, 17, 17)')
-  await page.getByRole('button', { name: 'Coral' }).click()
-  await expect(page.getByRole('button', { name: 'Follow device' })).toHaveCSS('color', 'rgb(255, 255, 255)')
-})
-
-test('the themes sit in two rows of seven, even on a phone', async ({ browser }) => {
-  const page = await signIn(browser, `alice-${uid()}`)
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.getByRole('button', { name: 'Settings' }).click()
-  const top = async (name: string) => (await page.getByRole('button', { name, exact: true }).boundingBox())!.y
-  const rows = [
-    ['Coral', 'Blue', 'Green', 'Purple', 'Orange', 'Pink', 'Teal'],
-    ['Peach', 'Sky', 'Lime', 'Lilac', 'Yellow', 'Bubblegum', 'Mint'],
-  ]
-  const tops = await Promise.all(rows.map(async (names) => new Set(await Promise.all(names.map(top)))))
-  expect(tops.map((set) => set.size)).toEqual([1, 1])
-  expect([...tops[0]][0]).toBeLessThan([...tops[1]][0])
-})
 
 test('appearance follows the device until told otherwise', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
@@ -69,14 +28,14 @@ test('density scales the whole interface and stays on this device', async ({ bro
   await page.getByRole('button', { name: 'Compact' }).click()
   await expect.poll(() => rootSize()).toBe('14px')
   await page.getByRole('button', { name: 'Large' }).click()
-  await page.getByRole('button', { name: 'Blue' }).click()
+  await page.getByRole('button', { name: 'Dark' }).click()
   await expect.poll(() => rootSize()).toBe('18px')
   await page.reload()
   await expect.poll(() => rootSize()).toBe('18px')
 
-  // The color arriving shows the other device has the settings.
+  // Appearance arriving shows the other device has the settings.
   const other = await signIn(browser, name)
-  await expect.poll(() => accent(other)).toBe('#2F6BFF')
+  await expect.poll(() => other.evaluate(() => document.documentElement.dataset.theme)).toBe('dark')
   expect(await rootSize(other)).toBe('16px')
 })
 

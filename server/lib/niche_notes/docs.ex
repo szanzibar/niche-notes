@@ -160,10 +160,11 @@ defmodule NicheNotes.Docs do
   # one note's lines with blank lines kept except at either end. A note the user can no longer open, or that is in
   # the trash, is gone.
   def widget(user_id, user_id) do
-    {nodes, _settings} = tree = tree(user_id)
+    {nodes, _settings} = tree(user_id)
     children = Enum.group_by(nodes, fn {_id, node} -> node["parent"] end)
     rows = tree_rows(children, MapSet.new(note_ids(user_id)), nil, 0, false)
-    {:ok, Map.merge(%{title: "Notes", rows: rows}, theme(tree, nil))}
+    top = List.first(rows)
+    {:ok, Map.merge(%{title: "Notes", rows: rows}, theme(nodes, top && top.note))}
   end
 
   def widget(doc_id, user_id) do
@@ -181,17 +182,18 @@ defmodule NicheNotes.Docs do
         |> Enum.drop_while(blank?)
         |> Enum.reverse()
 
-      {:ok, Map.merge(%{title: title, rows: rows}, theme(tree(user_id), doc_id))}
+      {nodes, _settings} = tree(user_id)
+      {:ok, Map.merge(%{title: title, rows: rows}, theme(nodes, doc_id))}
     else
       _ -> :error
     end
   end
 
-  # What a Due widget shows, under the user's own color: every unchecked dated line in the notes outside their trash,
+  # What a Due widget shows, under the top note's color: every unchecked dated line in the notes outside their trash,
   # the earliest first, as the app's Due list has them, and the sections it has folded. A repeating line says where
   # ticking it moves it from the phone's `today`. The text is cut like an alert's, since Done finds its line by that.
   def due_widget(user_id, today) do
-    {nodes, settings} = tree = tree(user_id)
+    {nodes, settings} = tree(user_id)
 
     rows =
       for {id, {title, lines}} <- Reminders.notes_for(user_id),
@@ -205,10 +207,13 @@ defmodule NicheNotes.Docs do
           next: Reminders.next_due(line, today)
         }
       end
+      |> Enum.sort_by(& &1.due)
+
+    top = List.first(rows)
 
     Map.merge(
-      %{rows: Enum.sort_by(rows, & &1.due), collapsed: settings["dueCollapsed"] || []},
-      theme(tree, nil)
+      %{rows: rows, collapsed: settings["dueCollapsed"] || []},
+      theme(nodes, top && top.note)
     )
   end
 
@@ -273,14 +278,14 @@ defmodule NicheNotes.Docs do
     {"#5FE0BF", "#111111"}
   ]
 
-  # The note's color and the text on it, as the app's `noteTheme` and `appTheme` pick them for this user. The tree
-  # wears the user's own theme.
-  defp theme({nodes, settings}, doc_id) do
-    {color, ink} =
-      List.keyfind(@themes, nodes[doc_id]["color"], 0) ||
-        (doc_id && settings["scheme"] == "confetti" && confetti(doc_id)) ||
-        List.keyfind(@themes, settings["accent"], 0) || hd(@themes)
+  # The note's color and the text on it, as the app's `noteTheme` picks them for this user, or coral when empty.
+  defp theme(_nodes, nil) do
+    {color, ink} = hd(@themes)
+    %{color: color, ink: ink}
+  end
 
+  defp theme(nodes, doc_id) do
+    {color, ink} = List.keyfind(@themes, nodes[doc_id]["color"], 0) || confetti(doc_id)
     %{color: color, ink: ink}
   end
 

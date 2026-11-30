@@ -96,9 +96,9 @@ The family is mostly not technical and mostly on phones, so every screen has to 
 **Look.** Neo-brutalist: bold and direct, not the rounded gray card look.
 - Flat. Solid 2px `#111` borders frame the bars, dialogs, popovers and fields, and nothing casts a shadow.
 - Corners are square, or one small radius used everywhere.
-- Near-black `#111` text on a page and tree tinted with the theme's color, coral `#FF4F3B` unless the user picks another. The color fills the note header, and Dark mode flips the neutrals through `light-dark()` on the same tokens.
-- A fill of the color takes the theme's own text color (`text-on-accent`), and the color as text or a thin line on the page takes `text-accent-ink`, so pale themes stay readable.
-- The accent marks what is on or chosen: a pinned or shared note, an active tool, the selection, a highlight. It never decorates, so a section gets no colored bar.
+- Near-black `#111` text on a page and tree tinted with the open note's color (one of fourteen, falling back to coral `#FF4F3B` when there are no notes). The color fills the note header, and Dark mode flips the neutrals through `light-dark()` on the same tokens.
+- A fill of the color takes the theme's own text color (`text-on-accent`), and the color as text or a thin line on the page takes `text-accent-ink` (or `.note-ink` from `--note` for a note row's own symbols), so pale colors stay readable.
+- The accent marks what is on or chosen: an active tool, the selection, a highlight, overdue dates. Each note's own color marks its stripe and row symbols. Color never decorates, so a section gets no colored bar.
 - Space Grotesk for type.
 - No gradients, glass, transparency or skeleton loaders. The one exception is the dimmer behind a dialog.
 - Tokens are CSS variables in `client/src/index.css`, mapped to Tailwind classes (`bg-bg`, `bg-tint`, `text-ink`, `text-ink-muted`, `bg-accent`, `text-on-accent`, `text-accent-ink`, `border-border`).

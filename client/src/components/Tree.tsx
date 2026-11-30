@@ -483,12 +483,12 @@ export function Tree({ open }: { open?: string }) {
                     role="option"
                     aria-selected={i === cursor}
                     className={`relative flex items-start pr-4 ${active ? 'bg-accent text-on-accent' : i === cursor ? 'bg-bg' : 'hover:bg-bg'} ${i === cursor ? 'outline-2 -outline-offset-2 outline-accent-ink' : ''}`}
-                    style={{ paddingLeft: 4 + result.depth * INDENT }}
+                    style={{ paddingLeft: 4 + result.depth * INDENT, '--note': noteTheme(result.id).color } as React.CSSProperties}
                   >
                     {children(result.id).length > 0 ? (
                       <button
                         type="button"
-                        className="flex h-11 w-7 shrink-0 items-center justify-center"
+                        className={`flex h-11 w-7 shrink-0 items-center justify-center ${active ? '' : 'note-ink'}`}
                         onClick={() => {
                           const next = new Set(unfolded)
                           if (!next.delete(result.path)) next.add(result.path)
@@ -735,22 +735,33 @@ function TrashRow({ id, selected }: { id: string; selected?: string }) {
 // A note looks the same wherever it is listed: its color beside it, moving in with its nesting, then its title, pin,
 // share and owner. The row it sits in is positioned, for the color.
 function NoteTitle({ id, depth = 0, active = false }: { id: string; depth?: number; active?: boolean }) {
-  const color = noteTheme(id)?.color
+  const { color } = noteTheme(id)
+  const ink = active ? undefined : ({ '--note': color } as React.CSSProperties)
   return (
     <>
-      {color && (
-        <span className="pointer-events-none absolute inset-y-0 w-1.5" style={{ left: 4 + depth * INDENT, background: color }} />
-      )}
       <span className="truncate font-medium">{titleOf(id)}</span>
-      {isPinned(id) && <PinIcon filled className={`h-3.5 w-3.5 shrink-0 self-center ${active ? '' : 'text-accent-ink'}`} />}
+      {isPinned(id) && (
+        <PinIcon filled className={`h-3.5 w-3.5 shrink-0 self-center ${active ? '' : 'note-ink'}`} style={ink} />
+      )}
       {(!isMine(id) || shareCount(id) > 0) && (
-        <span role="img" aria-label="Shared" title="Shared" className={`shrink-0 self-center ${active ? '' : 'text-accent-ink'}`}>
+        <span
+          role="img"
+          aria-label="Shared"
+          title="Shared"
+          className={`shrink-0 self-center ${active ? '' : 'note-ink'}`}
+          style={ink}
+        >
           <UsersIcon filled className="h-3.5 w-3.5" />
         </span>
       )}
       {!isMine(id) && (
         <span className={`shrink-0 text-xs ${active ? 'text-on-accent/80' : 'text-ink-muted'}`}>{ownerName(id)}</span>
       )}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 w-1.5"
+        style={{ left: 4 + depth * INDENT, background: color }}
+      />
     </>
   )
 }
@@ -804,7 +815,7 @@ function Row({
         ref={dropRef}
         {...listeners}
         className={`relative flex select-none items-center pr-1 ${active ? 'bg-accent text-on-accent' : 'hover:bg-bg'} ${isDragging ? 'opacity-40' : ''} ${into ? `outline-2 -outline-offset-2 ${active ? 'outline-ink' : 'outline-accent-ink'}` : ''}`}
-        style={{ paddingLeft: 4 + depth * INDENT }}
+        style={{ paddingLeft: 4 + depth * INDENT, '--note': noteTheme(id).color } as React.CSSProperties}
         data-drop-into={into || undefined}
       >
         {line && (
@@ -816,14 +827,14 @@ function Row({
         )}
         <span
           aria-hidden
-          className={`hidden h-11 w-7 shrink-0 items-center justify-center pointer-coarse:flex ${active ? 'text-on-accent/80' : 'text-ink-muted'}`}
+          className={`hidden h-11 w-7 shrink-0 items-center justify-center pointer-coarse:flex ${active ? 'text-on-accent/80' : 'note-ink'}`}
         >
           <GripIcon className="h-5 w-5" />
         </span>
         {kids.length > 0 ? (
           <button
             type="button"
-            className="flex h-11 w-7 shrink-0 items-center justify-center"
+            className={`flex h-11 w-7 shrink-0 items-center justify-center ${active ? '' : 'note-ink'}`}
             onClick={() => toggleCollapsed(id)}
             aria-label={open ? 'Collapse' : 'Expand'}
           >
@@ -845,7 +856,7 @@ function Row({
         </button>
         <IconButton
           label="New note inside"
-          className="h-11"
+          className={`h-11 ${active ? '' : 'note-ink'}`}
           onClick={() => {
             expand(id)
             showNote(createNote(id))

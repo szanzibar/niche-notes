@@ -449,7 +449,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
     )
   }
 
-  // The note's color for this person alone. Automatic follows the color scheme.
+  // The note's color for this person alone. Automatic picks one from its id.
   const picked = nodes().get(id)?.color
   const close = (act: () => void) => {
     act()

@@ -45,6 +45,12 @@ test('a widget reads its note as lines with the token from the hand-off, without
   await page.getByRole('button', { name: 'Bullet list', exact: true }).click()
   await page.locator('.editor-body input[type="checkbox"]').click()
 
+  const color = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())
+  const ink =
+    (await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--on-accent').trim())) === '#111'
+      ? '#111111'
+      : '#FFFFFF'
+
   await page.goto('/widget/7')
   const picked = handOff(page)
   await row(page, 'Groceries').click()
@@ -53,8 +59,8 @@ test('a widget reads its note as lines with the token from the hand-off, without
     .poll(async () => (await request.get('/api/widget', { headers })).json())
     .toEqual({
       title: 'Groceries',
-      color: '#FF4F3B',
-      ink: '#FFFFFF',
+      color,
+      ink,
       rows: [
         { line: 'milk', text: 'milk', depth: 0, checked: true },
         { line: '• eggs', text: 'eggs', depth: 1 },

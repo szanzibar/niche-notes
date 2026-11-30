@@ -36,12 +36,14 @@ defmodule NicheNotesWeb.WidgetControllerTest do
     do: json_response(get(conn, "/api/docs/#{note}/widget_token"), 200)["token"]
 
   test "a widget reads its note with the token the picker got", %{conn: conn, note: note} do
-    assert json_response(read(token(conn, note)), 200) == %{
+    assert %{
              "title" => "Groceries",
-             "color" => "#FF4F3B",
-             "ink" => "#FFFFFF",
+             "color" => "#" <> _,
+             "ink" => ink,
              "rows" => [%{"line" => "milk", "text" => "milk", "depth" => 0, "checked" => true}]
-           }
+           } = json_response(read(token(conn, note)), 200)
+
+    assert ink in ["#FFFFFF", "#111111"]
   end
 
   test "a heading carries its level, and a blank line stays between lines but not at either end",
@@ -214,24 +216,28 @@ defmodule NicheNotesWeb.WidgetControllerTest do
   test "a widget wears the color its user's app gives the note", %{conn: conn, me: me, note: note} do
     {:ok, _} = Docs.open(me.id, me.id)
 
-    set = fn map, key, value ->
-      edit!(me.id, &Yex.Map.set(Yex.Doc.get_map(&1, map), key, value))
+    set = fn key, value ->
+      edit!(me.id, &Yex.Map.set(Yex.Doc.get_map(&1, "nodes"), key, value))
     end
 
     colors = fn id -> Map.take(json_response(read(token(conn, id)), 200), ["color", "ink"]) end
 
-    set.("settings", "accent", "#1A9E5C")
-    assert colors.(note) == %{"color" => "#1A9E5C", "ink" => "#FFFFFF"}
+    # An empty tree falls back to coral.
+    assert colors.(me.id) == %{"color" => "#FF4F3B", "ink" => "#FFFFFF"}
 
-    set.("nodes", note, %{"parent" => nil, "order" => 1, "color" => "#FFD23F"})
-    assert colors.(note) == %{"color" => "#FFD23F", "ink" => "#111111"}
-
-    # The app gives this id Sky under Confetti.
+    # The app gives this id Sky when no color is picked.
     unpicked = "7d3c2a1e-9f4b-4c8d-a6e5-0b1f2c3d4e5f"
     {:ok, _} = Docs.open(unpicked, me.id)
-    set.("settings", "scheme", "confetti")
     assert colors.(unpicked) == %{"color" => "#6CC6FF", "ink" => "#111111"}
-    assert colors.(me.id) == %{"color" => "#1A9E5C", "ink" => "#FFFFFF"}
+
+    # The tree widget wears its top note's color.
+    set.(unpicked, %{"parent" => nil, "order" => 2})
+    set.(note, %{"parent" => nil, "order" => 1, "color" => "#FFD23F"})
+    assert colors.(note) == %{"color" => "#FFD23F", "ink" => "#111111"}
+    assert colors.(me.id) == %{"color" => "#6CC6FF", "ink" => "#111111"}
+
+    set.(note, %{"parent" => nil, "order" => 1, "pinned" => true, "color" => "#FFD23F"})
+    assert colors.(me.id) == %{"color" => "#FFD23F", "ink" => "#111111"}
   end
 
   test "the user's own tree reads as their notes, the way their tree draws them", %{
@@ -326,6 +332,10 @@ defmodule NicheNotesWeb.WidgetControllerTest do
     start_supervised!(NicheNotes.Reminders)
     {:ok, _} = Docs.open(me.id, me.id)
 
+    # An empty due list falls back to coral.
+    assert %{"color" => "#FF4F3B", "ink" => "#FFFFFF", "rows" => []} =
+             json_response(get(conn, "/api/widget/due?today=2026-11-21"), 200)
+
     dated = fn id, title, lines ->
       edit!(id, fn doc ->
         Yex.Map.set(Yex.Doc.get_map(doc, "meta"), "title", title)
@@ -350,7 +360,10 @@ defmodule NicheNotesWeb.WidgetControllerTest do
       {"no date", %{}}
     ])
 
-    house = Ecto.UUID.generate()
+    edit!(me.id, &Yex.Map.set(Yex.Doc.get_map(&1, "nodes"), groceries, %{"color" => "#FFD23F"}))
+
+    # The app gives this id Sky when no color is picked.
+    house = "7d3c2a1e-9f4b-4c8d-a6e5-0b1f2c3d4e5f"
     {:ok, _} = Docs.open(house, other.id)
     {:ok, _} = Docs.share(house, other.id, me.id)
 
@@ -370,8 +383,8 @@ defmodule NicheNotesWeb.WidgetControllerTest do
     dated.(theirs, "Theirs", [{"not mine", %{"due" => "2026-11-19"}}])
 
     assert json_response(get(conn, "/api/widget/due?today=2026-11-21"), 200) == %{
-             "color" => "#FF4F3B",
-             "ink" => "#FFFFFF",
+             "color" => "#6CC6FF",
+             "ink" => "#111111",
              "collapsed" => [],
              "rows" => [
                %{
@@ -397,6 +410,12 @@ defmodule NicheNotesWeb.WidgetControllerTest do
                }
              ]
            }
+
+    # Picking a color for the top due note updates the Due widget's color.
+    edit!(me.id, &Yex.Map.set(Yex.Doc.get_map(&1, "nodes"), house, %{"color" => "#1A9E5C"}))
+
+    assert %{"color" => "#1A9E5C", "ink" => "#FFFFFF"} =
+             json_response(get(conn, "/api/widget/due?today=2026-11-21"), 200)
 
     assert json_response(get(build_conn(), "/api/widget/due?today=2026-11-21"), 401)
   end
