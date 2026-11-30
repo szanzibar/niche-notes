@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
-import { newNote, row, shareWith, signIn, test, typeAtEnd, uid } from './helpers'
+import * as Y from 'yjs'
+import { lineEnd, newNote, row, shareWith, signIn, test, typeAtEnd, uid } from './helpers'
 
 test('History shows an older version read-only, and Restore brings it back for everyone on the note', async ({
   browser,
@@ -102,9 +103,21 @@ test('a wheel or a chevron scrolls a long row of versions sideways', async ({ br
   await page.route(`**${history}`, async (route) => {
     const response = await route.fetch()
     const { rows } = await response.json()
-    const [seq, , update] = rows.at(-1)
-    const hours = Array.from({ length: 40 }, (_, i) => [seq, new Date(Date.now() - (40 - i) * 3_600_000).toISOString(), update])
-    await route.fulfill({ response, json: { rows: [...hours, ...rows] } })
+    const doc = new Y.Doc()
+    for (const [, , update] of rows) Y.applyUpdate(doc, Buffer.from(update, 'base64'))
+    const last: number = rows.at(-1)[0]
+    const base = Date.now() - 41 * 3_600_000
+    const initial = rows.map(([seq, , update]: [number, string, string]) => [seq, new Date(base).toISOString(), update])
+    const hours = Array.from({ length: 40 }, (_, i) => {
+      const sv = Y.encodeStateVector(doc)
+      doc.getMap('meta').set('title', `Groceries ${i}`)
+      return [
+        last + i + 1,
+        new Date(base + (i + 1) * 3_600_000).toISOString(),
+        Buffer.from(Y.encodeStateAsUpdate(doc, sv)).toString('base64'),
+      ]
+    })
+    await route.fulfill({ response, json: { rows: [...initial, ...hours] } })
   })
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('button', { name: 'History' }).click()
@@ -118,4 +131,90 @@ test('a wheel or a chevron scrolls a long row of versions sideways', async ({ br
   await versions.hover()
   await page.mouse.wheel(0, 400)
   await expect.poll(() => versions.evaluate((el) => el.scrollLeft)).toBeGreaterThan(scrolled)
+})
+
+test('History collapses identical neighboring versions to the earliest one, and keeps a real revert', async ({
+  browser,
+}) => {
+  const name = `alice-${uid()}`
+  const page = await signIn(browser, name)
+  await newNote(page, 'Groceries', 'milk')
+  await page.getByRole('button', { name: 'Task list', exact: true }).click()
+  const other = await signIn(browser, name)
+  await row(other, 'Groceries').click()
+  await expect(other.locator('.editor-body li[data-type="taskItem"]')).toHaveText('milk')
+
+  const history = `/api/docs/${page.url().split('/n/')[1]}/history`
+  const lastSeq = async () => ((await (await page.request.get(history)).json()).rows.at(-1) as [number])[0]
+  const s1 = await lastSeq()
+
+  // An invisible metadata write in a later minute collapses into the version before it.
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
+  await page.keyboard.press('Escape')
+  await expect.poll(lastSeq).toBeGreaterThan(s1)
+  const s2 = await lastSeq()
+
+  // A visible edit, then a revert back to the original text (A -> B -> A).
+  await page.locator('.editor-body p').click()
+  await page.keyboard.press(lineEnd)
+  await page.keyboard.type(' eggs')
+  await expect(other.locator('.editor-body')).toHaveText('milk eggs')
+  const s3 = await lastSeq()
+
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace')
+  await expect(other.locator('.editor-body')).toHaveText('milk')
+
+  const base = Date.parse('2026-01-10T06:00:00.000Z')
+  const at = (minute: number) => new Date(base + minute * 60_000).toISOString()
+  await page.route(`**${history}`, async (route) => {
+    const response = await route.fetch()
+    const { rows } = await response.json()
+    const doc = new Y.Doc()
+    for (const [, , update] of rows) Y.applyUpdate(doc, Buffer.from(update, 'base64'))
+    const last: number = rows.at(-1)[0]
+
+    // Invisible fold id and assignedBy attributes, then an edit-and-revert in a later minute.
+    const sv1 = Y.encodeStateVector(doc)
+    const item = doc.getXmlFragment('content').querySelectorAll('taskItem')[0] as Y.XmlElement
+    item.setAttribute('id', 'fold-1')
+    item.setAttribute('assignedBy', 'someone')
+    const attrs = [last + 1, at(20), Buffer.from(Y.encodeStateAsUpdate(doc, sv1)).toString('base64')]
+
+    const sv2 = Y.encodeStateVector(doc)
+    const text = (item.get(0) as Y.XmlElement).get(0) as Y.XmlText
+    text.insert(text.length, ' x')
+    text.delete(text.length - 2, 2)
+    const reverted = [last + 2, at(25), Buffer.from(Y.encodeStateAsUpdate(doc, sv2)).toString('base64')]
+
+    const stamped = rows.map(([seq, , update]: [number, string, string]) => [
+      seq,
+      at(seq <= s1 ? 0 : seq <= s2 ? 5 : seq <= s3 ? 10 : 15),
+      update,
+    ])
+    await route.fulfill({ response, json: { rows: [...stamped, attrs, reverted] } })
+  })
+
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'History' }).click()
+  const versions = page.getByRole('group', { name: 'Versions' }).getByRole('button')
+  await expect(versions).toHaveCount(3)
+
+  await expect(page.locator('.editor-body')).toHaveText('milk')
+  await versions.nth(1).click()
+  await expect(page.locator('.editor-body')).toHaveText('milk eggs')
+  await versions.nth(2).click()
+  await expect(page.locator('.editor-body')).toHaveText('milk')
+
+  // Identical runs keep their earliest timestamp (+0m, not +5m; +15m, not +20m/+25m).
+  const expected = await page.evaluate(
+    (times) =>
+      times.map((t) => {
+        const d = new Date(t)
+        const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+        return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${time}`
+      }),
+    [at(15), at(10), at(0)],
+  )
+  await expect(versions).toHaveText(expected)
 })
