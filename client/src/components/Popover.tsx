@@ -9,6 +9,7 @@ export function Popover({
   open,
   onOpenChange,
   trigger,
+  sticky,
   className = '',
   children,
 }: {
@@ -16,6 +17,8 @@ export function Popover({
   open: boolean
   onOpenChange: (open: boolean) => void
   trigger: React.ReactElement
+  // Stays on screen when its button has scrolled out of the bar.
+  sticky?: boolean
   className?: string
   children: React.ReactNode
 }) {
@@ -30,7 +33,7 @@ export function Popover({
           sideOffset={side === 'top' ? 20 : 18}
           align={side === 'top' ? 'center' : 'end'}
           collisionPadding={8}
-          sticky="always"
+          sticky={sticky ? 'always' : 'partial'}
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
           data-popover

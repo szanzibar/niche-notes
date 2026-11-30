@@ -81,11 +81,19 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   const [weekly, setWeekly] = useState(false)
   useEffect(() => setWeekly(false), [row])
   const navigate = useNavigate()
+  const dueTool = useRef<HTMLButtonElement>(null)
+  const personTool = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!editor) return
-    // A tap on a line's date or person opens its box too.
-    const due = () => setRow('due')
-    const person = () => setRow('person')
+    // A tap on a line's date or person opens its box too, and brings its button back into view on a scrolled bar.
+    const due = () => {
+      dueTool.current?.scrollIntoView({ inline: 'center', block: 'nearest' })
+      setRow('due')
+    }
+    const person = () => {
+      personTool.current?.scrollIntoView({ inline: 'center', block: 'nearest' })
+      setRow('person')
+    }
     // Lines slide and fold for a moment after an edit, so the boxes under the cursor measure again once they stop. A
     // line folding away ends hidden, which cancels its transition rather than ending it.
     const settled = (e: TransitionEvent) =>
@@ -117,13 +125,6 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   useEffect(() => {
     if (inTable) tableTools.current?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
   }, [inTable])
-  // Opening the date or person box from a line's chip brings its button back into view on a scrolled bar.
-  const dueTool = useRef<HTMLButtonElement>(null)
-  const personTool = useRef<HTMLButtonElement>(null)
-  useLayoutEffect(() => {
-    const button = row === 'due' ? dueTool.current : row === 'person' ? personTool.current : null
-    button?.scrollIntoView({ inline: 'center', block: 'nearest' })
-  }, [row])
   const link = editor?.getAttributes('link').href as string | undefined
   // The box places itself before its address is drawn in it, so it measures again once it is.
   useLayoutEffect(() => {
@@ -156,6 +157,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   const due = line?.attrs.due as string | null | undefined
   const [day = '', time = ''] = due?.split('T') ?? []
   const rule = parseRule(line?.attrs.repeat)
+  const until = rule?.until ?? null
   const setLine = (attrs: Record<string, unknown>) =>
     editor
       .chain()
@@ -291,6 +293,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
               side="top"
               open={row === 'due'}
               onOpenChange={(open) => (open ? setRow('due') : close())}
+              sticky
               className="w-[min(calc(100vw-1rem),22rem)]"
               trigger={
                 <Tool ref={dueTool} label="Date" disabled={!line} active={row === 'due' || Boolean(due)}>
@@ -354,10 +357,10 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                   {(
                     [
                       ['Once', null],
-                      ['Daily', { freq: 'WEEKLY', interval: 1, days: WEEK, weeks: [], monthDay: null, until: rule?.until ?? null }],
-                      ['Weekly', { freq: 'WEEKLY', interval: 1, days: [weekday], weeks: [], monthDay: null, until: rule?.until ?? null }],
-                      ['Monthly', { freq: 'MONTHLY', interval: 1, days: [], weeks: [], monthDay: start.getDate(), until: rule?.until ?? null }],
-                      ['Yearly', { freq: 'YEARLY', interval: 1, days: [], weeks: [], monthDay: null, until: rule?.until ?? null }],
+                      ['Daily', { freq: 'WEEKLY', interval: 1, days: WEEK, weeks: [], monthDay: null, until }],
+                      ['Weekly', { freq: 'WEEKLY', interval: 1, days: [weekday], weeks: [], monthDay: null, until }],
+                      ['Monthly', { freq: 'MONTHLY', interval: 1, days: [], weeks: [], monthDay: start.getDate(), until }],
+                      ['Yearly', { freq: 'YEARLY', interval: 1, days: [], weeks: [], monthDay: null, until }],
                     ] satisfies [string, Rule | null][]
                   ).map(([label, fresh]) => {
                     const active = label === 'Daily' ? daily : !daily && (rule?.freq ?? null) === (fresh?.freq ?? null)
@@ -482,6 +485,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                 side="top"
                 open={row === 'person'}
                 onOpenChange={(open) => setRow(open ? 'person' : null)}
+                sticky
                 trigger={
                   <Tool ref={personTool} label="Assign" disabled={!line} active={row === 'person' || assignee != null}>
                     <PersonIcon className={ICON} />

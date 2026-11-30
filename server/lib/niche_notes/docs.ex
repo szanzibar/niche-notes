@@ -261,7 +261,7 @@ defmodule NicheNotes.Docs do
     end)
   end
 
-  # The themes in client/src/components/themes.ts, in the same order, since Confetti picks one by position.
+  # The themes in client/src/components/themes.ts, in the same order.
   @themes [
     {"#FF4F3B", "#FFFFFF"},
     {"#2F6BFF", "#FFFFFF"},
@@ -286,12 +286,12 @@ defmodule NicheNotes.Docs do
   end
 
   defp theme(nodes, doc_id) do
-    {color, ink} = List.keyfind(@themes, nodes[doc_id]["color"], 0) || confetti(doc_id)
+    {color, ink} = List.keyfind(@themes, nodes[doc_id]["color"], 0) || default_theme(doc_id)
     %{color: color, ink: ink}
   end
 
   # The same 32-bit string hash the app picks by.
-  defp confetti(id) do
+  defp default_theme(id) do
     hash =
       for <<c <- id>>, reduce: 0 do
         h ->

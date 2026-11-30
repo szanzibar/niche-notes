@@ -272,15 +272,8 @@ defmodule NicheNotes.GoogleCalendar do
             ["RRULE:#{repeat}"]
 
           true ->
-            at =
-              case DateTime.new(until, ~T[23:59:59], time_zone) do
-                {:ok, dt} -> dt
-                {:ambiguous, _first, second} -> second
-                {:gap, before, _after} -> before
-                {:error, _} -> DateTime.new!(until, ~T[23:59:59], "Etc/UTC")
-              end
-
-            utc = DateTime.shift_zone!(at, "Etc/UTC")
+            utc =
+              until |> DateTime.new!(~T[23:59:59], time_zone) |> DateTime.shift_zone!("Etc/UTC")
 
             [
               "RRULE:#{String.replace_suffix(repeat, raw, Calendar.strftime(utc, "%Y%m%dT%H%M%SZ"))}"

@@ -144,7 +144,7 @@ export function Tree({ open }: { open?: string }) {
   const s = useStore()
   const prefs = settings()
   useY(prefs)
-  const location = useLocation()
+  const route = useLocation()
   const navigate = useNavigate()
   const showNote = useShowNote()
   const openOrHandOff = useOpenNote()
@@ -158,7 +158,7 @@ export function Tree({ open }: { open?: string }) {
   }
   const picking = widget != null
   // The notes widget has nothing to pick, so it gets the tree once the server can hand out a token.
-  const allNotes = picking && new URLSearchParams(location.search).has('tree')
+  const allNotes = picking && new URLSearchParams(route.search).has('tree')
   const roots = children(null)
   const trash = trashed()
   const [trashOpen, setTrashOpen] = useState(false)
@@ -267,11 +267,11 @@ export function Tree({ open }: { open?: string }) {
 
   // A tap on the Due widget opens the Due list, leaving `/` in the bar like a tap on its button.
   useEffect(() => {
-    if (!new URLSearchParams(location.search).has('due')) return
+    if (!new URLSearchParams(route.search).has('due')) return
     setDueOpen(true)
     setQuery('')
     navigate('/', { replace: true })
-  }, [location.search, navigate])
+  }, [route.search, navigate])
 
   // However a note was opened, its row shows in the tree, unfolded as if by hand where it was hidden.
   useEffect(() => {
