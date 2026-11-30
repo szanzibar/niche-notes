@@ -96,9 +96,14 @@ test('History opens a version at this device’s cursor, or at its end, and back
   await expect(line(page, 1)).toBeInViewport()
 })
 
-test('a wheel or a chevron scrolls a long row of versions sideways', async ({ browser }) => {
+test('a wheel or a chevron scrolls a long row of versions sideways, and never up and down under Retro’s taller tab', async ({
+  browser,
+}) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Groceries', 'milk')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Retro 95' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
   const history = `/api/docs/${page.url().split('/n/')[1]}/history`
   await page.route(`**${history}`, async (route) => {
     const response = await route.fetch()
@@ -131,6 +136,7 @@ test('a wheel or a chevron scrolls a long row of versions sideways', async ({ br
   await versions.hover()
   await page.mouse.wheel(0, 400)
   await expect.poll(() => versions.evaluate((el) => el.scrollLeft)).toBeGreaterThan(scrolled)
+  expect(await versions.evaluate((el) => el.scrollTop)).toBe(0)
 })
 
 test('History collapses identical neighboring versions to the earliest one, and keeps a real revert', async ({
