@@ -25,7 +25,8 @@ public class WidgetActivity extends Activity {
         } else if (intent.hasExtra("due") && !online()) {
             // Offline the widget can't tick, but the app can, so the box opens the note at its line.
             startActivity(NoteWidget.inApp(this, "/?n=" + intent.getStringExtra("note"))
-                    .putExtra(MainActivity.LINE, intent.getStringExtra("text")));
+                    .putExtra(MainActivity.LINE, intent.getStringExtra("text"))
+                    .putExtra(MainActivity.AT, intent.getIntExtra(MainActivity.AT, 0)));
         } else if (intent.hasExtra("due") || intent.hasExtra("section")) {
             sendBroadcast(new Intent(DueWidget.TAP, null, this, DueWidget.class).putExtras(intent));
         } else if (intent.hasExtra("note")) {

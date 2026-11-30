@@ -134,11 +134,11 @@ public class NoteWidget extends AppWidgetProvider {
                     item.setViewLayoutMargin(R.id.line, RemoteViews.MARGIN_START, box ? 0 : indent,
                             TypedValue.COMPLEX_UNIT_DIP);
                     // A tap on a line opens the note at that line, and a tap on a note in the tree opens that note.
+                    // A divider has no text to open at.
                     Intent tap = row.has("note")
                             ? new Intent().setData(Uri.parse(context.getString(R.string.site) + "/?n=" + row.getString("note")))
-                            : new Intent().putExtra(MainActivity.LINE, row.getString("text"));
-                    int at = row.optInt("at");
-                    if (at > 0) tap.putExtra(MainActivity.AT, at);
+                            : new Intent();
+                    if (row.has("text")) tap.putExtra(MainActivity.LINE, row.getString("text")).putExtra(MainActivity.AT, row.optInt("at"));
                     item.setOnClickFillInIntent(R.id.row, tap);
                     items.addItem(i, item);
                 }

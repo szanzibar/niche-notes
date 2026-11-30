@@ -94,11 +94,12 @@ public class DueWidget extends NoteWidget {
                     item.setTextViewText(R.id.date, label(context, due, today));
                     item.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_DIP, 12 * font);
                     item.setTextColor(R.id.date, context.getColor(late ? R.color.widget_ink : R.color.widget_muted));
+                    int at = line.optInt("at");
                     item.setOnClickFillInIntent(R.id.row,
-                            new Intent().putExtra("note", note).putExtra(MainActivity.LINE, text));
+                            new Intent().putExtra("note", note).putExtra(MainActivity.LINE, text).putExtra(MainActivity.AT, at));
                     // `next` counts from the last refresh's day, so a tick past midnight before one can land on today.
                     item.setOnClickFillInIntent(R.id.box, new Intent().putExtra("note", note)
-                            .putExtra("due", due).putExtra("text", text)
+                            .putExtra("due", due).putExtra("text", text).putExtra(MainActivity.AT, at)
                             .putExtra("next", line.isNull("next") ? null : line.getString("next")));
                     items.addItem(id++, item);
                 }

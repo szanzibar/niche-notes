@@ -206,6 +206,7 @@ defmodule NicheNotes.Docs do
           due: line.due,
           next: Reminders.next_due(line, today)
         }
+        |> Map.merge(Map.take(line, [:at]))
       end
       |> Enum.sort_by(& &1.due)
 
@@ -311,8 +312,12 @@ defmodule NicheNotes.Docs do
   # A note's title and its unchecked checkbox lines that have a date, at any depth. A note in the trash has none.
   def dated_lines(doc_id) do
     case load(doc_id) do
-      {_doc, title, _meta, content} -> {title, Enum.flat_map(content, &dated/1)}
-      nil -> {nil, []}
+      {_doc, title, _meta, content} ->
+        {lines, _counts} = Enum.flat_map_reduce(content, %{}, &dated/2)
+        {title, lines}
+
+      nil ->
+        {nil, []}
     end
   end
 
@@ -473,10 +478,17 @@ defmodule NicheNotes.Docs do
   @repeat ~r/^FREQ=(WEEKLY|MONTHLY|YEARLY)(;INTERVAL=[1-9]\d*)?(;BYDAY=(-1|[1-4])?(SU|MO|TU|WE|TH|FR|SA)(,(-1|[1-4])?(SU|MO|TU|WE|TH|FR|SA))*|;BYMONTHDAY=([1-9]|[12]\d|3[01]))?(;UNTIL=(?<y>\d{4})(?<m>\d{2})(?<d>\d{2}))?$/
 
   # A date is "2026-11-14" or "2026-11-14T15:30" in the reader's own time zone. One a device wrote wrong is
-  # left out, since the server alerts and draws calendars from these.
-  defp dated(%Yex.XmlElement{} = element) do
+  # left out, since the server alerts and draws calendars from these. A line repeated in the note says which
+  # match it is as `at`, counted like a widget's rows.
+  defp dated(%Yex.XmlElement{} = element, counts) do
     children = Enum.to_list(Yex.XmlElement.children(element))
-    nested = Enum.flat_map(children, &dated/1)
+    {nested, after_children} = Enum.flat_map_reduce(children, counts, &dated/2)
+
+    counted =
+      if Yex.XmlElement.get_tag(element) in ["paragraph", "heading", "codeBlock"],
+        do: Map.update(after_children, text(element), 1, &(&1 + 1)),
+        else: after_children
+
     attribute = &Yex.XmlElement.get_attribute(element, &1)
 
     with "taskItem" <- Yex.XmlElement.get_tag(element),
@@ -504,24 +516,24 @@ defmodule NicheNotes.Docs do
 
       assignee = if is_binary(attribute.("assignee")), do: attribute.("assignee")
 
-      [
-        %{
-          text: text(first),
-          due: due,
-          date: date,
-          time: time,
-          repeat: repeat,
-          duration: duration,
-          assignee: assignee
-        }
-        | nested
-      ]
+      line = %{
+        text: text(first),
+        due: due,
+        date: date,
+        time: time,
+        repeat: repeat,
+        duration: duration,
+        assignee: assignee
+      }
+
+      at = Map.get(counts, line.text, 0)
+      {[if(at > 0, do: Map.put(line, :at, at), else: line) | nested], counted}
     else
-      _ -> nested
+      _ -> {nested, counted}
     end
   end
 
-  defp dated(_text), do: []
+  defp dated(_text, counts), do: {[], counts}
 
   # One row per paragraph, heading, list item or table row: what it shows, its own text, which a tap on it opens the
   # note at, and how deep it is nested. A repeated text adds its 0-based `at` among every textblock in the note,
@@ -586,7 +598,7 @@ defmodule NicheNotes.Docs do
         {[row], counts}
 
       "horizontalRule" ->
-        {[%{line: "", text: "", depth: depth}], counts}
+        {[%{line: "", depth: depth}], counts}
 
       _ ->
         text = text(element)

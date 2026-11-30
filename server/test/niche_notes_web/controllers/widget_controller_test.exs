@@ -177,7 +177,7 @@ defmodule NicheNotesWeb.WidgetControllerTest do
              %{"line" => "", "text" => "", "depth" => 0, "at" => 1},
              %{"line" => "milk", "text" => "milk", "depth" => 0, "at" => 1},
              %{"line" => " | milk", "text" => " | milk", "depth" => 0},
-             %{"line" => "", "text" => "", "depth" => 0},
+             %{"line" => "", "depth" => 0},
              %{"line" => "", "text" => "", "depth" => 0, "checked" => false, "at" => 3},
              %{"line" => "milk", "text" => "milk", "depth" => 0, "at" => 3}
            ]
@@ -451,6 +451,40 @@ defmodule NicheNotesWeb.WidgetControllerTest do
              "more left" => "2026-11-22",
              "last day" => nil
            }
+  end
+
+  test "Due rows carry their occurrence among the note's lines, so a repeated text opens its own line",
+       %{
+         conn: conn,
+         me: me,
+         note: note
+       } do
+    start_supervised!(NicheNotes.Reminders)
+    {:ok, _} = Docs.open(me.id, me.id)
+
+    edit!(note, fn doc ->
+      content = Yex.Doc.get_xml_fragment(doc, "content")
+
+      paragraph = fn text ->
+        Yex.XmlElementPrelim.new("paragraph", [Yex.XmlTextPrelim.from(text)])
+      end
+
+      Yex.XmlFragment.push(content, paragraph.("milk"))
+
+      items =
+        for due <- ["2026-11-22", "2026-11-23"] do
+          Yex.XmlElementPrelim.new("taskItem", [paragraph.("milk")], %{
+            "checked" => false,
+            "due" => due
+          })
+        end
+
+      Yex.XmlFragment.push(content, Yex.XmlElementPrelim.new("taskList", items))
+    end)
+
+    rows = json_response(get(conn, "/api/widget/due?today=2026-11-21"), 200)["rows"]
+    # The note's checked "milk" and the plain one come first.
+    assert Enum.map(rows, &{&1["due"], &1["at"]}) == [{"2026-11-22", 2}, {"2026-11-23", 3}]
   end
 
   test "a Due widget folds a section in the setting the app folds Due by", %{conn: conn, me: me} do
