@@ -158,7 +158,7 @@ export function ShareDialog({ id }: { id: string }) {
           )}
           <section data-group className="mt-4 border-t-2 border-border pt-2">
             <div className="flex items-center">
-              <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">Links</p>
+              <p data-section-label className="text-xs font-bold uppercase tracking-wide text-ink-muted">Links</p>
               <Info label="About links">
                 Anyone with an edit link can change this note without an account, and anyone with a read link can
                 read it. Turning a link off takes the note away from the guests who came by it.

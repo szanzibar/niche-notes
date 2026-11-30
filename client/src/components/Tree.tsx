@@ -543,6 +543,7 @@ export function Tree({ open }: { open?: string }) {
                       <button
                         type="button"
                         aria-expanded={!dueCollapsed.includes(name)}
+                        data-section-label
                         className="flex flex-1 items-center gap-2 px-4 py-2 text-left text-xs font-bold uppercase tracking-wide text-ink-muted"
                         onClick={() =>
                           prefs.set(
@@ -576,6 +577,7 @@ export function Tree({ open }: { open?: string }) {
                               type="button"
                               data-row
                               className="relative flex w-full items-baseline gap-2 px-4 py-3 text-left hover:bg-bg"
+                              style={{ '--note': noteTheme(id).color } as React.CSSProperties}
                               onClick={() => showNote(id)}
                             >
                               <NoteTitle id={id} />
@@ -638,7 +640,7 @@ export function Tree({ open }: { open?: string }) {
       </nav>
       {recentOpen && recent.length > 0 && (
         <section className="max-h-64 shrink-0 overflow-y-auto border-t-2 border-border">
-          <p className="px-4 pt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Recent</p>
+          <p data-section-label className="px-4 pt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Recent</p>
           <ul aria-label="Recent">
             {recent.map((id) => (
               <li key={id}>
@@ -646,6 +648,7 @@ export function Tree({ open }: { open?: string }) {
                   type="button"
                   data-row
                   className="relative flex w-full min-w-0 items-baseline gap-2 px-4 py-3 text-left hover:bg-bg"
+                  style={{ '--note': noteTheme(id).color } as React.CSSProperties}
                   onClick={() => openNote(id)}
                 >
                   <NoteTitle id={id} />
@@ -657,7 +660,7 @@ export function Tree({ open }: { open?: string }) {
       )}
       {trashOpen && trash.length > 0 && (
         <section className="max-h-64 shrink-0 overflow-y-auto border-t-2 border-border">
-          <p className="px-4 pt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Trash</p>
+          <p data-section-label className="px-4 pt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Trash</p>
           {trash.map((id) => (
             <TrashRow key={id} id={id} selected={selected} />
           ))}
@@ -701,7 +704,11 @@ export function Tree({ open }: { open?: string }) {
       {createPortal(
         <DragOverlay dropAnimation={null} modifiers={[aboveFinger]}>
           {dragging && (
-            <div data-box className="truncate border-2 border-border bg-surface px-3 py-2 font-medium">
+            <div
+              data-ghost
+              className="truncate border-2 border-border bg-surface px-3 py-2 font-medium"
+              style={{ '--note': noteTheme(dragging).color } as React.CSSProperties}
+            >
               {look === 'retro' && <NoteBitmap id={dragging} />}
               {moving(dragging).length > 1 ? `${moving(dragging).length} notes` : titleOf(dragging)}
             </div>
@@ -724,6 +731,7 @@ function TrashRow({ id, selected }: { id: string; selected?: string }) {
       data-row
       data-active={active || undefined}
       className={`relative flex items-center gap-3 px-4 ${active ? 'bg-accent text-on-accent' : 'hover:bg-bg'}`}
+      style={{ '--note': noteTheme(id).color } as React.CSSProperties}
     >
       <button
         type="button"

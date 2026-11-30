@@ -493,7 +493,7 @@ html[data-look="retro"] .editor-body li > .due-chip[data-typed] { background: va
 
 /* ---- Menus and boxes ---- */
 
-html[data-look="retro"] :is([data-popover], [data-box]) {
+html[data-look="retro"] :is([data-popover], [data-box], [data-ghost]) {
   padding: 3px;
   border: 0;
   background: var(--face);

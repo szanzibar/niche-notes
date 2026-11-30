@@ -1,4 +1,4 @@
-import { clamp01, fx1, hashStr, leafG, type Leaf, leafShape, linePath, blobPath, type Point, rng, type Rng, SMALL_LEAF, spline } from './noise'
+import { clamp01, fx1, hashStr, leafG, type Leaf, leafShape, blobPath, type Point, rng, type Rng, SMALL_LEAF, spline } from './noise'
 
 // A plant's whole life is 100 steps, and each life is the next of three species. A life is a plan of stems, leaves
 // and blooms, each with the step it appears, turns, falls or wilts. A leaf appears once its stem has grown past it.
@@ -91,9 +91,9 @@ function mkLeaf(P: Plan, r: Rng, kind: 'oval' | 'heart' | 'maple' | 'round', x: 
 }
 
 function sprout(P: Plan, r: Rng) {
-  P.stems.push({ p: [{ x: 70, y: 151 }, { x: 70.5, y: 148 }, { x: 70, y: 145 }], w0: 1.8, w1: 1.4, born: 0.6, grow: 1.2 })
-  mkLeaf(P, r, 'round', 70, 145.2, -2.6, 6, 3, 1.8, 13, ['#c9b24a'])
-  mkLeaf(P, r, 'round', 70, 145.2, -0.55, 6, 3, 1.8, 14, ['#c9b24a'])
+  P.stems.push({ p: [{ x: 70, y: 151 }, { x: 70.5, y: 146 }, { x: 70, y: 141 }], w0: 1.8, w1: 1.4, born: 0.6, grow: 2.4 })
+  mkLeaf(P, r, 'oval', 70, 141.2, -2.3, 7.5, 3, 3, 13, ['#c9b24a'])
+  mkLeaf(P, r, 'oval', 70, 141.2, -0.85, 7.5, 3, 3, 14, ['#c9b24a'])
 }
 
 function maplePlan(r: Rng): Plan {
@@ -109,11 +109,9 @@ function maplePlan(r: Rng): Plan {
     P.stems.push({ p, w0: w, w1: w * 0.7, born, grow: dur, wood: true })
     const end = born + dur
     const outer = depth / 4
-    if (depth >= 1) {
-      const t = 0.5 + r() * 0.3
-      const q = quad(p, t)
-      mkLeaf(P, r, 'maple', q.x, q.y, ang + (r() < 0.5 ? -1 : 1) * (0.9 + r() * 0.5), 9 + r() * 2, 4.4, born + dur * t + 0.4 + r() * 3, 64 + outer * 8 + r() * 10, finals)
-    }
+    const t = 0.5 + r() * 0.3
+    const q = quad(p, t)
+    mkLeaf(P, r, 'maple', q.x, q.y, ang + (r() < 0.5 ? -1 : 1) * (0.9 + r() * 0.5), 9 + r() * 2, 4.4, born + dur * t + 0.4 + r() * 3, 64 + outer * 8 + r() * 10, finals)
     if (depth === 4 || len < 6) {
       for (let i = 0; i < 3; i++)
         mkLeaf(P, r, 'maple', ex, ey, ang + (i - 1) * 0.95 + (r() - 0.5) * 0.4, 9.5 + r() * 3, 4.8, Math.min(58, end + 0.3 + r() * 5), 66 + outer * 8 + r() * 10, finals)
@@ -165,7 +163,7 @@ function sunPlan(r: Rng): Plan {
 
 function peaPlan(r: Rng): Plan {
   const P: Plan = { stems: [], leaves: [], blooms: [], props: [], sagDir: -1 }
-  P.props.push({ p: [{ x: 80, y: 153 }, { x: 81, y: 95 }, { x: 82, y: 36 }], w0: 2.8, w1: 1.9, born: -9, grow: 1, wood: true })
+  P.props.push({ p: [{ x: 80, y: 153 }, { x: 81, y: 95 }, { x: 82, y: 36 }], w0: 2.8, w1: 1.9, born: 0, grow: 50, wood: true })
   sprout(P, r)
   const ph = r() * 6
   let px = 72
@@ -228,11 +226,9 @@ function pot(life: number) {
     for (let i = 8; i >= 0; i--) body.push({ x: 46 + i * 6 + j(), y: 191 + j() * 0.4 })
     for (let i = 6; i >= 0; i--) body.push({ x: 40 + i * 1 + j() * 0.4, y: 159 + i * 5.3 })
     const rim = blobPath(70, 10, 'rim' + life, { amp: 0.8, r: 3 })
-    const ground = linePath(132, 'ground' + life, { amp: 0.8, width: 1.4 })
     pots.set(
       life,
-      `<path d="${ground}" transform="translate(4 193.5)" fill="var(--ink)"/>
-      <path d="${spline(body, true)}" style="fill:var(--note)" stroke="var(--ink)" stroke-width="1.1"/>
+      `<path d="${spline(body, true)}" style="fill:var(--note)" stroke="var(--ink)" stroke-width="1.1"/>
       <path d="${rim}" transform="translate(35 147.5)" style="fill:color-mix(in oklab, var(--note) 70%, #fff)" stroke="var(--ink)" stroke-width="1.1"/>
       <ellipse class="soil" cx="70" cy="149.2" rx="30.5" ry="2.4" fill="#5b3d2a" stroke="var(--ink)" stroke-width=".6"/>`,
     )
@@ -253,7 +249,7 @@ export function plantSvg(life: number, s: number) {
   let leaves = ''
   let blooms = ''
   let ground = ''
-  for (const seg of P.props) back += `<path d="${stemD(seg, 1, 99)}" fill="${hexMix(WOOD, GREY, decline * 0.4)}" stroke="var(--ink)" stroke-width=".5"/>`
+  for (const seg of P.props) back += `<path d="${stemD(seg, clamp01((s - seg.born) / seg.grow), 99)}" fill="${hexMix(WOOD, GREY, decline * 0.4)}" stroke="var(--ink)" stroke-width=".5"/>`
   for (const seg of P.stems) {
     const g = clamp01((s - seg.born) / seg.grow)
     if (g <= 0) continue

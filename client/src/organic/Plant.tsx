@@ -3,10 +3,16 @@ import { useY } from '../sync/hooks'
 import { plantSteps, waterPlant } from '../sync/plant'
 import { settings } from '../sync/tree'
 import { floatLabel } from './celebrate'
-import { blobPath, ringPath } from './noise'
+import { blobPath } from './noise'
 import { plantSvg, STEPS_A_LIFE } from './plant'
 
-const CLOUD = `<svg class="cloud" viewBox="-4 -4 104 48" aria-hidden="true"><path d="${blobPath(96, 40, 'cloud', { amp: 3.2, r: 20 })}" style="fill:var(--surface)"/><path d="${ringPath(96, 40, 'cloud', { amp: 2.6, r: 20 })}" style="fill:var(--ink)"/></svg>`
+// A flat pill with scallops along its top. The pen outlines the whole shape, so the shapes are drawn twice: all of
+// them in ink a little fatter, then all of them in paper on top.
+const SHAPES = [
+  `<path d="${blobPath(96, 24, 'cloud', { amp: 2, r: 12 })}" transform="translate(0 16)"/>`,
+  ...[[4, 10, 22], [22, 2, 30], [48, 0, 28], [70, 8, 24]].map(([x, y, d], i) => `<path d="${blobPath(d, d, 'puff' + i, { amp: 1.2, r: d / 2 })}" transform="translate(${x} ${y})"/>`),
+].join('')
+const CLOUD = `<svg class="cloud" viewBox="-4 -4 104 54" aria-hidden="true"><g class="cloud-ink">${SHAPES}</g><g class="cloud-fill">${SHAPES}</g></svg>`
 const DROPS = Array.from({ length: 12 }, (_, i) => `<span class="plant-drop" style="left:${26 + ((i * 37) % 48)}%;--d:${((i * 0.13) % 0.55).toFixed(2)}s"></span>`).join('')
 const FLIES = [[20, 30, '14px', '-10px', '3.1s'], [96, 18, '-12px', '12px', '4.2s'], [116, 80, '-16px', '-8px', '3.6s'], [10, 96, '12px', '9px', '4.8s']]
 
@@ -25,6 +31,18 @@ const Bee = ({ reverse }: { reverse?: boolean }) => (
 // The person's plant, one for every device. It catches up with the steps a little each frame, so a tick grows it
 // where it stands, and a tap waters it.
 export function Plant() {
+  // It fades while a touch screen's keyboard is up, which shrinks the window well below its tallest.
+  const [away, setAway] = useState(false)
+  useEffect(() => {
+    let tallest = 0
+    const check = () => {
+      tallest = Math.max(tallest, innerHeight)
+      setAway(matchMedia('(pointer: coarse)').matches && innerHeight < tallest * 0.75)
+    }
+    check()
+    addEventListener('resize', check)
+    return () => removeEventListener('resize', check)
+  }, [])
   const prefs = settings()
   useY(prefs)
   const steps = plantSteps()
@@ -39,6 +57,7 @@ export function Plant() {
       const s = shown.current - life * STEPS_A_LIFE
       pot.current!.innerHTML = plantSvg(life, s)
       root.current!.classList.toggle('blooming', s > 36 && s < 76)
+      root.current!.classList.toggle('leafy', s > 20)
     }
     if (shown.current === steps || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       shown.current = steps
@@ -72,7 +91,7 @@ export function Plant() {
   }
 
   return (
-    <div ref={root} data-plant data-step={steps} data-wet={rain ? '' : undefined} className="plant">
+    <div ref={root} data-plant data-step={steps} data-wet={rain ? '' : undefined} data-away={away || undefined} className="plant">
       <Bee />
       <Bee reverse />
       <div className="plant-flies" aria-hidden>

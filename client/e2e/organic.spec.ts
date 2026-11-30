@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { newNote, signIn, test, uid } from './helpers'
+import { newNote, phoneOnly, signIn, test, uid } from './helpers'
 
 const look = (page: Page) => page.evaluate(() => document.documentElement.dataset.look)
 const plant = (page: Page) => page.locator('[data-plant]')
@@ -176,4 +176,72 @@ test('a long task line beside the plant wraps narrower than the same line above 
       return beside.length > 0 && clear.length > 0 && Math.min(...clear) - Math.max(...beside) > area.width / 2
     })
     .toBe(true)
+})
+
+test('the plant sits under a dialog and its dimmer', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await chooseTheme(page, 'Organic')
+  await expect(plant(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const z = (selector: string) => page.locator(selector).evaluate((el) => Number(getComputedStyle(el).zIndex))
+  expect(await z('[data-overlay]')).toBeGreaterThan(await z('[data-plant]'))
+  expect(await z('[data-window]')).toBeGreaterThan(await z('[data-plant]'))
+})
+
+test("Recent, Trash and Due rows wear their own note color, not the open note's", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await taskNote(page, 'Alpha', ['Milk tomorrow'])
+  await newNote(page, 'Beta')
+  await newNote(page, 'Gamma')
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'Delete note' }).click()
+  await chooseTheme(page, 'Organic')
+
+  const colors = (list: string) =>
+    page.locator(`${list} [data-row]`).evaluateAll((rows) =>
+      rows.map((r) => [(r as HTMLElement).style.getPropertyValue('--note'), (r.querySelector('[data-name]') as HTMLElement).style.getPropertyValue('--nc')]),
+    )
+  const own = (pairs: string[][]) => pairs.length > 0 && pairs.every(([note, name]) => note !== '' && note === name)
+
+  await page.getByRole('button', { name: 'Recent', exact: true }).click()
+  await expect.poll(async () => own(await colors('[aria-label="Recent"]'))).toBe(true)
+  await page.getByRole('button', { name: 'Recent', exact: true }).click()
+  await page.getByRole('button', { name: /^Trash \(/ }).click()
+  await expect.poll(async () => own(await colors('aside section:has([data-section-label])'))).toBe(true)
+  await page.getByRole('button', { name: /^Trash \(/ }).click()
+  await page.getByRole('button', { name: /^Due \(/ }).click()
+  await expect.poll(async () => own(await colors('[aria-label="Tomorrow"]'))).toBe(true)
+})
+
+test('on a phone the plant stays while the editor has focus, and fades once the keyboard is up', async ({ browser }) => {
+  phoneOnly()
+  const context = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true })
+  const page = await context.newPage()
+  await page.goto(`/auth/login?as=alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await page.locator('.editor-body li').first().click()
+  await expect(page.locator('.editor-body')).toBeFocused()
+  await expect(plant(page)).toHaveCSS('opacity', '1')
+
+  // About where a phone's keyboard leaves the page.
+  await page.setViewportSize({ width: 412, height: 520 })
+  await expect(plant(page)).toHaveCSS('opacity', '0')
+  await page.setViewportSize({ width: 412, height: 915 })
+  await expect(plant(page)).toHaveCSS('opacity', '1')
+})
+
+test('a code block has no box around each of its lines, and inline code keeps its box', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Snippets', 'x')
+  await chooseTheme(page, 'Organic')
+  await page.evaluate(() =>
+    (document.querySelector('.ProseMirror') as unknown as { editor: { commands: { setContent: (html: string) => void } } }).editor.commands.setContent(
+      '<pre><code>oven: 180\ntime: 8 min</code></pre><p>Use <code>1 tsp</code> of it</p>',
+    ),
+  )
+  const border = (selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).borderTopWidth)
+  expect(await border('.editor-body pre code')).toBe('0px')
+  expect(await border('.editor-body p code')).not.toBe('0px')
 })

@@ -257,13 +257,11 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
     },
   })
 
-  // The plant shows in Organic, in the notes the person chose, and not above a touch screen's keyboard.
+  // The plant shows in Organic, in the notes the person chose.
   const prefs = settings()
   useY(prefs)
   const showPlant = prefs.get('plantShows') as string | undefined
-  const typing = useEditorState({ editor, selector: ({ editor }) => editor?.isFocused ?? false })
-  const planted =
-    useContext(Look) === 'organic' && showPlant !== 'hide' && (showPlant === 'all' || tasks.any) && !(typing && matchMedia('(pointer: coarse)').matches)
+  const planted = useContext(Look) === 'organic' && showPlant !== 'hide' && (showPlant === 'all' || tasks.any)
 
   // List lines have their own grips, so the floating handle stays off them. It stays laid out while unseen, since
   // it measures where to go even then.
@@ -494,8 +492,8 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
             <button
               type="button"
               aria-label="Automatic color"
-              aria-pressed={!picked}
               data-swatch
+              aria-pressed={!picked}
               title="Automatic color"
               className={`aspect-square border-2 border-border bg-surface text-ink ${picked ? '' : 'outline-2 outline-offset-2 outline-ink'}`}
               onClick={() => setColor(id, undefined)}
@@ -509,8 +507,8 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
                 key={color}
                 type="button"
                 aria-label={name}
-                aria-pressed={color === picked}
                 data-swatch
+                aria-pressed={color === picked}
                 title={name}
                 className={`aspect-square border-2 border-border ${color === picked ? 'outline-2 outline-offset-2 outline-ink' : ''}`}
                 style={{ background: color }}
@@ -529,7 +527,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         )}
         {tasks?.any && editor && !reading && (
           <section className="mt-1 border-t-2 border-border pt-2">
-            <p className="px-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Checked tasks</p>
+            <p data-section-label className="px-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Checked tasks</p>
             <div role="group" aria-label="Checked tasks" className="flex py-1 [&>*]:flex-1 [&>*]:justify-center">
               <Button aria-pressed={!hiding} onClick={() => setMode('hideChecked', false)}>
                 Show
