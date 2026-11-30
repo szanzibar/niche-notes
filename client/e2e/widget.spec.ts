@@ -280,3 +280,39 @@ test('tapping an empty or repeated line in a widget opens the note at that exact
   await page.keyboard.type('!')
   await expect(page.locator('.editor-body p')).toHaveText(['milk', 'first', 'milk!', 'second', 'bread'])
 })
+
+test('tapping the Due widget opens the Due list, on a fresh start and over an open note', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'launchQueue', {
+      value: { setConsumer: (consumer: unknown) => Object.assign(window, { launch: consumer }) },
+    })
+  })
+  await newNote(page, 'Chores', 'Milk')
+  await page.getByRole('button', { name: 'Task list', exact: true }).click()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('pay rent today')
+  await page.keyboard.press('Enter')
+  const due = page.getByRole('button', { name: /^Due \(/ })
+  await expect(due).toHaveAccessibleName('Due (1)')
+
+  await page.goto('/?due')
+  await expect(due).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('list', { name: 'Today' }).getByRole('button', { name: /pay rent/ })).toBeVisible()
+  await expect(page).toHaveURL(/\/$/)
+
+  await due.click()
+  await expect(due).toHaveAttribute('aria-pressed', 'false')
+  await row(page, 'Chores').click()
+  await expect(page).toHaveURL(/\/n\//)
+  await page.getByPlaceholder('Search notes').fill('chores')
+
+  await page.evaluate(
+    (targetURL) => (window as unknown as { launch(params: { targetURL: string }): void }).launch({ targetURL }),
+    `${new URL('/', page.url())}?due`,
+  )
+  await expect(page).toHaveURL(/\/$/)
+  await expect(due).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByPlaceholder('Search notes')).toHaveValue('')
+  await expect(page.getByRole('list', { name: 'Today' }).getByRole('button', { name: /pay rent/ })).toBeVisible()
+})

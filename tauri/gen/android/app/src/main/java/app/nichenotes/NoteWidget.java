@@ -101,7 +101,7 @@ public class NoteWidget extends AppWidgetProvider {
                 refresh(context, widget), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
 
         // Mutable, because a tap on a row fills its intent into this one, and a note in the tree names its own page.
-        String page = due ? "/" : note == null ? picker(context, widget) : note.equals("tree") ? "/" : "/?n=" + note;
+        String page = due ? "/?due" : note == null ? picker(context, widget) : note.equals("tree") ? "/" : "/?n=" + note;
         PendingIntent open = PendingIntent.getActivity(context, widget, inApp(context, page),
                 PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT | Intent.FILL_IN_DATA);
         views.setOnClickPendingIntent(android.R.id.background, open);

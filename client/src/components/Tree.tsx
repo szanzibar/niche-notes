@@ -15,7 +15,7 @@ import {
 } from '@dnd-kit/core'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useMatch, useNavigate } from 'react-router-dom'
+import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { MOD } from '../lib/keys'
 import { useStore, useY } from '../sync/hooks'
@@ -141,6 +141,7 @@ export function Tree({ open }: { open?: string }) {
   const s = useStore()
   const prefs = settings()
   useY(prefs)
+  const location = useLocation()
   const navigate = useNavigate()
   const showNote = useShowNote()
   const openOrHandOff = useOpenNote()
@@ -260,6 +261,14 @@ export function Tree({ open }: { open?: string }) {
   useEffect(() => {
     if (widget && allNotes && s.online) handOff(widget, store.me!.id)
   }, [widget, allNotes, s.online])
+
+  // A tap on the Due widget opens the Due list, leaving `/` in the bar like a tap on its button.
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has('due')) return
+    setDueOpen(true)
+    setQuery('')
+    navigate('/', { replace: true })
+  }, [location.search, navigate])
 
   // However a note was opened, its row shows in the tree, unfolded as if by hand where it was hidden.
   useEffect(() => {
