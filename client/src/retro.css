@@ -34,11 +34,11 @@ html[data-look="retro"] {
 
   --chrome: "Pixelify Sans", system-ui, sans-serif;
   --body: "Tinos", "Times New Roman", serif;
-  --fs: 13px;
-  --row: 24px;
+  --fs: 14px;
+  --row: 28px;
   --icon: 16px;
-  --cap: 18px;
-  --bar: 22px;
+  --cap: 20px;
+  --bar: 24px;
   --box: 13px;
   --tick: 7px;
 
@@ -55,7 +55,7 @@ html[data-look="retro"] {
 /* A touch screen gets the phone's sizes. */
 @media (pointer: coarse) {
   html[data-look="retro"] {
-    --fs: 16px;
+    --fs: 17px;
     --row: 44px;
     --icon: 24px;
     --cap: 40px;
