@@ -350,6 +350,7 @@ defmodule NicheNotes.Docs do
     end
   end
 
+  # Known and accepted: a late Snooze on a repeating task's last day can pass its Until, and Done then just ticks it.
   # An alert's button changing its line while the app may be closed: `changes` sets `checked` or a new `due`. The
   # line is the first unchecked one with that date and text, so one edited since the alert is left alone.
   def change_line(doc_id, user_id, due, text, changes) do

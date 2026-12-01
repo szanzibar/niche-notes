@@ -152,24 +152,12 @@ defmodule NicheNotes.Reminders do
     |> Enum.find(&occurs?(rule, start, &1))
   end
 
-  defp until(rule) do
-    with [_, y, m, d] <- Regex.run(~r/(?:^|;)UNTIL=(\d{4})(\d{2})(\d{2})(?:;|$)/, rule),
-         {:ok, last} <- Date.from_iso8601("#{y}-#{m}-#{d}"),
-         do: last,
-         else: (_ -> nil)
-  end
-
   # Whether `date` is one of the rule's days, counting intervals from `start`. The app's `occurs` in
   # dates.ts says the same, and the tests hold both to the same cases.
   @doc false
   def occurs?(rule, start, date) do
-    until = until(rule)
-
-    if until && Date.after?(date, until), do: false, else: on_day?(rule, start, date)
-  end
-
-  defp on_day?(rule, start, date) do
     parts = rule |> String.split(";") |> Map.new(&List.to_tuple(String.split(&1, "=", parts: 2)))
+    ended = parts["UNTIL"] != nil and parts["UNTIL"] < Date.to_iso8601(date, :basic)
     interval = String.to_integer(parts["INTERVAL"] || "1")
     by_day = String.split(parts["BYDAY"] || "", ",", trim: true)
     days = Enum.map(by_day, &String.slice(&1, -2, 2))
@@ -184,6 +172,9 @@ defmodule NicheNotes.Reminders do
     months = (date.year - start.year) * 12 + date.month - start.month
 
     case parts["FREQ"] do
+      _ when ended ->
+        false
+
       "WEEKLY" ->
         apart = div(Date.diff(Date.beginning_of_week(date), Date.beginning_of_week(start)), 7)
 
