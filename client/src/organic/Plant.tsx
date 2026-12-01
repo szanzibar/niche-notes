@@ -31,18 +31,6 @@ const Bee = ({ reverse }: { reverse?: boolean }) => (
 // The person's plant, one for every device. It catches up with the steps a little each frame, so a tick grows it
 // where it stands, and a tap waters it.
 export function Plant() {
-  // It fades while a touch screen's keyboard is up, which shrinks the window well below its tallest.
-  const [away, setAway] = useState(false)
-  useEffect(() => {
-    let tallest = 0
-    const check = () => {
-      tallest = Math.max(tallest, innerHeight)
-      setAway(matchMedia('(pointer: coarse)').matches && innerHeight < tallest * 0.75)
-    }
-    check()
-    addEventListener('resize', check)
-    return () => removeEventListener('resize', check)
-  }, [])
   const prefs = settings()
   useY(prefs)
   const steps = plantSteps()
@@ -56,6 +44,10 @@ export function Plant() {
       const life = Math.floor(shown.current / STEPS_A_LIFE)
       const s = shown.current - life * STEPS_A_LIFE
       pot.current!.innerHTML = plantSvg(life, s)
+      // However wide it has grown, the drawing's right edge meets the box's, so it sits close to the page's edge.
+      const svg = pot.current!.firstElementChild as SVGSVGElement
+      const { x, width } = svg.getBBox()
+      root.current!.style.translate = `${(svg.viewBox.baseVal.width - x - width) * (svg.getScreenCTM()?.a ?? 0)}px`
       root.current!.classList.toggle('blooming', s > 36 && s < 76)
       root.current!.classList.toggle('leafy', s > 20)
     }
@@ -91,7 +83,7 @@ export function Plant() {
   }
 
   return (
-    <div ref={root} data-plant data-step={steps} data-wet={rain ? '' : undefined} data-away={away || undefined} className="plant">
+    <div ref={root} data-plant data-step={steps} data-wet={rain ? '' : undefined} className="plant">
       <Bee />
       <Bee reverse />
       <div className="plant-flies" aria-hidden>

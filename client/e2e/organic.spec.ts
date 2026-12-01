@@ -158,7 +158,13 @@ test('a long task line beside the plant wraps narrower than the same line above 
   await chooseTheme(page, 'Organic')
   await expect(plant(page)).toBeVisible()
 
-  const area = (await plant(page).boundingBox())!
+  // The plant's drawing, which is smaller than its box while it is young.
+  const area = await page.evaluate(() => {
+    const svg = document.querySelector<SVGSVGElement>('.plant-pot > svg')!
+    const box = svg.getBBox()
+    const scale = svg.getScreenCTM()!
+    return { y: scale.d * box.y + scale.f, height: scale.d * box.height, width: scale.a * box.width }
+  })
   // Scrolled to the middle, some lines sit beside the plant, and the rest above and below it do not.
   await page.locator('[data-body]').evaluate((el) => (el.scrollTop = (el.scrollHeight - el.clientHeight) / 2))
   await expect
@@ -236,22 +242,41 @@ test("the editor bar keeps no scrollbar under Organic's own scrollbars", async (
   expect(await page.locator('[data-tools]').evaluate((row) => getComputedStyle(row).scrollbarWidth)).toBe('none')
 })
 
-test('on a phone the plant stays while the editor has focus, and fades once the keyboard is up', async ({ browser }) => {
+test('on a phone the plant stays up with the keyboard, near the edge, and the line being typed stays in view', async ({ browser }) => {
   phoneOnly()
   const context = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true })
   const page = await context.newPage()
   await page.goto(`/auth/login?as=alice-${uid()}`)
   await chooseTheme(page, 'Organic')
-  await taskNote(page, 'Groceries', ['Oat milk'])
-  await page.locator('.editor-body li').first().click()
-  await expect(page.locator('.editor-body')).toBeFocused()
-  await expect(plant(page)).toHaveCSS('opacity', '1')
+  const lines = Array.from({ length: 14 }, (_, i) => `Errand ${i} with enough words to wrap beside the plant`)
+  await taskNote(page, 'Errands', lines)
+  await page.locator('.editor-body li').filter({ hasText: 'Errand 9 ' }).locator('p').click()
+  await page.keyboard.press('End')
 
   // About where a phone's keyboard leaves the page.
-  await page.setViewportSize({ width: 412, height: 520 })
-  await expect(plant(page)).toHaveCSS('opacity', '0')
-  await page.setViewportSize({ width: 412, height: 915 })
+  await page.setViewportSize({ width: 412, height: 480 })
   await expect(plant(page)).toHaveCSS('opacity', '1')
+  await expect(page.locator('.plant-gap')).toBeAttached()
+  await page.keyboard.type(' and more')
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const caret = getSelection()!.getRangeAt(0).getBoundingClientRect()
+        const seen = document.querySelector('[data-body]')!.getBoundingClientRect()
+        return caret.top >= seen.top && caret.bottom <= seen.bottom
+      }),
+    )
+    .toBe(true)
+
+  const edge = await page.evaluate(() => {
+    const svg = document.querySelector<SVGSVGElement>('.plant-pot > svg')!
+    const box = svg.getBBox()
+    const scale = svg.getScreenCTM()!
+    return { gap: innerWidth - (scale.a * (box.x + box.width) + scale.e), wide: document.documentElement.scrollWidth - innerWidth }
+  })
+  expect(edge.gap).toBeGreaterThanOrEqual(0)
+  expect(edge.gap).toBeLessThan(6)
+  expect(edge.wide).toBe(0)
 })
 
 test('a code block has no box around each of its lines, and inline code keeps its box', async ({ browser }) => {

@@ -33,21 +33,24 @@ export const PlantWrap = Extension.create({
         view: (view) => {
           let timer = 0
           let scroller: HTMLElement | null = null
+          // The scroll that holds the cursor's line in place moves nothing beside the plant.
+          let held = false
           const later = () => {
             clearTimeout(timer)
             timer = window.setTimeout(place, 160)
           }
+          const scrolled = () => (held ? (held = false) : later())
           const resize = new ResizeObserver(later)
-          // The plant arrives or leaves beside the note.
+          // The plant arrives or leaves beside the note, or grows.
           const arrivals = new MutationObserver(later)
           // TipTap puts the editor in its page after making the view, so the note's scroller is found on the first move.
           const bind = () => {
             if (!view.dom.parentElement || view.dom.parentElement === scroller) return
-            scroller?.removeEventListener('scroll', later)
+            scroller?.removeEventListener('scroll', scrolled)
             resize.disconnect()
             arrivals.disconnect()
             scroller = view.dom.parentElement
-            scroller.addEventListener('scroll', later)
+            scroller.addEventListener('scroll', scrolled)
             resize.observe(scroller)
             arrivals.observe(scroller.parentElement!, { childList: true })
           }
@@ -59,6 +62,14 @@ export const PlantWrap = Extension.create({
             let next: { pos: number; width: number; height: number } | null = null
             if (plant && plant.offsetParent) {
               const area = plant.getBoundingClientRect()
+              // The text keeps a gap from the drawing itself, which is smaller than its box until it has grown.
+              const svg = plant.querySelector<SVGSVGElement>('.plant-pot > svg')!
+              const scale = svg.getScreenCTM()!
+              const drawing = svg.getBBox()
+              const drawn = { left: scale.a * drawing.x + scale.e, top: scale.d * drawing.y + scale.f }
+              // It grows a step at a time after a tick, so the text moves once it has settled.
+              arrivals.observe(plant, { attributeFilter: ['style'] })
+              const margin = parseFloat(getComputedStyle(plant).getPropertyValue('--plant-gap'))
               const body = view.dom.getBoundingClientRect()
               const right = body.right - parseFloat(getComputedStyle(view.dom).paddingRight)
               // The first top-level block, or for a list its first item, that reaches down to the plant.
@@ -66,7 +77,7 @@ export const PlantWrap = Extension.create({
                 let found: { pos: number; top: number } | null = null
                 parent.forEach((node, at) => {
                   const dom = view.nodeDOM(offset + at)
-                  if (found || !(dom instanceof HTMLElement) || dom.getBoundingClientRect().bottom <= area.top) return
+                  if (found || !(dom instanceof HTMLElement) || dom.getBoundingClientRect().bottom <= drawn.top) return
                   found =
                     LISTS.includes(node.type.name) && node.childCount
                       ? (beside(node, offset + at + 1) ?? { pos: offset + at, top: dom.getBoundingClientRect().top })
@@ -75,14 +86,23 @@ export const PlantWrap = Extension.create({
                 return found
               }
               const block = beside(view.state.doc, 0)
-              if (block) next = { pos: block.pos, width: Math.max(0, right - area.left + 8), height: Math.max(0, area.bottom - block.top) }
+              if (block) next = { pos: block.pos, width: Math.max(0, right - drawn.left + margin), height: Math.max(0, area.bottom - block.top) }
             }
             if (float) float.style.display = ''
             const now = gap.getState(view.state)!
             const same = next
               ? now.find().some((d) => (d.spec as { key: string }).key === `gap${next.pos}:${next.width}:${next.height}`)
               : now === DecorationSet.empty
-            if (!same) view.dispatch(view.state.tr.setMeta(gap, next))
+            if (same) return
+            // The line being typed stays where it was on screen while the lines around it rewrap.
+            const caret = view.hasFocus() && scroller ? view.coordsAtPos(view.state.selection.head).top : null
+            const seen = scroller?.getBoundingClientRect()
+            view.dispatch(view.state.tr.setMeta(gap, next))
+            if (caret == null || caret < seen!.top || caret > seen!.bottom) return
+            const moved = view.coordsAtPos(view.state.selection.head).top - caret
+            if (!moved) return
+            held = true
+            scroller!.scrollTop += moved
           }
           later()
           return {
@@ -91,7 +111,7 @@ export const PlantWrap = Extension.create({
             },
             destroy: () => {
               clearTimeout(timer)
-              scroller?.removeEventListener('scroll', later)
+              scroller?.removeEventListener('scroll', scrolled)
               resize.disconnect()
               arrivals.disconnect()
             },

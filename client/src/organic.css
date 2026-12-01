@@ -25,11 +25,13 @@ html[data-look="organic"] {
   --calm-axes: "INFM" 0, "BNCE" 0;
   --plant-w: 184px;
   --plant-h: 258px;
+  --plant-gap: 8px;
 }
 @media (max-width: 767px) {
   html[data-look="organic"] {
-    --plant-w: 132px;
-    --plant-h: 185px;
+    --plant-w: 112px;
+    --plant-h: 157px;
+    --plant-gap: 2px;
   }
 }
 
@@ -348,10 +350,7 @@ html[data-look="organic"] .plant {
   width: var(--plant-w);
   height: var(--plant-h);
   pointer-events: none;
-  transition: opacity 0.25s;
 }
-html[data-look="organic"] .plant[data-away] { opacity: 0; }
-html[data-look="organic"] .plant[data-away] .plant-water { pointer-events: none; }
 html[data-look="organic"] .plant-pot svg { --ink: light-dark(#27231f, #1d1b19); }
 @media (max-width: 767px) { html[data-look="organic"] .plant { right: 2px; } }
 html[data-look="organic"] .plant-pot, html[data-look="organic"] .plant-pot svg { width: 100%; height: 100%; overflow: visible; display: block; }
