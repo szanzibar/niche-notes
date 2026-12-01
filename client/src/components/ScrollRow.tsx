@@ -68,8 +68,10 @@ export function ScrollRow({
         ref={row}
         onScroll={measure}
         onWheel={(e) => Math.abs(e.deltaY) > Math.abs(e.deltaX) && scroll(e.deltaY)}
-        // Android's WebView still draws a styled ::-webkit-scrollbar under scrollbar-width: none.
-        className={`flex overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
+        // Inline, since a look's own scrollbar rule outranks any class. Android's WebView still draws a styled
+        // ::-webkit-scrollbar under scrollbar-width: none.
+        style={{ scrollbarWidth: 'none' }}
+        className={`flex overflow-x-auto overflow-y-hidden [&::-webkit-scrollbar]:hidden ${className}`}
       >
         {children}
       </div>

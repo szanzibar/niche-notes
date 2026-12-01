@@ -214,6 +214,14 @@ test("Recent, Trash and Due rows wear their own note color, not the open note's"
   await expect.poll(async () => own(await colors('[aria-label="Tomorrow"]'))).toBe(true)
 })
 
+test("the editor bar keeps no scrollbar under Organic's own scrollbars", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Bar', 'text')
+  await chooseTheme(page, 'Organic')
+  // Headless Chromium draws no scrollbars, so the style is what we can check.
+  expect(await page.locator('[data-tools]').evaluate((row) => getComputedStyle(row).scrollbarWidth)).toBe('none')
+})
+
 test('on a phone the plant stays while the editor has focus, and fades once the keyboard is up', async ({ browser }) => {
   phoneOnly()
   const context = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true })
