@@ -19,41 +19,6 @@ function label(at: string | null) {
   return `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${time}`
 }
 
-// Attributes that do not affect what a version shows or restores.
-const hidden = new Set(['id', 'assignedBy'])
-
-function canonical(value: unknown): unknown {
-  if (value instanceof Y.XmlText) {
-    const ops: [unknown, string][] = []
-    for (const { insert, attributes } of value.toDelta() as { insert: unknown; attributes?: Record<string, unknown> }[]) {
-      const item = canonical(insert)
-      const marks = attributes && Object.keys(attributes).length > 0 ? JSON.stringify(canonical(attributes)) : ''
-      const prev = ops.at(-1)
-      if (typeof item === 'string' && prev && typeof prev[0] === 'string' && prev[1] === marks) prev[0] += item
-      else ops.push([item, marks])
-    }
-    return ops
-  }
-  if (value instanceof Y.XmlElement) {
-    const attrs = Object.entries(value.getAttributes())
-      .filter(([k, v]) => !hidden.has(k) && v != null)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([k, v]) => [k, canonical(v)])
-    return [value.nodeName, attrs, value.toArray().filter((c) => !(c instanceof Y.XmlText) || c.length > 0).map(canonical)]
-  }
-  if (value instanceof Y.XmlFragment) {
-    return value.toArray().filter((c) => !(c instanceof Y.XmlText) || c.length > 0).map(canonical)
-  }
-  if (Array.isArray(value)) return value.map(canonical)
-  if (value && typeof value === 'object') {
-    return Object.entries(value)
-      .filter(([, v]) => v != null)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([k, v]) => [k, canonical(v)])
-  }
-  return value
-}
-
 // The note at each minute the server's log still tells apart, built here so moving between versions is instant.
 // Restore is an ordinary edit, so it syncs to everyone on the note and becomes a version itself.
 export function History({
@@ -99,7 +64,7 @@ export function History({
     rows.forEach((row, i) => {
       Y.applyUpdate(seen, row.update)
       if (last.get(row.at?.slice(0, 16) ?? '') !== i) return
-      const state = JSON.stringify([seen.getMap('meta').get('title') ?? '', canonical(seen.getXmlFragment('content'))])
+      const state = JSON.stringify([seen.getMap('meta').get('title') ?? '', seen.getXmlFragment('content').toString().replace(/ (?:id|assignedBy)="[^"]*"/g, '')])
       if (state === previous) return
       previous = state
       kept.push(row)
