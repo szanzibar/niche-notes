@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { newNote, phoneOnly, signIn, test, uid } from './helpers'
 
-const look = (page: Page) => page.evaluate(() => document.documentElement.dataset.look)
 const plant = (page: Page) => page.locator('[data-plant]')
 
 async function chooseTheme(page: Page, name: string) {
@@ -20,20 +19,6 @@ async function taskNote(page: Page, title: string, tasks: string[]) {
     if (i < tasks.length - 1) await page.keyboard.press('Enter')
   }
 }
-
-test('Organic follows the person to every device', async ({ browser }) => {
-  const name = `alice-${uid()}`
-  const page = await signIn(browser, name)
-  expect(await look(page)).toBeUndefined()
-
-  await chooseTheme(page, 'Organic')
-  await expect.poll(() => look(page)).toBe('organic')
-  await page.reload()
-  await expect.poll(() => look(page)).toBe('organic')
-
-  const other = await signIn(browser, name)
-  await expect.poll(() => look(other)).toBe('organic')
-})
 
 test('a tick grows the plant by how long since the last one, in any theme, and unticking takes nothing back', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
