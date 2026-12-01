@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the desktop Dev app for the e2e servers' Vite on :5199 and serves it over WebDriver on :4444, inside the
-# toolchain image so nothing gets installed on the machine. `npm run e2e:app` in client starts it.
+# Builds the desktop Dev app for the e2e Phoenix on :5199, which serves the built client, and serves it over WebDriver
+# on :4444, inside the toolchain image so nothing gets installed on the machine. `npm run e2e:app` in client starts it.
 set -eu
 cd "$(dirname "$0")"
 docker build -q -t nichenotes-app-e2e - < app-e2e.Dockerfile >/dev/null
