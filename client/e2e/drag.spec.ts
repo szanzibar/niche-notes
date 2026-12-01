@@ -212,6 +212,25 @@ test('the floating handle shows for paragraphs and never over a list line', asyn
   await expect(touch.locator('.drag-handle')).toBeVisible()
 })
 
+test('a paragraph dragged by its handle lands below another, and its drag carries the text', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Words', 'One\nTwo\nThree')
+  const words = (text: string) => body(page).locator('p').getByText(text, { exact: true })
+  await page.evaluate(() => document.addEventListener('drop', (e) => ((window as { carried?: string }).carried = e.dataTransfer?.getData('text/plain')), true))
+  await words('One').hover()
+  const handle = (await page.locator('.drag-handle').boundingBox())!
+  // The editor places a dropped block by where the pointer is in the text, so past the end of Three is below it.
+  const to = (await words('Three').boundingBox())!
+  const [x0, y0, x1, y1] = [handle.x + handle.width / 2, handle.y + handle.height / 2, to.x + to.width + 4, to.y + to.height / 2]
+  await page.mouse.move(x0, y0)
+  await page.mouse.down()
+  for (let step = 1; step <= 6; step++) await page.mouse.move(x0 + ((x1 - x0) * step) / 6, y0 + ((y1 - y0) * step) / 6)
+  await page.mouse.move(x1 + 1, y1)
+  await page.mouse.up()
+  await expect.poll(() => body(page).locator('p').allTextContents()).toEqual(['Two', 'Three', 'One'])
+  expect(await page.evaluate(() => (window as { carried?: string }).carried)).toBe('One')
+})
+
 test('on a touch screen a finger moves a line by its hidden grip, down one or under another a line down one or under another', async ({
   browser,
 }) => {

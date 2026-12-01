@@ -277,6 +277,21 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
     [editor],
   )
 
+  // WebKitGTK never lets a drag that carries no data over the note, and the handle's drag clears its data. So it
+  // carries the block as a list line's drag does.
+  useEffect(() => {
+    if (!editor) return
+    const carry = (e: DragEvent) => {
+      const { dragging } = editor.view
+      if (!dragging || !(e.target as Element).closest?.('.drag-handle')) return
+      const { dom, text } = editor.view.serializeForClipboard(dragging.slice)
+      e.dataTransfer?.setData('text/html', dom.innerHTML)
+      e.dataTransfer?.setData('text/plain', text)
+    }
+    document.addEventListener('dragstart', carry)
+    return () => document.removeEventListener('dragstart', carry)
+  }, [editor])
+
   // Delete checked shows hidden checked lines on this device for a moment first, so you see what goes.
   const [clearing, setClearing] = useState(false)
   useEffect(() => {
