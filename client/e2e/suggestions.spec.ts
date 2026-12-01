@@ -13,7 +13,7 @@ async function checklist(page: Page, first: string, ...rest: string[]) {
   await page.getByRole('button', { name: 'Task list', exact: true }).click()
   for (const line of rest) {
     await page.keyboard.press('Enter')
-    await page.keyboard.type(line)
+    await page.keyboard.insertText(line)
   }
 }
 
@@ -140,9 +140,11 @@ test('the box sits right under its line after Enter in the middle of a list, and
 }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await checklist(page, 'Milk', 'Milk', 'Eggs', 'Bread', 'Jam')
+  await page.clock.install()
   await check(page, 'Milk')
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
+  await page.clock.fastForward(5000)
   await expect(body(page).locator('li p:visible')).toHaveText(['Eggs', 'Bread', 'Jam'])
   const gap = async () => {
     const line = (await body(page).locator('li p').getByText('mi', { exact: true }).boundingBox())!
@@ -151,7 +153,7 @@ test('the box sits right under its line after Enter in the middle of a list, and
 
   await check(page, 'Eggs')
   await body(page).locator('li p').getByText('Bread', { exact: true }).click()
-  await page.waitForTimeout(60)
+  await page.clock.runFor(60)
   await page.keyboard.press(lineEnd)
   await page.keyboard.press('Enter')
   await page.keyboard.type('mi')
@@ -159,8 +161,9 @@ test('the box sits right under its line after Enter in the middle of a list, and
   await expect.poll(gap).toBeGreaterThanOrEqual(0)
   expect(await gap()).toBeLessThan(16)
   // Eggs folds away once the note is still, and the line moves up under the box.
+  await page.clock.fastForward(5000)
   await expect(body(page).locator('li p:visible')).toHaveText(['Bread', 'mi', 'Jam'])
-  await page.waitForTimeout(400)
+  await page.clock.runFor(400)
   expect(await gap()).toBeGreaterThanOrEqual(0)
   expect(await gap()).toBeLessThan(16)
 })

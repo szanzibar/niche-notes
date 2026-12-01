@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "e2e": "playwright test",
-    "e2e:app": "playwright test -c playwright.app.config.ts"
+    "e2e:app": "E2E_PORT=5199 playwright test -c playwright.app.config.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

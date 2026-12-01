@@ -4,8 +4,7 @@ import { newNote, row, shareWith, signIn, test, typeAtEnd, uid } from './helpers
 test('edits made offline arrive when back online, and the other side catches up', async ({ browser }) => {
   const a = `alice-${uid()}`
   const b = `bob-${uid()}`
-  const bob = await signIn(browser, b)
-  const alice = await signIn(browser, a)
+  const [bob, alice] = await Promise.all([signIn(browser, b), signIn(browser, a)])
 
   await newNote(alice, 'Plan', 'start')
   await shareWith(alice, b)
@@ -128,6 +127,8 @@ test('coming back to the app catches up at once, even over a connection that die
   await row(other, 'Away').click()
   await typeAtEnd(other, ' two')
 
+  await page.clock.install({ time: Date.now() })
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await page.clock.fastForward(3000)
   await expect(page.locator('.editor-body')).toContainText('one two', { timeout: 10_000 })
 })

@@ -13,7 +13,7 @@ async function checklist(page: Page, first: string, ...rest: string[]) {
   await tool(page, 'Task list').click()
   for (const text of rest) {
     await page.keyboard.press('Enter')
-    await page.keyboard.type(text)
+    await page.keyboard.insertText(text)
   }
 }
 

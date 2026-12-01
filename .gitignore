@@ -5,6 +5,7 @@
 node_modules/
 server/data/
 server/priv/static/
+server/priv/e2e-static/
 client/dist/
 client/test-results/
 client/playwright-report/

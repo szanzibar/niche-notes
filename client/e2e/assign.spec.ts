@@ -22,8 +22,7 @@ test('Assign gives a task to one person on the note, whose Due alone lists it, a
 }) => {
   const a = `alice-${uid()}`
   const b = `bob-${uid()}`
-  const bob = await signIn(browser, b)
-  const alice = await signIn(browser, a)
+  const [bob, alice] = await Promise.all([signIn(browser, b), signIn(browser, a)])
   await newNote(alice, 'Groceries', 'milk')
   await tool(alice, 'Task list').click()
   // A note shared with nobody has nobody else to assign.
@@ -54,8 +53,7 @@ test('Assign gives a task to one person on the note, whose Due alone lists it, a
 test('@ and a name assign the line and leave the text, and Escape keeps the words', async ({ browser }) => {
   const a = `alice-${uid()}`
   const b = `bob-${uid()}`
-  await signIn(browser, b)
-  const alice = await signIn(browser, a)
+  const [, alice] = await Promise.all([signIn(browser, b), signIn(browser, a)])
   await newNote(alice, 'Party')
   await shareWith(alice, b)
   await alice.locator('.editor-body').click()
@@ -88,8 +86,7 @@ test('@ and a name assign the line and leave the text, and Escape keeps the word
 test("a guest sees a task's person only when it is the owner, and can't assign", async ({ browser }) => {
   const a = `alice-${uid()}`
   const b = `bob-${uid()}`
-  await signIn(browser, b)
-  const alice = await signIn(browser, a)
+  const [, alice] = await Promise.all([signIn(browser, b), signIn(browser, a)])
   await newNote(alice, 'Chores')
   await shareWith(alice, b)
   await alice.locator('.editor-body').click()
