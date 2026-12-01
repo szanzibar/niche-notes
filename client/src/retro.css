@@ -346,7 +346,8 @@ html[data-look="retro"] [data-row] > button[data-add] {
   html[data-look="retro"] [data-row]:is(:hover, :focus-within) > button[data-add] { opacity: 1; }
 }
 
-/* A line's grip is the same six squares as the handle beside other lines. */
+/* A line's grip is the same six squares as the handle beside other lines, both at the text's size. */
+html[data-look="retro"] .drag-handle svg.px { width: 12px; height: 12px; }
 html[data-look="retro"] .editor-body .line-grip > svg { display: none; }
 html[data-look="retro"] .editor-body .line-grip::before {
   content: "";
