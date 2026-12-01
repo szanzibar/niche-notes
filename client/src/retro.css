@@ -356,8 +356,8 @@ html[data-look="retro"] .editor-body .line-grip > svg { display: none; }
 html[data-look="retro"] .editor-body .line-grip::before {
   content: "";
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
+  width: 12px;
+  height: 12px;
   background: currentColor;
   --grip: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 2h4v4H4zm12 0h4v4h-4zM4 8h4v4H4zm12 0h4v4h-4zM4 14h4v4H4zm12 0h4v4h-4z'/></svg>");
   mask: var(--grip);

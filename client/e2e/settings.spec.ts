@@ -212,3 +212,14 @@ test('density changes the rows and text under Retro 95, whose sizes are pixels',
   await page.getByRole('button', { name: 'Large' }).click()
   await expect.poll(height).toBeGreaterThan(normal)
 })
+
+test("Retro 95 draws a list line's grip no taller than its text, in a box that stays as big to grab", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Groceries', '[] Milk')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Retro 95' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  const grip = page.locator('.editor-body .line-grip').first()
+  await expect.poll(() => grip.evaluate((el) => getComputedStyle(el, '::before').width)).toBe('12px')
+  expect((await grip.boundingBox())!.width).toBeGreaterThanOrEqual(24)
+})
