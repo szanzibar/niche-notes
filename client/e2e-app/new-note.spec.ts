@@ -10,6 +10,8 @@ const driver = async (method: string, path: string, body?: object) => {
 }
 
 test("the launcher's New note hands --new to the running app, which opens a blank note in its title once", async () => {
+  // Each test is a first launch, since the person from the test before makes the app reload, which hangs WebKitGTK.
+  execSync('docker exec nichenotes-app-e2e rm -rf /root/.local/share/app.nichenotes.dev /root/.cache/app.nichenotes.dev')
   const { sessionId } = await driver('POST', '/session', {
     capabilities: { alwaysMatch: { 'tauri:options': { application: '/target/debug/niche-notes' } } },
   })
@@ -24,7 +26,6 @@ test("the launcher's New note hands --new to the running app, which opens a blan
     // The app opens its window a moment after the session starts.
     const name = `alice-${uid()}`
     await expect(() => driver('POST', `${session}/url`, { url: `http://localhost:5199/auth/login?as=${name}` })).toPass()
-    // The app still holds the person from the test before, and reloads once it hears who this is.
     const me = { using: 'xpath', value: `//footer/span[text()="${display(name)}"]` }
     await expect(() => driver('POST', `${session}/element`, me)).toPass()
 

@@ -10,6 +10,8 @@ const driver = async (method: string, path: string, body?: object) => {
 }
 
 test('a link in a note opens in the default browser from the box under it, and a click on the link edits it', async () => {
+  // Each test is a first launch, since the person from the test before makes the app reload, which hangs WebKitGTK.
+  execSync('docker exec nichenotes-app-e2e rm -rf /root/.local/share/app.nichenotes.dev /root/.cache/app.nichenotes.dev')
   const { sessionId } = await driver('POST', '/session', {
     capabilities: { alwaysMatch: { 'tauri:options': { application: '/target/debug/niche-notes' } } },
   })
@@ -24,11 +26,14 @@ test('a link in a note opens in the default browser from the box under it, and a
     // The app opens its window a moment after the session starts.
     const name = `alice-${uid()}`
     await expect(() => driver('POST', `${session}/url`, { url: `http://localhost:5199/auth/login?as=${name}` })).toPass()
-    // The app still holds the person from the test before, and reloads once it hears who this is.
     const me = { using: 'xpath', value: `//footer/span[text()="${display(name)}"]` }
     await expect(() => driver('POST', `${session}/element`, me)).toPass()
     await click('[aria-label="New note"]')
     await type('[placeholder="Title"]', 'Recipes\uE007')
+    // Enter moves the cursor into the note a frame later, and that focus change closes a box opened before it.
+    await expect
+      .poll(() => driver('POST', `${session}/execute/sync`, { script: 'return document.activeElement.isContentEditable', args: [] }))
+      .toBe(true)
     await click('[aria-label="Link"]')
     await type('[aria-label="Link address"]', 'https://example.com/turkey\uE007')
 
