@@ -150,6 +150,32 @@ test("Settings ends with the server's build, and the app's in the Android or des
   await expect(page.getByText('Server dev · App 131', { exact: true })).toBeVisible()
 })
 
+test('Settings offers Update once a new build has taken over, and Update reloads onto it', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  // The page loads under a service worker, as a built app does.
+  await page.addInitScript(() => Object.defineProperty(navigator.serviceWorker, 'controller', { get: () => ({}) }))
+  await page.reload()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByText('Server dev', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Update' })).toBeHidden()
+
+  // A new build's worker takes over while Settings is open.
+  await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')))
+  await page.getByRole('button', { name: 'Update' }).click()
+  await page.waitForEvent('load')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByText('Server dev', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Update' })).toBeHidden()
+})
+
+test("a fresh install's first service worker offers no Update", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')))
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByText('Server dev', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Update' })).toBeHidden()
+})
+
 test('Settings connects Google Calendar through Google, then shows the account with Disconnect', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await page.context().route('https://accounts.google.com/**', (route) => route.fulfill({ body: 'Google' }))

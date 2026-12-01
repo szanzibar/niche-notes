@@ -23,6 +23,15 @@ const LOOKS: [string, string | undefined][] = [
   ['Organic', 'organic'],
 ]
 
+// A new build takes over the service worker as soon as it downloads, and this page runs the old one until it
+// reloads. The first worker on a fresh install takes over too, with nothing newer behind it.
+let controlled = Boolean(navigator.serviceWorker?.controller)
+let updated = false
+navigator.serviceWorker?.addEventListener('controllerchange', () => {
+  updated = controlled
+  controlled = true
+})
+
 const PLANTS: [string, string | undefined][] = [
   ['Task notes', undefined],
   ['All notes', 'all'],
@@ -57,9 +66,20 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
   // The Google account whose calendar holds the dated lines, or null before Settings hears from the server.
   const [google, setGoogle] = useState<{ email: string | null } | null>(null)
   const [alerts, setAlerts] = useState(alertState)
+  const [stale, setStale] = useState(updated)
+  useEffect(() => {
+    const check = () => setStale(updated)
+    navigator.serviceWorker?.addEventListener('controllerchange', check)
+    return () => navigator.serviceWorker?.removeEventListener('controllerchange', check)
+  }, [])
   const open = (opened: boolean) => {
     if (!opened) return
     setAlerts(alertState())
+    // An app in the tray never navigates, which is when the browser would look for a new build itself.
+    navigator.serviceWorker
+      ?.getRegistration()
+      .then((registration) => registration?.update())
+      .catch(() => {})
     api
       .googleCalendar()
       .then(setGoogle)
@@ -226,10 +246,13 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
           )}
           <section data-group className="mt-5">
             <p className="mb-2 font-medium">Version</p>
-            <p className="text-sm text-ink-muted">
-              Server {import.meta.env.VITE_BUILD || 'dev'}
-              {app && ` · App ${app.version || 'dev'}`}
-            </p>
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <p className="text-sm text-ink-muted">
+                Server {import.meta.env.VITE_BUILD || 'dev'}
+                {app && ` · App ${app.version || 'dev'}`}
+              </p>
+              {stale && <Button onClick={() => location.reload()}>Update</Button>}
+            </div>
           </section>
         </Dialog.Content>
       </Dialog.Portal>
