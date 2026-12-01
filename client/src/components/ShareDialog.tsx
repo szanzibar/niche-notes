@@ -124,6 +124,7 @@ export function ShareDialog({ id }: { id: string }) {
               <li key={user.id}>
                 <Button
                   aria-pressed={sharedWith.has(user.id)}
+                  data-spread
                   className="w-full justify-between gap-3"
                   onClick={() => void toggle(user)}
                 >
@@ -156,7 +157,7 @@ export function ShareDialog({ id }: { id: string }) {
               />
             </form>
           )}
-          <section data-group className="mt-4 border-t-2 border-border pt-2">
+          <section data-group data-section className="mt-4 border-t-2 border-border pt-2">
             <div className="flex items-center">
               <p data-section-label className="text-xs font-bold uppercase tracking-wide text-ink-muted">Links</p>
               <Info label="About links">
@@ -193,12 +194,12 @@ export function ShareDialog({ id }: { id: string }) {
               ))}
             </ul>
           </section>
-          <section className="mt-2 flex flex-wrap items-center gap-x-3 border-t-2 border-border pt-2">
+          <section data-section className="mt-2 flex flex-wrap items-center gap-x-3 border-t-2 border-border pt-2">
             <Button className="gap-2" disabled={!s.online} onClick={() => create(false)}>
               <ShareIcon />
               New edit link
             </Button>
-            <span aria-hidden className="h-6 w-0.5 bg-border" />
+            <span aria-hidden data-divider className="h-6 w-0.5 bg-border" />
             <Button className="gap-2" disabled={!s.online} onClick={() => create(true)}>
               <ShareIcon />
               New read link

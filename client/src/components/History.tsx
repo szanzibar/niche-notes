@@ -202,7 +202,7 @@ export function History({
             ))}
           </ScrollRow>
           {/* Sunken and muted, as a note in the trash: readable, clearly not for writing. */}
-          <EditorContent ref={scroller} editor={editor} data-body className="flex-1 overflow-y-auto bg-sunken text-ink-muted" />
+          <EditorContent ref={scroller} editor={editor} data-body data-readonly className="flex-1 overflow-y-auto bg-sunken text-ink-muted" />
         </>
       ) : (
         (failed || !online) && <p className="m-auto text-ink-muted">History needs a connection.</p>

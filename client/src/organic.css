@@ -44,7 +44,7 @@ html[data-look="organic"] body {
 html[data-look="organic"] ::selection { background: color-mix(in oklab, var(--note) 40%, transparent); }
 
 /* Titles, headings and bars take the hand axes, and the text of a note stays calm. */
-html[data-look="organic"] :is(.note-header, aside > header, aside > footer, [data-toolbar], [data-push], [data-menu-item], [data-popover] p, [data-window] p.font-medium, [data-section-head], [data-row] [data-name], .due-chip, .person-chip, .editor-body :is(h1, h2, h3)) {
+html[data-look="organic"] :is(.note-header, aside > header, aside > footer, [data-toolbar], [data-push], [data-menu-item], [data-popover] p, [data-window] [data-heading], [data-section-head], [data-row] [data-name], .due-chip, .person-chip, .editor-body :is(h1, h2, h3)) {
   font-variation-settings: var(--hand-axes);
 }
 
@@ -135,7 +135,7 @@ html[data-look="organic"] [data-row][data-active] {
   --sk-fill-color: var(--note);
 }
 html[data-look="organic"] [data-row][data-active] .note-ink { color: inherit; }
-html[data-look="organic"] [data-row][data-active] [class*="text-on-accent"] { color: inherit; }
+html[data-look="organic"] [data-row][data-active] :is([data-meta], [data-gutter]) { color: inherit; }
 html[data-look="organic"] [data-row] [data-stripe] { display: none; }
 html[data-look="organic"] [data-row] [data-name] { font-weight: 500; }
 
@@ -170,8 +170,8 @@ html[data-look="organic"] [data-section-label] {
   text-transform: none;
 }
 /* A rule above a section is the pen's line. */
-html[data-look="organic"] [class~="border-t-2"] { position: relative; border-top: 0; }
-html[data-look="organic"] [class~="border-t-2"]:not([data-sk], :first-child)::before {
+html[data-look="organic"] :is([data-section], [data-toolbar], aside > footer) { position: relative; border-top: 0; }
+html[data-look="organic"] :is([data-section], [data-toolbar], aside > footer):not([data-sk], :first-child)::before {
   content: "";
   position: absolute;
   inset: 0 0 auto;
@@ -180,14 +180,14 @@ html[data-look="organic"] [class~="border-t-2"]:not([data-sk], :first-child)::be
   mask: var(--sk-hline) 0 0 / 100% 100% no-repeat;
   -webkit-mask: var(--sk-hline) 0 0 / 100% 100% no-repeat;
 }
-html[data-look="organic"] [data-window] span[aria-hidden][class~="bg-border"] {
+html[data-look="organic"] [data-window] [data-divider] {
   background: var(--ink);
   mask: var(--sk-vline) 0 0 / 100% 100% no-repeat;
   -webkit-mask: var(--sk-vline) 0 0 / 100% 100% no-repeat;
 }
 html[data-look="organic"] [data-tools] { gap: 0.9rem; }
 html[data-look="organic"] [data-tools] > * + * { border-left: 0; padding-left: 0; }
-html[data-look="organic"] button[aria-label^="Scroll"] { border: 0; background: var(--bg); }
+html[data-look="organic"] [data-scroll] { border: 0; background: var(--bg); }
 html[data-look="organic"] [data-tool] { background: transparent; }
 html[data-look="organic"] [data-tool][aria-pressed="true"] {
   background: var(--note);
@@ -421,4 +421,7 @@ html[data-look="organic"] .plant-float {
 
 /* ---- Scrollbars ---- */
 
-html[data-look="organic"] * { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--note) 55%, var(--paper)) transparent; }
+/* In base, so a scroller's own utility class such as scrollbar-width:none still wins. */
+@layer base {
+  html[data-look="organic"] * { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--note) 55%, var(--paper)) transparent; }
+}

@@ -119,7 +119,7 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
             </Dialog.Close>
           </div>
           <section data-group>
-            <p className="mb-2 font-medium">Appearance</p>
+            <p data-heading className="mb-2 font-medium">Appearance</p>
             <div className="flex flex-wrap gap-2">
               {APPEARANCES.map(([name, value]) => (
                 <Button
@@ -133,7 +133,7 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
             </div>
           </section>
           <section data-group className="mt-5">
-            <p className="mb-2 font-medium">Theme</p>
+            <p data-heading className="mb-2 font-medium">Theme</p>
             <div className="flex flex-wrap gap-2">
               {LOOKS.map(([name, value]) => (
                 <Button
@@ -147,7 +147,7 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
             </div>
             {look === 'organic' && (
               <>
-                <p className="mb-2 mt-4 font-medium">Plant</p>
+                <p data-heading className="mb-2 mt-4 font-medium">Plant</p>
                 <div className="flex flex-wrap gap-2">
                   {PLANTS.map(([name, value]) => (
                     <Button
@@ -163,7 +163,7 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
             )}
           </section>
           <section data-group className="mt-5">
-            <p className="mb-2 font-medium">Density</p>
+            <p data-heading className="mb-2 font-medium">Density</p>
             <div className="flex flex-wrap gap-2">
               {DENSITIES.map(([name, value]) => (
                 <Button
@@ -179,7 +179,7 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
           {alerts && (
             <section data-group className="mt-5">
               <div className="mb-2 flex items-center">
-                <p className="font-medium">Alerts</p>
+                <p data-heading className="font-medium">Alerts</p>
                 {alerts === 'denied' && (
                   <Info label="About alerts">
                     Allow notifications for Niche Notes in your phone's settings, then close the app and open it again.
@@ -200,7 +200,7 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
           )}
           <section data-group className="mt-5">
             <div className="mb-2 flex items-center">
-              <p className="font-medium">Calendar</p>
+              <p data-heading className="font-medium">Calendar</p>
               <Info label="About the calendar">
                 Dated tasks go to a Niche Notes calendar in your Google Calendar, a minute after each change.
                 Edit them here, since changes made in Google Calendar don't come back.
@@ -226,14 +226,14 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
             )}
           </section>
           <section data-group className="mt-5">
-            <p className="mb-2 font-medium">Account</p>
+            <p data-heading className="mb-2 font-medium">Account</p>
             <p className="mb-2 text-sm text-ink-muted">{s.me!.name}</p>
             <Button onClick={() => void signOut()}>Sign out</Button>
           </section>
           {/* Android's WebView drops downloads. */}
           {!inAndroidApp() && (
             <section data-group className="mt-5">
-              <p className="mb-2 font-medium">Advanced</p>
+              <p data-heading className="mb-2 font-medium">Advanced</p>
               <div className="flex flex-wrap gap-x-3">
                 <Dialog.Close asChild>
                   <Button onClick={onExportNote}>Export note</Button>
@@ -245,7 +245,7 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
             </section>
           )}
           <section data-group className="mt-5">
-            <p className="mb-2 font-medium">Version</p>
+            <p data-heading className="mb-2 font-medium">Version</p>
             <div className="flex flex-wrap items-baseline gap-x-3">
               <p className="text-sm text-ink-muted">
                 Server {import.meta.env.VITE_BUILD || 'dev'}

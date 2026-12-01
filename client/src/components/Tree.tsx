@@ -504,12 +504,13 @@ export function Tree({ open }: { open?: string }) {
                           if (!next.delete(result.path)) next.add(result.path)
                           setUnfolded(next)
                         }}
+                        aria-expanded={open}
                         aria-label={open ? 'Collapse' : 'Expand'}
                       >
                         {open ? <ChevronDownIcon className="size-4" /> : <ChevronRightIcon className="size-4" />}
                       </button>
                     ) : (
-                      <span className="w-7 shrink-0" />
+                      <span data-gutter className="w-7 shrink-0" />
                     )}
                     <button
                       type="button"
@@ -522,9 +523,9 @@ export function Tree({ open }: { open?: string }) {
                     >
                       <span className="flex w-full items-baseline gap-2">
                         <NoteTitle id={result.id} depth={result.depth} active={active} />
-                        {inTrash(result.id) && <span className={`shrink-0 text-xs ${muted}`}>trash</span>}
+                        {inTrash(result.id) && <span data-meta className={`shrink-0 text-xs ${muted}`}>trash</span>}
                       </span>
-                      {snippet && <span className={`w-full truncate text-xs ${muted}`}>{snippet}</span>}
+                      {snippet && <span data-meta className={`w-full truncate text-xs ${muted}`}>{snippet}</span>}
                     </button>
                   </li>
                 )
@@ -538,7 +539,7 @@ export function Tree({ open }: { open?: string }) {
             [...sections].map(
               ([name, notes]) =>
                 notes.size > 0 && (
-                  <section key={name} className="border-t-2 border-border first:border-t-0">
+                  <section key={name} data-section className="border-t-2 border-border first:border-t-0">
                     <div data-section-head className="flex items-center pr-4">
                       <button
                         type="button"
@@ -583,7 +584,7 @@ export function Tree({ open }: { open?: string }) {
                               <NoteTitle id={id} />
                             </button>
                             {lines.map((line) => (
-                              <div key={line.item} className="flex flex-wrap items-center justify-end gap-x-3 pr-4 hover:bg-bg">
+                              <div key={line.item} data-hoverable className="flex flex-wrap items-center justify-end gap-x-3 pr-4 hover:bg-bg">
                                 <div className="flex min-w-0 flex-auto items-center">
                                   <label className="flex self-stretch items-center pl-8 pr-3">
                                     <input
@@ -639,7 +640,7 @@ export function Tree({ open }: { open?: string }) {
         )}
       </nav>
       {recentOpen && recent.length > 0 && (
-        <section className="max-h-64 shrink-0 overflow-y-auto border-t-2 border-border">
+        <section data-section className="max-h-64 shrink-0 overflow-y-auto border-t-2 border-border">
           <p data-section-label className="px-4 pt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Recent</p>
           <ul aria-label="Recent">
             {recent.map((id) => (
@@ -659,7 +660,7 @@ export function Tree({ open }: { open?: string }) {
         </section>
       )}
       {trashOpen && trash.length > 0 && (
-        <section className="max-h-64 shrink-0 overflow-y-auto border-t-2 border-border">
+        <section data-section className="max-h-64 shrink-0 overflow-y-auto border-t-2 border-border">
           <p data-section-label className="px-4 pt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Trash</p>
           {trash.map((id) => (
             <TrashRow key={id} id={id} selected={selected} />
@@ -785,7 +786,7 @@ function NoteTitle({ id, depth = 0, active = false }: { id: string; depth?: numb
         </span>
       )}
       {!isMine(id) && (
-        <span className={`shrink-0 text-xs ${active ? 'text-on-accent/80' : 'text-ink-muted'}`}>{ownerName(id)}</span>
+        <span data-meta className={`shrink-0 text-xs ${active ? 'text-on-accent/80' : 'text-ink-muted'}`}>{ownerName(id)}</span>
       )}
       {look !== 'retro' && (
         <span
@@ -865,6 +866,7 @@ function Row({
         )}
         <span
           aria-hidden
+          data-gutter
           className={`hidden h-11 w-7 shrink-0 items-center justify-center pointer-coarse:flex ${active ? 'text-on-accent/80' : 'note-ink'}`}
         >
           <GripIcon className="h-5 w-5" />
@@ -874,12 +876,13 @@ function Row({
             type="button"
             className={`flex h-11 w-7 shrink-0 items-center justify-center ${active ? '' : 'note-ink'}`}
             onClick={() => toggleCollapsed(id)}
+            aria-expanded={open}
             aria-label={open ? 'Collapse' : 'Expand'}
           >
             {open ? <ChevronDownIcon className="size-4" /> : <ChevronRightIcon className="size-4" />}
           </button>
         ) : (
-          <span className="w-7 shrink-0" />
+          <span data-gutter className="w-7 shrink-0" />
         )}
         <button
           ref={dragRef}
@@ -894,6 +897,7 @@ function Row({
         </button>
         <IconButton
           label="New note inside"
+          data-add
           className={`h-11 ${active ? '' : 'note-ink'}`}
           onClick={() => {
             expand(id)
@@ -910,6 +914,7 @@ function Row({
       {!open && shown.length > 0 && shown.length < kids.length && (
         <button
           type="button"
+          data-hoverable
           className="flex h-8 w-full items-center text-xs font-bold text-ink-muted hover:bg-bg"
           style={{ paddingLeft: 4 + (depth + 1) * INDENT }}
           onClick={() => expand(id)}

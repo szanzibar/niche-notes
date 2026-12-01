@@ -42,6 +42,7 @@ export function ScrollRow({
       {moreLeft && (
         <button
           type="button"
+          data-scroll
           aria-label={`Scroll ${name} left`}
           title={`Scroll ${name} left`}
           onMouseDown={(e) => e.preventDefault()}
@@ -54,6 +55,7 @@ export function ScrollRow({
       {moreRight && (
         <button
           type="button"
+          data-scroll
           aria-label={`Scroll ${name} right`}
           title={`Scroll ${name} right`}
           onMouseDown={(e) => e.preventDefault()}
@@ -68,10 +70,8 @@ export function ScrollRow({
         ref={row}
         onScroll={measure}
         onWheel={(e) => Math.abs(e.deltaY) > Math.abs(e.deltaX) && scroll(e.deltaY)}
-        // Inline, since a look's own scrollbar rule outranks any class. Android's WebView still draws a styled
-        // ::-webkit-scrollbar under scrollbar-width: none.
-        style={{ scrollbarWidth: 'none' }}
-        className={`flex overflow-x-auto overflow-y-hidden [&::-webkit-scrollbar]:hidden ${className}`}
+        // Android's WebView still draws a styled ::-webkit-scrollbar under scrollbar-width: none.
+        className={`flex overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
       >
         {children}
       </div>

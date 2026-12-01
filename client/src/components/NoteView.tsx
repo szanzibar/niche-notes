@@ -456,7 +456,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
           )}
         </header>
         {/* Sunken and muted: readable, clearly not for writing. */}
-        <EditorContent editor={editor} data-body className="flex-1 overflow-y-auto bg-sunken text-ink-muted" />
+        <EditorContent editor={editor} data-body data-readonly className="flex-1 overflow-y-auto bg-sunken text-ink-muted" />
       </>
     )
   }
@@ -526,7 +526,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
           </MenuItem>
         )}
         {tasks?.any && editor && !reading && (
-          <section className="mt-1 border-t-2 border-border pt-2">
+          <section data-section className="mt-1 border-t-2 border-border pt-2">
             <p data-section-label className="px-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Checked tasks</p>
             <div role="group" aria-label="Checked tasks" className="flex py-1 [&>*]:flex-1 [&>*]:justify-center">
               <Button aria-pressed={!hiding} onClick={() => setMode('hideChecked', false)}>
@@ -554,7 +554,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
             )}
           </section>
         )}
-        <div className="mt-1 border-t-2 border-border pt-1">
+        <div data-section className="mt-1 border-t-2 border-border pt-1">
           <MenuItem
             icon={mine ? <TrashIcon /> : <LeaveIcon />}
             aria-expanded={nested > 0 ? panel === 'remove' : undefined}
