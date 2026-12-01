@@ -276,7 +276,7 @@ test('a device that only opens the app writes nothing, so every note stays where
       if (JSON.parse(String(message))[3] === 'update') sent.push(String(message))
       server.send(message)
     })
-    server.onMessage((message) => setTimeout(() => ws.send(message), 150))
+    server.onMessage((message) => setTimeout(() => ws.send(message), 500))
   })
   const same = async () => {
     await expect.poll(() => rowTitles(phone)).toEqual(['Recipes', 'Kids', 'Homework'])
@@ -295,7 +295,7 @@ test('a device that only opens the app writes nothing, so every note stays where
   await expect(offline).toBeHidden()
   await same()
   // Long enough for anything it wrote on the way to have gone out.
-  await phone.waitForTimeout(400)
+  await phone.waitForTimeout(1000)
   expect(sent).toEqual([])
 })
 
@@ -325,7 +325,7 @@ test('a note that is no longer shared leaves a tree that is behind without movin
   await phone.routeWebSocket(/\/socket/, (ws) => {
     const server = ws.connectToServer()
     ws.onMessage((message) => server.send(message))
-    server.onMessage((message) => setTimeout(() => ws.send(message), 150))
+    server.onMessage((message) => setTimeout(() => ws.send(message), 500))
   })
   await phone.goto(`/auth/login?as=${b}`)
   await expect.poll(() => rowTitles(phone)).toEqual(['Kids', 'Homework', 'Essay'])
@@ -340,7 +340,7 @@ test('a note that is no longer shared leaves a tree that is behind without movin
   await phone.context().setOffline(false)
   await expect(row(phone, 'Homework')).toHaveCount(0)
   // Long enough for a place written by the phone to reach the desk.
-  await phone.waitForTimeout(500)
+  await phone.waitForTimeout(1500)
   for (const page of [phone, desk]) {
     expect(await rowTitles(page)).toEqual(['Kids', 'Essay'])
     expect(await depth(page, 'Essay')).toBe(1)

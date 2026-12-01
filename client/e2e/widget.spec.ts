@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { lineEnd, newNote, phoneOnly, row, signIn, test, uid } from './helpers'
+import { lineEnd, localRows, newNote, phoneOnly, row, signIn, test, uid } from './helpers'
 
 // Desktop Chromium can't open the Android app, so the hand-off shows up as a failed request.
 const handOff = async (page: Page) => {
@@ -79,20 +79,7 @@ test('the notes widget gets all the notes as the tree shows them, with nothing t
   await newNote(page, 'Groceries')
   const groceries = page.url().split('/n/')[1]
   // Wait for the new note's updates to be acknowledged before leaving the page.
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          new Promise<number>((resolve) => {
-            const open = indexedDB.open('niche-notes')
-            open.onsuccess = () => {
-              const all = open.result.transaction('updates').objectStore('updates').getAll()
-              all.onsuccess = () => resolve((all.result as { seq: number | null }[]).filter((r) => r.seq == null).length)
-            }
-          }),
-      ),
-    )
-    .toBe(0)
+  await expect.poll(() => localRows(page)).toMatchObject({ unsent: 0 })
 
   const picked = handOff(page)
   await page.goto('/widget/7?tree')

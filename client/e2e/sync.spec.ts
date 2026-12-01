@@ -3,23 +3,7 @@ import { once } from 'node:events'
 import { openSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { expect, type Page } from '@playwright/test'
-import { newNote, row, signIn, test, typeAtEnd, uid } from './helpers'
-
-// Rows in the local update log, and how many the server has not acknowledged yet.
-const localRows = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<{ total: number; unsent: number }>((resolve) => {
-        const open = indexedDB.open('niche-notes')
-        open.onsuccess = () => {
-          const all = open.result.transaction('updates').objectStore('updates').getAll()
-          all.onsuccess = () => {
-            const rows = all.result as { seq: number | null }[]
-            resolve({ total: rows.length, unsent: rows.filter((r) => r.seq == null).length })
-          }
-        }
-      }),
-  )
+import { localRows, newNote, row, signIn, test, typeAtEnd, uid } from './helpers'
 
 // One row per keystroke, so a few hundred characters cross the device's limit.
 test('a long edit history is folded into one row and the note survives it everywhere', async ({ browser }) => {

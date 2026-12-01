@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { lineEnd, newNote, row, rowTitles, signIn, test, uid } from './helpers'
+import { lineEnd, localRows, newNote, row, rowTitles, signIn, test, uid } from './helpers'
 
 test('a new note starts in the title, Enter moves to the body, and it survives a reload', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
@@ -170,80 +170,42 @@ test('the trash sweep leaves a note alone while its trash date is unknown', asyn
   const page = await signIn(browser, name)
   await newNote(page, 'Keep', 'precious')
   const id = new URL(page.url()).pathname.split('/n/')[1]
+  await expect.poll(() => localRows(page)).toMatchObject({ unsent: 0 })
+  const first = (await localRows(page)).cursor
+  await page.goto('/')
+  await expect.poll(async () => (await localRows(page)).cursor).not.toBe(first)
+  const { cursor } = await localRows(page)
+  // A note from another device gives the next launch's catch-up something to move the cursor past, and leaves Keep
+  // out of that catch-up so its cached meta stays as planted.
+  const phone = await signIn(browser, name)
+  await newNote(phone, 'Other')
+  await expect(row(page, 'Other')).toBeVisible()
   // At launch the sweep reads each note's cached meta before the note loads, and a reload between a delete's two
   // writes leaves a copy that says deleted without a date.
   await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        const check = () => {
-          const open = indexedDB.open('niche-notes')
-          open.onsuccess = () => {
-            const all = open.result.transaction('updates').objectStore('updates').getAll()
-            all.onsuccess = () => {
-              if ((all.result as { seq: number | null }[]).every((r) => r.seq != null)) resolve()
-              else setTimeout(check, 20)
-            }
-          }
-        }
-        check()
-      }),
-  )
-  await page.goto('/')
-  await expect(row(page, 'Keep')).toBeVisible()
-  const readKv = (key: string) =>
-    page.evaluate(
-      (k) =>
-        new Promise<unknown>((resolve) => {
-          const open = indexedDB.open('niche-notes')
-          open.onsuccess = () => {
-            const db = open.result
-            const req = db.transaction('kv').objectStore('kv').get(k)
-            req.onsuccess = () => {
-              const value = (req.result as { value?: unknown } | undefined)?.value
-              db.close()
-              resolve(value)
-            }
-          }
-        }),
-      key,
-    )
-  // Wait for launch catch-up (pull + cursor save) to finish before mutating the cached meta for the next launch.
-  await expect.poll(() => readKv('cursor')).toBeGreaterThan(0)
-  await page.evaluate(
     (id) =>
-      new Promise<void>((resolve, reject) => {
+      new Promise<void>((resolve) => {
         const open = indexedDB.open('niche-notes')
-        open.onerror = () => reject(open.error)
         open.onsuccess = () => {
-          const db = open.result
-          const tx = db.transaction(['docs', 'kv'], 'readwrite')
+          const tx = open.result.transaction('docs', 'readwrite')
           const docs = tx.objectStore('docs')
-          const owner = (JSON.parse(localStorage.getItem('session')!) as { user: { id: string } }).user.id
-          const get = docs.get(id)
-          get.onsuccess = () => {
-            const existing = (get.result ?? { id }) as { id: string; owner?: string; meta?: Record<string, unknown> }
-            docs.put({ ...existing, owner: existing.owner ?? owner, meta: { ...existing.meta, deleted: true } })
+          docs.get(id).onsuccess = (e) => {
+            const doc = (e.target as IDBRequest).result
+            docs.put({ ...doc, meta: { ...doc.meta, deleted: true } })
           }
-          // Keep pull() from overwriting the cached meta before purgeExpired() inspects it at launch, and clear
-          // generation so the reloaded launch writes it back once its catch-up finishes.
-          tx.objectStore('kv').put({ key: 'cursor', value: Number.MAX_SAFE_INTEGER })
-          tx.objectStore('kv').delete('generation')
-          tx.oncomplete = () => {
-            db.close()
-            resolve()
-          }
-          tx.onerror = () => {
-            db.close()
-            reject(tx.error)
-          }
+          tx.oncomplete = () => resolve()
         }
       }),
     id,
   )
+  const deletes: string[] = []
+  page.on('request', (r) => r.method() === 'DELETE' && r.url().includes('/api/docs/') && deletes.push(r.url()))
   await page.reload()
   await expect(page.getByRole('button', { name: 'Trash (1)' })).toBeVisible()
-  // Wait for the reloaded launch to catch up, confirming synced.then(purgeExpired) ran.
-  await expect.poll(() => readKv('generation')).toBeTruthy()
+  // The cursor moves right before the catch-up finishes, which is when the sweep runs.
+  await expect.poll(async () => (await localRows(page)).cursor).not.toBe(cursor)
+  await page.waitForTimeout(500)
+  expect(deletes).toEqual([])
 
   const other = await signIn(browser, name)
   await row(other, 'Keep').click()

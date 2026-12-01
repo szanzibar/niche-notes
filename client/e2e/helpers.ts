@@ -96,3 +96,21 @@ export async function drag(
 
 export const rowTitles = (page: Page) =>
   page.locator('aside [aria-roledescription="draggable"] > span:first-child').allTextContents()
+
+// Rows in the local update log, how many the server has not acknowledged yet, and the catch-up cursor.
+export const localRows = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<{ total: number; unsent: number; cursor: unknown }>((resolve) => {
+        const open = indexedDB.open('niche-notes')
+        open.onsuccess = () => {
+          const tx = open.result.transaction(['updates', 'kv'])
+          const all = tx.objectStore('updates').getAll()
+          const cursor = tx.objectStore('kv').get('cursor')
+          tx.oncomplete = () => {
+            const rows = all.result as { seq: number | null }[]
+            resolve({ total: rows.length, unsent: rows.filter((r) => r.seq == null).length, cursor: cursor.result?.value })
+          }
+        }
+      }),
+  )
