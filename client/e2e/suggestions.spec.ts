@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { lineEnd, newNote, row, shareWith, signIn, test, uid } from './helpers'
+import { lineEnd, newNote, row, settle, shareWith, signIn, test, uid } from './helpers'
 
 const body = (page: Page) => page.locator('.editor-body')
 const box = (page: Page) => page.getByRole('group', { name: 'Suggestions' })
@@ -17,13 +17,12 @@ async function checklist(page: Page, first: string, ...rest: string[]) {
   }
 }
 
-// Chromium tells ProseMirror of a click or arrow/End move on the next frame, so a key sent at once would act where the caret was.
 async function newLine(page: Page, text: string) {
   await body(page).locator('li p').last().click()
   await expect(body(page)).toBeFocused()
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  await settle(page)
   await page.keyboard.press(lineEnd)
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  await settle(page)
   await page.keyboard.press('Enter')
   await page.keyboard.type(text)
 }
@@ -155,7 +154,7 @@ test('the box sits right under its line after Enter in the middle of a list, and
 
   await check(page, 'Eggs')
   await body(page).locator('li p').getByText('Bread', { exact: true }).click()
-  await page.clock.runFor(60)
+  await settle(page)
   await page.keyboard.press(lineEnd)
   await page.keyboard.press('Enter')
   await page.keyboard.type('mi')
@@ -165,7 +164,7 @@ test('the box sits right under its line after Enter in the middle of a list, and
   // Eggs folds away once the note is still, and the line moves up under the box.
   await page.clock.fastForward(5000)
   await expect(body(page).locator('li p:visible')).toHaveText(['Bread', 'mi', 'Jam'])
-  await page.clock.runFor(400)
-  expect(await gap()).toBeGreaterThanOrEqual(0)
+  await settle(page)
+  await expect.poll(gap).toBeGreaterThanOrEqual(0)
   expect(await gap()).toBeLessThan(16)
 })

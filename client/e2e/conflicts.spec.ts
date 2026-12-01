@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from '@playwright/test'
-import { lineEnd, lineStart, newNote, row, shareWith, signIn, test, uid } from './helpers'
+import { lineEnd, lineStart, newNote, row, settle, shareWith, signIn, test, uid } from './helpers'
 
 const item = (page: Page, text: string) => page.locator('.editor-body li', { hasText: text })
 const check = (page: Page, text: string) => item(page, text).locator('input[type="checkbox"]').click()
@@ -9,9 +9,6 @@ const textOf = (page: Page, text: string) =>
     .locator('p')
     .evaluate((p) => [...p.childNodes].map((n) => (n.nodeType === Node.TEXT_NODE ? n.textContent : '')).join(''))
 
-// Chromium reports a moved caret to ProseMirror once per frame, so a key sent in the same instant
-// acts where the caret was. A person cannot type that fast; a test can.
-const settle = (page: Page) => page.waitForTimeout(30)
 async function caretIn(page: Page, text: string, where: string) {
   await item(page, text).locator('p').click({ position: { x: 8, y: 10 } })
   await settle(page)

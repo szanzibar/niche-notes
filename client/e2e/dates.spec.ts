@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { describeRule, formatRule, nextDue, onRule, parseDay, parseRule, ruleOn, typedDates, withTyped } from '../src/components/dates'
-import { lineEnd, newNote, phoneOnly, row, signIn, test, uid } from './helpers'
+import { lineEnd, newNote, phoneOnly, row, settle, signIn, test, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const line = (page: Page, text: string) =>
@@ -485,8 +485,9 @@ test('the tree lists dated lines by when they are due, under their notes, and a 
   await page.getByLabel('Day', { exact: true }).fill(inDays(-2))
   await page.keyboard.press('Escape')
   await page.locator('.editor-body p').getByText('rake leaves', { exact: true }).click()
-  await page.waitForTimeout(40)
+  await settle(page)
   await page.keyboard.press(lineEnd)
+  await settle(page)
   await page.keyboard.press('Enter')
   await page.keyboard.insertText('plant bulbs')
   await tool(page, 'Date').click()

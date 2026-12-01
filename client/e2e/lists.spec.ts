@@ -218,7 +218,7 @@ test('Uncheck all clears every box in one step that Undo takes back', async ({ b
   for (const item of ['Socks', 'Charger']) await page.getByRole('checkbox', { name: `Task item checkbox for ${item}` }).check()
   const checked = body(page).locator('input[type="checkbox"]:checked')
   // Undo merges edits made within half a second of each other (lib0 caches Date.now at load time).
-  await page.waitForTimeout(550)
+  await page.waitForTimeout(600)
 
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('button', { name: 'Uncheck all' }).click()
@@ -241,7 +241,7 @@ test('Delete checked shows hidden checked lines for a moment, then removes them 
   await page.clock.fastForward(5000)
   await expect(body(page).locator('li p:visible')).toHaveText(['Milk'])
   // Undo merges edits made within half a second of each other (lib0 caches Date.now at load time).
-  await page.waitForTimeout(550)
+  await page.waitForTimeout(600)
 
   await page.getByRole('button', { name: 'Delete checked' }).click()
   await expect(body(page).locator('li p:visible')).toHaveText(['Milk', 'Eggs', 'Bread'])

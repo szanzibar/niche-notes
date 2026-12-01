@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { lineEnd, localRows, newNote, phoneOnly, row, signIn, test, uid } from './helpers'
+import { lineEnd, localRows, newNote, phoneOnly, row, settle, signIn, test, uid } from './helpers'
 
 // Desktop Chromium can't open the Android app, so the hand-off shows up as a failed request.
 const handOff = async (page: Page) => {
@@ -248,8 +248,9 @@ test('tapping an empty or repeated line in a widget opens the note at that exact
   }
   for (const placeholder of ['x', 'y']) {
     await page.locator('.editor-body p', { hasText: new RegExp(`^${placeholder}$`) }).click()
-    await page.waitForTimeout(40)
+    await settle(page)
     await page.keyboard.press(lineEnd)
+    await settle(page)
     await page.keyboard.press('Backspace')
   }
   await expect(page.locator('.editor-body li p')).toHaveText(['milk', '', 'milk', '', 'bread'])

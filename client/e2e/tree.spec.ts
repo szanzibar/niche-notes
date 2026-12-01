@@ -354,8 +354,20 @@ test('a launch draws the tree with saved titles, without waiting for the notes',
   await newNote(page, 'Old')
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('button', { name: 'Delete note' }).click()
-  // Lets the saved titles land before the reload.
-  await page.waitForTimeout(200)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<string[]>((resolve) => {
+            const open = indexedDB.open('niche-notes')
+            open.onsuccess = () => {
+              const all = open.result.transaction('docs').objectStore('docs').getAll()
+              all.onsuccess = () => resolve(all.result.map((d) => d.meta?.title).sort())
+            }
+          }),
+      ),
+    )
+    .toEqual(['Final', 'Old'])
   // The rows of the first draw, before any note has loaded.
   await page.addInitScript(() => {
     new MutationObserver((_, observer) => {

@@ -161,8 +161,7 @@ test('Settings offers Update once a new build has taken over, and Update reloads
 
   // A new build's worker takes over while Settings is open.
   await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')))
-  await page.getByRole('button', { name: 'Update' }).click()
-  await page.waitForEvent('load')
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Update' }).click()])
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByText('Server dev', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Update' })).toBeHidden()

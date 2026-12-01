@@ -97,6 +97,10 @@ export async function drag(
 export const rowTitles = (page: Page) =>
   page.locator('aside [aria-roledescription="draggable"] > span:first-child').allTextContents()
 
+// Chromium tells ProseMirror of a click or a caret move on the next frame, so a key sent at once acts where the caret was.
+export const settle = (page: Page) =>
+  page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+
 // Rows in the local update log, how many the server has not acknowledged yet, and the catch-up cursor.
 export const localRows = (page: Page) =>
   page.evaluate(
