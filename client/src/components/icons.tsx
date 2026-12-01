@@ -13,34 +13,24 @@ const base = {
 
 const SIZE = 'h-[22px] w-[22px]'
 
-// One stroked path on a 24-unit square, in the text color. Circles are drawn as two arcs.
+// One stroked path on a 24-unit square, in the text color, or filled in for a marker. Circles are drawn as two arcs.
 function icon(d: string, name: PixelName) {
-  return function Icon({ className = SIZE }: { className?: string }) {
+  return function Icon({ className = SIZE, filled, style }: { className?: string; filled?: boolean; style?: CSSProperties }) {
     const look = useContext(Look)
-    if (look === 'retro') return <PixelIcon name={name} className={className} />
-    if (look === 'organic') return <RoughIcon d={d} className={className} />
+    if (look === 'retro') return <PixelIcon name={name} fill={filled} className={className} style={style} />
+    if (look === 'organic') return <RoughIcon d={d} fill={filled} className={className} style={style} />
     return (
-      <svg {...base} className={className} fill="none" aria-hidden>
+      <svg {...base} className={className} style={style} fill={filled ? 'currentColor' : 'none'} aria-hidden>
         <path d={d} />
       </svg>
     )
   }
 }
 
-const PIN =
-  'M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z'
-
-export function PinIcon({ filled, className = SIZE, style }: { filled?: boolean; className?: string; style?: CSSProperties }) {
-  const look = useContext(Look)
-  if (look === 'retro') return <PixelIcon name="pin" fill={filled} className={className} style={style} />
-  if (look === 'organic') return <RoughIcon d={PIN} fill={filled} className={className} style={style} />
-  return (
-    <svg {...base} className={className} style={style} fill={filled ? 'currentColor' : 'none'} aria-hidden>
-      <path d={PIN} />
-    </svg>
-  )
-}
-
+export const PinIcon = icon(
+  'M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z',
+  'pin',
+)
 export const TrashIcon = icon('M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', 'trash')
 export const FilterIcon = icon(
   'M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z',
@@ -51,18 +41,11 @@ const TREE = 'M3 5v4.5a2.5 2.5 0 0 0 2.5 2.5H7M3 9v7.5a2.5 2.5 0 0 0 2.5 2.5H7M8
 export const RemoveNoteIcon = icon(`${TREE}M10 12h11M10 19h11`, 'removeNote')
 export const RemoveWithNotesIcon = icon(`${TREE}M10 12h5M18 10l4 4M22 10l-4 4M10 19h5M18 17l4 4M22 17l-4 4`, 'removeWithNotes')
 export const LeaveIcon = icon('M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', 'leave')
-const USERS = 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'
 // Filled on a shared note, like a pinned note's pin.
-export function UsersIcon({ filled, className = SIZE }: { filled?: boolean; className?: string }) {
-  const look = useContext(Look)
-  if (look === 'retro') return <PixelIcon name="users" fill={filled} className={className} />
-  if (look === 'organic') return <RoughIcon d={USERS} fill={filled} className={className} />
-  return (
-    <svg {...base} className={className} fill={filled ? 'currentColor' : 'none'} aria-hidden>
-      <path d={USERS} />
-    </svg>
-  )
-}
+export const UsersIcon = icon(
+  'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+  'users',
+)
 export const CloudOffIcon = icon(
   'M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78M2 2l20 20',
   'cloudOff',
