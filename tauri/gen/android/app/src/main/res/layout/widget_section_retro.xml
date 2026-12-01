@@ -27,7 +27,7 @@
             android:textColor="@color/retro_ink"
             android:textStyle="bold" />
 
-        <View
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="2dp"
             android:layout_weight="1"
