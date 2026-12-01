@@ -11,14 +11,13 @@ html[data-look="organic"] {
   --link: light-dark(#2257d6, #9db8ff);
   --leaf: light-dark(#4f9a3a, #7cc062);
   --note: var(--accent);
-  --note-ink: light-dark(color-mix(in oklab, var(--note) 62%, #000), color-mix(in oklab, var(--note) 70%, #fff));
 
   --bg: light-dark(color-mix(in oklab, var(--accent) 12%, #fffdf8), oklch(from color-mix(in oklab, var(--accent) 16%, #1d1b19) l min(c, 0.026) h));
   --tint: var(--bg);
   --surface: light-dark(#ffffff, #26231f);
   --sunken: var(--bg);
   --border: var(--ink);
-  --accent-ink: var(--note-ink);
+  --accent-ink: light-dark(color-mix(in oklab, var(--accent) 62%, #000), color-mix(in oklab, var(--accent) 70%, #fff));
 
   --hand: "Shantell Sans Variable", system-ui, sans-serif;
   --hand-axes: "INFM" 100, "BNCE" 45;
@@ -99,7 +98,7 @@ html[data-look="organic"] :is([data-window], [data-popover], [data-box]) {
 html[data-look="organic"] :is([data-overlay], [data-window], [data-popover]) { z-index: 20; }
 html[data-look="organic"] [data-overlay] { background: light-dark(rgb(39 35 31 / 0.28), rgb(0 0 0 / 0.5)); }
 html[data-look="organic"] [data-field] { border: 0; background: transparent; padding-inline: 0.75rem; }
-html[data-look="organic"] [data-field]:focus-within { --sk-ink-color: var(--note-ink); }
+html[data-look="organic"] [data-field]:focus-within { --sk-ink-color: var(--accent-ink); }
 html[data-look="organic"] input[data-field] { min-width: 8.5rem; color: var(--ink); }
 
 html[data-look="organic"] :is(aside > header, aside > footer, [data-toolbar], .note-header) { border: 0; }
@@ -110,7 +109,7 @@ html[data-look="organic"] [data-toolbar] { background: transparent; }
 html[data-look="organic"] [data-toolbar] > div:not([data-popover]) { border: 0; }
 html[data-look="organic"] [data-section-head] { border: 0; }
 html[data-look="organic"] [data-tabs] { border: 0; background: transparent; padding-left: 0.75rem; }
-html[data-look="organic"] [data-tabs] [data-push][aria-pressed="true"] { background: none; color: var(--ink); --sk-ink-color: var(--note-ink); }
+html[data-look="organic"] [data-tabs] [data-push][aria-pressed="true"] { background: none; color: var(--ink); --sk-ink-color: var(--accent-ink); }
 html[data-look="organic"] .note-header > [data-push] + [data-push] { margin-left: 0.75rem; }
 html[data-look="organic"] aside nav section { border: 0; }
 html[data-look="organic"] aside nav { padding-right: 6px; }
@@ -129,7 +128,7 @@ html[data-look="organic"] [data-row] {
 html[data-look="organic"] [data-row]:active:not([data-active]) { --sk-fill-color: color-mix(in oklab, var(--note) 50%, transparent); }
 html[data-look="organic"] [data-row][aria-selected="true"] { outline: 0; }
 html[data-look="organic"] [data-ghost] { border: 0; --sk-fill-color: color-mix(in oklab, var(--note) 45%, var(--paper)); }
-html[data-look="organic"] [data-drop-into] { outline: 2px dashed var(--note-ink); outline-offset: -2px; border-radius: 14px 9px 12px 8px / 9px 13px 8px 12px; }
+html[data-look="organic"] [data-drop-into] { outline: 2px dashed var(--accent-ink); outline-offset: -2px; border-radius: 14px 9px 12px 8px / 9px 13px 8px 12px; }
 html[data-look="organic"] [data-row][data-active] {
   color: var(--on-accent);
   --sk-fill-color: var(--note);
@@ -194,7 +193,7 @@ html[data-look="organic"] [data-tool][aria-pressed="true"] {
   border-radius: 50% 45% 55% 48%;
   color: var(--on-accent);
 }
-html[data-look="organic"] :is(button, a):focus-visible { outline: 2px dashed var(--note-ink); outline-offset: 2px; border-radius: 12px 8px 14px 9px; }
+html[data-look="organic"] :is(button, a):focus-visible { outline: 2px dashed var(--accent-ink); outline-offset: 2px; border-radius: 12px 8px 14px 9px; }
 
 html[data-look="organic"] [data-swatch] {
   position: relative;
@@ -245,7 +244,7 @@ html[data-look="organic"] .editor-body blockquote::before {
   position: absolute;
   inset: 0 auto 0 0;
   width: 6px;
-  background: var(--note-ink);
+  background: var(--accent-ink);
   mask: var(--sk-vline) 0 0 / 100% 100% no-repeat;
   -webkit-mask: var(--sk-vline) 0 0 / 100% 100% no-repeat;
 }
@@ -256,9 +255,9 @@ html[data-look="organic"] .editor-body hr {
   mask: var(--sk-hline) 0 0 / 100% 100% no-repeat;
   -webkit-mask: var(--sk-hline) 0 0 / 100% 100% no-repeat;
 }
-html[data-look="organic"] .editor-body hr.ProseMirror-selectednode { background: var(--note-ink); }
+html[data-look="organic"] .editor-body hr.ProseMirror-selectednode { background: var(--accent-ink); }
 html[data-look="organic"] .editor-body :is(td, th) { border-width: 1.5px; border-style: dashed; }
-html[data-look="organic"] .editor-body ul:not([data-type="taskList"]) > li::marker { color: var(--note-ink); }
+html[data-look="organic"] .editor-body ul:not([data-type="taskList"]) > li::marker { color: var(--accent-ink); }
 
 /* A date or a person is circled by hand. These sit inside the editor, which redraws a line when anything in it
    changes, so their circle is an uneven border and not a drawing. */
@@ -267,7 +266,7 @@ html[data-look="organic"] :is(.due-chip, .person-chip) {
   border-radius: 58% 42% 55% 45% / 62% 55% 45% 38%;
   padding-inline: 0.65rem;
 }
-html[data-look="organic"] .editor-body .due-chip[data-overdue] { border-color: var(--note-ink); }
+html[data-look="organic"] .editor-body .due-chip[data-overdue] { border-color: var(--accent-ink); }
 html[data-look="organic"] .editor-body :is(.typed-words, li > div > .due-chip[data-typed]) { background: color-mix(in oklab, var(--note) 40%, transparent); color: var(--ink); border-radius: 12px 8px 14px 9px; }
 
 /* A tick is drawn in the note's color, and a ticked task grows a leaf. */
@@ -280,7 +279,7 @@ html[data-look="organic"] input[type="checkbox"] {
   border: 2px solid var(--ink);
   border-radius: 42% 58% 46% 54% / 55% 45% 55% 45%;
   background: var(--surface);
-  color: var(--note-ink);
+  color: var(--accent-ink);
 }
 html[data-look="organic"] input[type="checkbox"]:checked::before {
   content: "";
@@ -391,7 +390,7 @@ html[data-look="organic"] .plant-float {
   position: fixed;
   z-index: 61;
   pointer-events: none;
-  color: var(--note-ink);
+  color: var(--accent-ink);
   -webkit-text-stroke: 4px var(--ink);
   paint-order: stroke fill;
   font: 800 20px var(--hand, system-ui);

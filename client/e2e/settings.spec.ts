@@ -46,7 +46,7 @@ test('Retro 95 follows the person to every device, with bitmaps for the stripes 
   const page = await signIn(browser, name)
   await newNote(page, 'Groceries')
   const look = (p: Page) => p.evaluate(() => document.documentElement.dataset.look)
-  const stripes = page.locator('aside nav span.pointer-events-none')
+  const stripes = page.locator('aside nav [data-stripe]')
   await expect(stripes).toHaveCount(1)
 
   await page.getByRole('button', { name: 'Settings' }).click()
@@ -57,7 +57,7 @@ test('Retro 95 follows the person to every device, with bitmaps for the stripes 
   await expect.poll(() => look(page)).toBe('retro')
 
   await expect(page.locator('aside nav [data-note-bitmap="doc"]')).toHaveCount(1)
-  await expect(stripes).toHaveCount(0)
+  await expect(stripes).toBeHidden()
   const plus = page.getByRole('button', { name: 'New note', exact: true }).locator('svg')
   await expect(plus).toHaveAttribute('shape-rendering', 'crispEdges')
   await expect(plus.locator('path')).toHaveAttribute('d', /^M\d+ \d+h2v2h-2z/)

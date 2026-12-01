@@ -19,7 +19,7 @@ import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { MOD } from '../lib/keys'
 import { useStore, useY } from '../sync/hooks'
-import { tickPlant } from '../sync/plant'
+import { tickPlant } from '../organic/plant-steps'
 import { search } from '../sync/search'
 import { moveDue, store, textOf, tickDue } from '../sync/store'
 import {
@@ -764,38 +764,27 @@ function TrashRow({ id, selected }: { id: string; selected?: string }) {
 function NoteTitle({ id, depth = 0, active = false }: { id: string; depth?: number; active?: boolean }) {
   const look = useContext(Look)
   const { color, text } = noteTheme(id)
-  const ink = active ? undefined : ({ '--note': color } as React.CSSProperties)
   return (
     <>
       {look === 'retro' && <NoteBitmap id={id} />}
-      <span data-name className="truncate font-medium" style={{ '--nc': color, '--nt': text } as React.CSSProperties}>
+      <span data-name className="truncate font-medium" style={{ '--nt': text } as React.CSSProperties}>
         {titleOf(id)}
       </span>
-      {isPinned(id) && (
-        <PinIcon filled className={`h-3.5 w-3.5 shrink-0 self-center ${active ? '' : 'note-ink'}`} style={ink} />
-      )}
+      {isPinned(id) && <PinIcon filled className={`h-3.5 w-3.5 shrink-0 self-center ${active ? '' : 'note-ink'}`} />}
       {(!isMine(id) || shareCount(id) > 0) && (
-        <span
-          role="img"
-          aria-label="Shared"
-          title="Shared"
-          className={`shrink-0 self-center ${active ? '' : 'note-ink'}`}
-          style={ink}
-        >
+        <span role="img" aria-label="Shared" title="Shared" className={`shrink-0 self-center ${active ? '' : 'note-ink'}`}>
           <UsersIcon filled className="h-3.5 w-3.5" />
         </span>
       )}
       {!isMine(id) && (
         <span data-meta className={`shrink-0 text-xs ${active ? 'text-on-accent/80' : 'text-ink-muted'}`}>{ownerName(id)}</span>
       )}
-      {look !== 'retro' && (
-        <span
-          aria-hidden
-          data-stripe
-          className="pointer-events-none absolute inset-y-0 w-1.5"
-          style={{ left: 4 + depth * INDENT, background: color }}
-        />
-      )}
+      <span
+        aria-hidden
+        data-stripe
+        className="pointer-events-none absolute inset-y-0 w-1.5"
+        style={{ left: 4 + depth * INDENT, background: color }}
+      />
     </>
   )
 }

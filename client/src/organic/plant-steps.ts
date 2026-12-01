@@ -1,5 +1,5 @@
-import { celebrate } from '../organic/celebrate'
-import { settings } from './tree'
+import { celebrate } from './celebrate'
+import { settings } from '../sync/tree'
 
 const TEN_MINUTES = 10 * 60e3
 const TWELVE_HOURS = 12 * 3600e3

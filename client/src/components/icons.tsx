@@ -1,4 +1,4 @@
-import { useContext, type CSSProperties } from 'react'
+import { useContext } from 'react'
 import { Look } from './look'
 import { RoughIcon } from '../organic/RoughIcon'
 import { PixelIcon, type PixelName } from './pixels'
@@ -15,12 +15,12 @@ const SIZE = 'h-[22px] w-[22px]'
 
 // One stroked path on a 24-unit square, in the text color, or filled in for a marker. Circles are drawn as two arcs.
 function icon(d: string, name: PixelName) {
-  return function Icon({ className = SIZE, filled, style }: { className?: string; filled?: boolean; style?: CSSProperties }) {
+  return function Icon({ className = SIZE, filled }: { className?: string; filled?: boolean }) {
     const look = useContext(Look)
-    if (look === 'retro') return <PixelIcon name={name} fill={filled} className={className} style={style} />
-    if (look === 'organic') return <RoughIcon d={d} fill={filled} className={className} style={style} />
+    if (look === 'retro') return <PixelIcon name={name} fill={filled} className={className} />
+    if (look === 'organic') return <RoughIcon d={d} fill={filled} className={className} />
     return (
-      <svg {...base} className={className} style={style} fill={filled ? 'currentColor' : 'none'} aria-hidden>
+      <svg {...base} className={className} fill={filled ? 'currentColor' : 'none'} aria-hidden>
         <path d={d} />
       </svg>
     )

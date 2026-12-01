@@ -318,6 +318,7 @@ html[data-look="retro"] [data-row] [data-name] {
   font-weight: 400;
 }
 html[data-look="retro"] [data-row] .note-ink { color: var(--ink); }
+html[data-look="retro"] [data-row] [data-stripe] { display: none; }
 html[data-look="retro"] li[data-row][aria-selected="true"] { outline: 1px dotted var(--ink); outline-offset: -2px; }
 /* The matched text starts under the title, past the bitmap and its gap. */
 html[data-look="retro"] li[data-row] > button > [data-meta] { padding-left: calc(var(--icon) + 0.5rem + 3px); }
@@ -325,7 +326,7 @@ html[data-look="retro"] [data-row] [data-meta] { font-size: 0.85em; }
 html[data-look="retro"] [data-row][data-active] :is([data-meta], [data-gutter]) { color: var(--ink-muted); }
 /* The open note's title takes the note's color, and nothing else on its row. */
 html[data-look="retro"] [data-row][data-active] [data-name] {
-  background: var(--nc);
+  background: var(--note);
   color: var(--nt);
   outline: 1px dotted var(--ink);
   outline-offset: -1px;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useY } from '../sync/hooks'
-import { plantSteps, waterPlant } from '../sync/plant'
+import { plantSteps, waterPlant } from './plant-steps'
 import { settings } from '../sync/tree'
 import { floatLabel } from './celebrate'
 import { blobPath } from './noise'

@@ -3,7 +3,6 @@ import { clamp01, fx1, hashStr, leafG, type Leaf, leafShape, blobPath, type Poin
 // A plant's whole life is 100 steps, and each life is the next of three species. A life is a plan of stems, leaves
 // and blooms, each with the step it appears, turns, falls or wilts. A leaf appears once its stem has grown past it.
 export const STEPS_A_LIFE = 100
-export const SPECIES = ['Maple', 'Sweet pea', 'Sunflower']
 export const GREENS = ['#4f9a3a', '#5fae45', '#3f8a3a', '#72b84f']
 const WOOD = '#7a5534'
 const GREY = '#9d9384'

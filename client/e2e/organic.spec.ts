@@ -233,9 +233,13 @@ test("Recent, Trash and Due rows wear their own note color, not the open note's"
 
   const colors = (list: string) =>
     page.locator(`${list} [data-row]`).evaluateAll((rows) =>
-      rows.map((r) => [(r as HTMLElement).style.getPropertyValue('--note'), (r.querySelector('[data-name]') as HTMLElement).style.getPropertyValue('--nc')]),
+      rows.map((r) => {
+        const note = document.createElement('i')
+        note.style.color = (r as HTMLElement).style.getPropertyValue('--note')
+        return [note.style.color, (r.querySelector('[data-stripe]') as HTMLElement).style.backgroundColor]
+      }),
     )
-  const own = (pairs: string[][]) => pairs.length > 0 && pairs.every(([note, name]) => note !== '' && note === name)
+  const own = (pairs: string[][]) => pairs.length > 0 && pairs.every(([note, stripe]) => note !== '' && note === stripe)
 
   await page.getByRole('button', { name: 'Recent', exact: true }).click()
   await expect.poll(async () => own(await colors('[aria-label="Recent"]'))).toBe(true)

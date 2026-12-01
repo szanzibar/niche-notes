@@ -32,7 +32,7 @@ const svg = (w: number, h: number, body: string, stretch = '') => `<svg xmlns="h
 const STRETCH = ' preserveAspectRatio="none"'
 
 const darkQuery = matchMedia('(prefers-color-scheme: dark)')
-export const isDark = () => {
+const isDark = () => {
   const theme = document.documentElement.dataset.theme
   return theme ? theme === 'dark' : darkQuery.matches
 }

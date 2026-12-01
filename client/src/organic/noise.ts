@@ -199,4 +199,3 @@ export const LEAF_GREEN = '#5fa745'
 export const LINE_LEAF = leafShape('oval', 12, 4.4, rng(11))
 export const LINE_LEAF2 = leafShape('oval', 10, 3.8, rng(13))
 export const SMALL_LEAF = leafShape('oval', 9, 3.4, rng(12))
-export const TICK_LEAF = leafShape('oval', 11, 4.2, rng(14))
