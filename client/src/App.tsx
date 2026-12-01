@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useState } from 'react'
 import { BrowserRouter, useMatch, useNavigate } from 'react-router-dom'
 import { Look } from './components/look'
 import { TitleStripes, TreeBitmap } from './components/pixels'
@@ -67,7 +67,7 @@ function Looked({ children }: { children: React.ReactNode }) {
   const prefs = settings()
   useY(prefs)
   const look = prefs.get('look') as string | undefined
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (look) document.documentElement.dataset.look = look
     else delete document.documentElement.dataset.look
   }, [look])

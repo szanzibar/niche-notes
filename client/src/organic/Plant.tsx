@@ -47,7 +47,7 @@ export function Plant() {
       // However wide it has grown, the drawing's right edge meets the box's, so it sits close to the page's edge.
       const svg = pot.current!.firstElementChild as SVGSVGElement
       const { x, width } = svg.getBBox()
-      root.current!.style.translate = `${(svg.viewBox.baseVal.width - x - width) * (svg.getScreenCTM()?.a ?? 0)}px`
+      root.current!.style.translate = `${((svg.viewBox.baseVal.width - x - width) / svg.viewBox.baseVal.width) * 100}%`
       root.current!.classList.toggle('blooming', s > 36 && s < 76)
       root.current!.classList.toggle('leafy', s > 20)
     }
