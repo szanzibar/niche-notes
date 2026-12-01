@@ -17,7 +17,7 @@ function pickPort() {
 
 const port = pickPort()
 
-const isWebkit = process.argv.some((arg) => arg.includes('webkit'))
+const isChromium = !process.argv.some((arg) => arg.includes('webkit') || arg.includes('firefox'))
 
 // Runs a single Phoenix serving the prebuilt e2e client with its own tmpfs SQLite DB and _build/e2e,
 // keeping the dev loop on :4100/:5173 and other worktrees untouched.
@@ -35,9 +35,8 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     // Recording traces on every passing test adds heavy screenshot/DOM snapshot overhead; capture on retry instead.
     trace: process.env.PW_TRACE ? 'retain-on-failure' : 'on-first-retry',
-    ...(isWebkit
-      ? {}
-      : {
+    ...(isChromium
+      ? {
           launchOptions: {
             args: [
               '--disable-background-networking',
@@ -52,7 +51,8 @@ export default defineConfig({
               '--no-first-run',
             ],
           },
-        }),
+        }
+      : {}),
   },
   webServer: {
     command: `E2E_PORT=${port} node e2e/serve.mjs`,

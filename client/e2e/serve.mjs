@@ -40,7 +40,9 @@ const cleanDb = () => {
   for (const suffix of ['', '-wal', '-shm']) rmSync(`${dbPath}${suffix}`, { force: true })
 }
 
-const inputs = ['src', 'public', 'index.html', 'vite.config.ts', 'package-lock.json'].map((p) => join(clientDir, p))
+const inputs = ['src', 'public', 'index.html', 'vite.config.ts', 'tsconfig.json', 'package.json', 'package-lock.json'].map((p) =>
+  join(clientDir, p),
+)
 const needsBuild = !existsSync(indexHtml) || latestMtime(inputs) > statSync(indexHtml).mtimeMs
 
 cleanDb()
@@ -71,7 +73,9 @@ if (needsBuild) {
 // Stay in Playwright's process group (no detached: true) so Playwright's teardown kills BEAM cleanly with zero hang.
 const phx = spawn('mix', phxArgs, { cwd: serverDir, env: mixEnv, stdio: 'inherit' })
 
+let shuttingDown = false
 const shutdown = (signal) => {
+  shuttingDown = true
   phx.kill(signal)
   cleanDb()
 }
@@ -80,5 +84,5 @@ process.on('SIGINT', () => shutdown('SIGINT'))
 
 phx.on('exit', (code) => {
   cleanDb()
-  process.exit(code ?? 0)
+  process.exit(shuttingDown ? 0 : (code ?? 1))
 })

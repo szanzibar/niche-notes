@@ -17,11 +17,13 @@ async function checklist(page: Page, first: string, ...rest: string[]) {
   }
 }
 
-// Chromium tells ProseMirror of a click on the next frame, so a key sent at once would act where the caret was.
+// Chromium tells ProseMirror of a click or arrow/End move on the next frame, so a key sent at once would act where the caret was.
 async function newLine(page: Page, text: string) {
   await body(page).locator('li p').last().click()
-  await page.waitForTimeout(60)
+  await expect(body(page)).toBeFocused()
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
   await page.keyboard.press(lineEnd)
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
   await page.keyboard.press('Enter')
   await page.keyboard.type(text)
 }

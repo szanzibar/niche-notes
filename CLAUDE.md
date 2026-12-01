@@ -26,7 +26,7 @@ Versions live in `mise.toml`, `server/mix.exs` and `client/package.json`, not he
 ./dev.sh                     # migrate, Phoenix on :4100, Vite on :5173, the desktop app built and opened on Vite's page
 cd server && mix test        # also mix compile --warnings-as-errors, mix format
 cd client && npm run build   # tsc then vite, writes to server/priv/static
-cd client && npm run e2e     # Playwright against its own Phoenix (:4199) and Vite (:5199)
+cd client && npm run e2e     # Playwright against its own Phoenix serving a prebuilt e2e bundle on a free port
 cd client && npm run e2e:app # the same servers with the desktop app over WebDriver, in Docker
 ```
 

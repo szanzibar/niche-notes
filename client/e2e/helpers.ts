@@ -42,14 +42,12 @@ export async function newNote(page: Page, title: string, body?: string) {
     await page.keyboard.press('Enter')
     await expect(page.locator('.editor-body')).toBeFocused()
     // TipTap markdown input rules (e.g. "# ", "- ", "[] ") fire on keystrokes; plain text inserts in one step.
-    if (/^([#>*-]|\d+\.|\[\])\s/.test(body)) {
-      await page.keyboard.type(body)
-    } else {
-      const lines = body.split('\n')
-      for (let i = 0; i < lines.length; i++) {
-        if (i > 0) await page.keyboard.press('Enter')
-        if (lines[i]) await page.keyboard.insertText(lines[i])
-      }
+    const lines = body.split('\n')
+    for (let i = 0; i < lines.length; i++) {
+      if (i > 0) await page.keyboard.press('Enter')
+      if (!lines[i]) continue
+      if (/^(#{1,6}|[>*-]|\d+\.|\[\])\s/.test(lines[i])) await page.keyboard.type(lines[i])
+      else await page.keyboard.insertText(lines[i])
     }
   }
 }
