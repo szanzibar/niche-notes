@@ -355,3 +355,21 @@ test('the pressed search filter choice keeps its colors under the pointer and af
   // No note is open, so the accent is coral.
   expect(hovered).toEqual(['rgb(255, 79, 59)', 'rgb(255, 255, 255)'])
 })
+
+test("checked lines' leaves sit on the strike at different places, and some have none", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await taskNote(page, 'Groceries', ['Oat milk', 'Eggs', 'Bananas', 'Bread'])
+  await chooseTheme(page, 'Organic')
+  const boxes = page.locator('.editor-body input[type=checkbox]')
+  for (let i = 0; i < 4; i++) await boxes.nth(i).click()
+  await expect(page.locator('.editor-body li[data-checked="true"]')).toHaveCount(4)
+  const leaf = (i: number) =>
+    page.locator('.editor-body li > div > p').nth(i).evaluate((p) => {
+      const style = getComputedStyle(p, '::before')
+      return { at: style.backgroundPosition, shown: style.display !== 'none' }
+    })
+  const [first, second, , fourth] = await Promise.all([0, 1, 2, 3].map(leaf))
+  expect(first.at).not.toBe(second.at)
+  expect(fourth.shown).toBe(false)
+  expect(first.shown && second.shown).toBe(true)
+})
