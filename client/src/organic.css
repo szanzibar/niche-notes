@@ -188,7 +188,7 @@ html[data-look="organic"] [data-tools] { gap: 0.9rem; }
 html[data-look="organic"] [data-tools] > * + * { border-left: 0; padding-left: 0; }
 html[data-look="organic"] [data-scroll] { border: 0; background: var(--bg); }
 html[data-look="organic"] [data-tool] { background: transparent; }
-html[data-look="organic"] [data-tool][aria-pressed="true"] {
+html[data-look="organic"] :is([data-tool][aria-pressed="true"], aside > :is(header, footer) button:is([aria-pressed="true"], [aria-expanded="true"])) {
   background: var(--note);
   border-radius: 50% 45% 55% 48%;
   color: var(--on-accent);
