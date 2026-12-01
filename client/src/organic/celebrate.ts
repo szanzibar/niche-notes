@@ -24,18 +24,22 @@ export function celebrate(from: Element | undefined, steps: number, step: number
   const season = step % 100
   const leaves = season >= 70 && season < 93 ? AUTUMN : GREENS
   const colors = [...leaves, ...leaves, ...PETALS[Math.floor(step / 100) % 3]]
-  const canvas = Object.assign(document.createElement('canvas'), { width: innerWidth * 2, height: innerHeight * 2 })
+  // Only the area the bits reach, since a canvas the size of the screen is a third of a slow phone's frame to show.
+  const [W, H, left, top] = [440, 440, x - 220, y - 190]
+  const dpr = Math.min(devicePixelRatio, 2)
+  const canvas = Object.assign(document.createElement('canvas'), { width: W * dpr, height: H * dpr })
   canvas.className = 'plant-burst'
+  Object.assign(canvas.style, { left: `${left}px`, top: `${top}px`, width: `${W}px`, height: `${H}px` })
   document.body.append(canvas)
   const g = canvas.getContext('2d')!
   let bits = Array.from({ length: 10 + steps * 4 }, (_, i) => {
     const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4
     const v = 2 + Math.random() * 3.4
-    return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, ph: Math.random() * 6, c: colors[i % colors.length], s: 4 + Math.random() * 4, age: 0 }
+    return { x: x - left, y: y - top, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, ph: Math.random() * 6, c: colors[i % colors.length], s: 4 + Math.random() * 4, age: 0 }
   })
   const frame = () => {
-    g.setTransform(2, 0, 0, 2, 0, 0)
-    g.clearRect(0, 0, innerWidth, innerHeight)
+    g.setTransform(dpr, 0, 0, dpr, 0, 0)
+    g.clearRect(0, 0, W, H)
     bits = bits.filter((b) => b.age++ < 80)
     for (const b of bits) {
       b.vy = Math.min(b.vy + 0.09, 1.9)

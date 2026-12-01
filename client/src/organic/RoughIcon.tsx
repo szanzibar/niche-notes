@@ -3,7 +3,8 @@ import rough from 'roughjs'
 import { hashStr } from './noise'
 
 const generator = rough.generator()
-const drawn = new Map<string, string>()
+// The same object every time, since React sets the HTML again for a new one, which re-styles the whole page.
+const drawn = new Map<string, { __html: string }>()
 
 // An icon's own path drawn with one pen stroke, the same way every time since its path seeds the wobble. A filled
 // one is hatched instead.
@@ -23,13 +24,12 @@ function pen(d: string, filled: boolean) {
       hachureAngle: -40,
       fillWeight: 1.2,
     })
-    drawn.set(
-      key,
-      generator
+    drawn.set(key, {
+      __html: generator
         .toPaths(sketch)
         .map((p) => (p.fill && p.fill !== 'none' ? `<path d="${p.d}" fill="currentColor"/>` : `<path d="${p.d}" stroke-width="${p.strokeWidth}"/>`))
         .join(''),
-    )
+    })
   }
   return drawn.get(key)!
 }
@@ -45,7 +45,7 @@ export function RoughIcon({ d, fill = false, className, style }: { d: string; fi
       className={className}
       style={style}
       aria-hidden
-      dangerouslySetInnerHTML={{ __html: pen(d, fill) }}
+      dangerouslySetInnerHTML={pen(d, fill)}
     />
   )
 }

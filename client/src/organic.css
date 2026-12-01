@@ -313,6 +313,7 @@ html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checke
 html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"][data-length="long"]:nth-child(5n+3) > div > p:first-of-type {
   background-image: var(--sk-sleaf), var(--sk-sleaf);
   background-position: 22% var(--leaf-y), 72% var(--leaf-y);
+  background-size: var(--leaf-size), var(--leaf-size);
 }
 @media (prefers-reduced-motion: no-preference) {
   html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-of-type { animation: strike-in 0.7s ease-out; }
@@ -379,11 +380,15 @@ html[data-look="organic"] .plant-bee svg { width: 100%; height: 100%; stroke: cu
 html[data-look="organic"] .plant-bee .wing { fill: light-dark(#eaf4ff, transparent); }
 html[data-look="organic"] .plant-bee .body { fill: light-dark(#FFD23F, transparent); stroke-width: 1.4; }
 html[data-look="organic"] .plant-flies { position: absolute; inset: 0; }
-html[data-look="organic"] .plant:not(.leafy) .plant-flies { display: none; }
+/* Fireflies only glow in the dark, so in light they don't fly at all. */
+html[data-look="organic"] .plant:not(.leafy) .plant-flies, html[data-look="organic"][data-theme="light"] .plant-flies { display: none; }
+@media (prefers-color-scheme: light) {
+  html[data-look="organic"]:not([data-theme="dark"]) .plant-flies { display: none; }
+}
 html[data-look="organic"] .plant-fly { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: light-dark(transparent, #ffe58a); box-shadow: 0 0 8px 3px light-dark(transparent, rgb(255 214 90 / 0.55)); opacity: 0.25; }
 
 html[data-look="organic"] .plant-gap { float: right; clear: right; pointer-events: none; }
-html[data-look="organic"] .plant-burst { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
+html[data-look="organic"] .plant-burst { position: fixed; pointer-events: none; z-index: 60; }
 html[data-look="organic"] .plant-float {
   position: fixed;
   z-index: 61;

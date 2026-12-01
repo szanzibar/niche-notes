@@ -99,11 +99,13 @@ html[data-look="retro"] :is([data-win], [data-window]) {
   gap: 2px;
   box-shadow: var(--raised);
 }
-/* With no note open the desk shows through, rather than an empty window. */
-html[data-look="retro"] [data-win="note"]:not(:has(.note-header)) { background: none; box-shadow: none; color: var(--paper); }
-html[data-look="retro"] [data-win="note"]:not(:has(.note-header)) > p { color: var(--paper); }
-/* Restore and the final action of a version or a trashed note sit at the window's bottom right. */
-html[data-look="retro"] [data-win="note"]:has([data-actions]) { position: relative; padding-bottom: calc(var(--bar) + 14px); }
+/* With no note open the desk shows through, rather than an empty window. No :has() on the window, since one there
+   re-styles the whole note for every element added to it. */
+html[data-look="retro"] [data-win="note"][data-empty] { background: none; box-shadow: none; color: var(--paper); }
+html[data-look="retro"] [data-win="note"][data-empty] > p { color: var(--paper); }
+/* Restore and the final action of a version or a trashed note, both read-only, sit at the window's bottom right. */
+html[data-look="retro"] [data-win="note"] { position: relative; }
+html[data-look="retro"] [data-win="note"] [data-readonly] { margin-bottom: calc(var(--bar) + 14px); }
 html[data-look="retro"] [data-actions] { position: absolute; right: 10px; bottom: 7px; display: flex; gap: 6px; }
 html[data-look="retro"] [data-window] { max-height: calc(100dvh - 2rem); }
 html[data-look="retro"] [data-overlay] { background: transparent; }

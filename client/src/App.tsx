@@ -152,7 +152,7 @@ function Shell() {
         )}
         <Tree open={noteId} />
       </aside>
-      <main data-win="note" className={`${noteId ? 'flex' : 'hidden md:flex'} h-full flex-col overflow-hidden`}>
+      <main data-win="note" data-empty={!noteId || undefined} className={`${noteId ? 'flex' : 'hidden md:flex'} h-full flex-col overflow-hidden`}>
         <Note id={noteId} />
       </main>
     </div>

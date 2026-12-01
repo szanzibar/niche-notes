@@ -392,3 +392,17 @@ test("the tree's buttons that are on sit in a circle of the note's color, like a
   await expect(tool).toHaveAttribute('aria-pressed', 'true')
   expect(await fill()).toBe(await tool.evaluate((el) => getComputedStyle(el).backgroundColor))
 })
+
+test("typing in Organic leaves the editor bar's hand-drawn icons in place, since drawing them again re-styles the page", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Milk'])
+  await page.evaluate(() => {
+    const w = window as { added?: number }
+    w.added = 0
+    new MutationObserver((records) => records.forEach((r) => (w.added! += r.addedNodes.length))).observe(document.querySelector('[data-toolbar]')!, { childList: true, subtree: true })
+  })
+  await page.keyboard.type(' and eggs')
+  await expect(page.locator('.editor-body li p')).toHaveText('Milk and eggs')
+  expect(await page.evaluate(() => (window as { added?: number }).added)).toBe(0)
+})
