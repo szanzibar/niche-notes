@@ -159,7 +159,7 @@ html[data-look="organic"] [data-push][aria-pressed] {
 html[data-look="organic"] [data-push][aria-pressed="true"],
 html[data-look="organic"] [data-menu-item][aria-pressed="true"] { background: var(--note); color: var(--on-accent); }
 html[data-look="organic"] [data-menu-item] { border-radius: 14px 9px 12px 8px / 9px 13px 8px 12px; }
-html[data-look="organic"] [data-menu-item]:hover:not(:disabled) { background: color-mix(in oklab, var(--note) 22%, transparent); }
+html[data-look="organic"] [data-menu-item]:hover:not(:disabled, [aria-pressed="true"]) { background: color-mix(in oklab, var(--note) 22%, transparent); }
 html[data-look="organic"] [data-popover] p { color: var(--ink-muted); }
 html[data-look="organic"] [data-section-label] {
   color: var(--ink-muted);

@@ -309,3 +309,22 @@ test("a parent task's count follows its text on its own line, above the tasks un
   expect(box.y + box.height / 2).toBeGreaterThan(parent.y)
   expect(box.y + box.height / 2).toBeLessThan(child.y)
 })
+
+test('the pressed search filter choice keeps its colors under the pointer and after a reopen', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await page.getByPlaceholder('Search notes').fill('milk')
+  const filters = page.getByRole('button', { name: 'Search filters' })
+  const include = page.getByRole('button', { name: 'Include checked tasks' })
+  const colors = () => include.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color])
+  await filters.click()
+  await include.click()
+  await expect(include).toHaveAttribute('aria-pressed', 'true')
+  const hovered = await colors()
+  await filters.click()
+  await expect(include).toBeHidden()
+  await filters.click()
+  expect(await colors()).toEqual(hovered)
+  // No note is open, so the accent is coral.
+  expect(hovered).toEqual(['rgb(255, 79, 59)', 'rgb(255, 255, 255)'])
+})
