@@ -1,5 +1,5 @@
-@import "@fontsource/arimo/400.css";
-@import "@fontsource/arimo/700.css";
+@import "@fontsource/arimo/latin-400.css";
+@import "@fontsource/arimo/latin-700.css";
 
 /* The Retro 95 look, a Windows 95 window with a Mac OS 8 title bar and push buttons. Everything is scoped to the
    look, so Confetti draws from index.css alone. Only inset bevels give depth. */
