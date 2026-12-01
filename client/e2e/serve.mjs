@@ -56,22 +56,16 @@ const mixEnv = {
   GOOGLE_CLIENT_ID: 'e2e',
 }
 
-let phxArgs
 if (needsBuild) {
-  await Promise.all([
-    run('mix', ['do', 'ecto.create', '--quiet', '+', 'ecto.migrate', '--quiet'], { cwd: serverDir, env: mixEnv }),
-    run(join(clientDir, 'node_modules/.bin/vite'), ['build'], {
-      cwd: clientDir,
-      env: { ...process.env, E2E_BUILD: '1' },
-    }),
-  ])
-  phxArgs = ['phx.server', '--no-compile']
-} else {
-  phxArgs = ['do', 'ecto.create', '--quiet', '+', 'ecto.migrate', '--quiet', '+', 'phx.server']
+  await run(join(clientDir, 'node_modules/.bin/vite'), ['build'], { cwd: clientDir, env: { ...process.env, E2E_BUILD: '1' } })
 }
 
 // Stay in Playwright's process group (no detached: true) so Playwright's teardown kills BEAM cleanly with zero hang.
-const phx = spawn('mix', phxArgs, { cwd: serverDir, env: mixEnv, stdio: 'inherit' })
+const phx = spawn('mix', ['do', 'ecto.create', '--quiet', '+', 'ecto.migrate', '--quiet', '+', 'phx.server'], {
+  cwd: serverDir,
+  env: mixEnv,
+  stdio: 'inherit',
+})
 
 let shuttingDown = false
 const shutdown = (signal) => {

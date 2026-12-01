@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { cpus } from 'node:os'
 import { defineConfig } from '@playwright/test'
 
-// Pick a guaranteed-free port once in the main Playwright process and pass it to workers via process.env,
-// so parallel worktrees never collide on ports or SQLite files (e2e:app sets E2E_PORT=5199 for Tauri).
+// Picked once in the main Playwright process and passed to workers through process.env, so worktrees don't collide
+// on ports or SQLite files. Two runs in one checkout still share priv/e2e-static and _build/e2e.
+// Known and accepted: another process can take the port before Phoenix binds it, which just fails that run.
 function pickPort() {
   if (process.env.E2E_PORT) return Number(process.env.E2E_PORT)
   const out = execFileSync(
@@ -17,10 +17,8 @@ function pickPort() {
 
 const port = pickPort()
 
-const isChromium = !process.argv.some((arg) => arg.includes('webkit') || arg.includes('firefox'))
-
-// Runs a single Phoenix serving the prebuilt e2e client with its own tmpfs SQLite DB and _build/e2e,
-// keeping the dev loop on :4100/:5173 and other worktrees untouched.
+// Runs a single Phoenix serving the prebuilt e2e client with its own SQLite file and _build/e2e, keeping the dev loop
+// on :4100 and :5173 untouched.
 export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
@@ -28,35 +26,13 @@ export default defineConfig({
   expect: { timeout: 8_000 },
   // Each test signs in its own people, so tests run side by side.
   fullyParallel: true,
-  // Physical cores (~cpus/2 on SMT laptops) avoids Chromium CPU/context-switch thrashing while keeping cores saturated.
-  workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : Math.max(4, Math.min(8, Math.floor(cpus().length / 2))),
-  retries: process.env.PW_RETRIES ? Number(process.env.PW_RETRIES) : 1,
-  use: {
-    baseURL: `http://localhost:${port}`,
-    // Recording traces on every passing test adds heavy screenshot/DOM snapshot overhead; capture on retry instead.
-    trace: process.env.PW_TRACE ? 'retain-on-failure' : 'on-first-retry',
-    ...(isChromium
-      ? {
-          launchOptions: {
-            args: [
-              '--disable-background-networking',
-              '--disable-background-timer-throttling',
-              '--disable-backgrounding-occluded-windows',
-              '--disable-renderer-backgrounding',
-              '--disable-ipc-flooding-protection',
-              '--disable-extensions',
-              '--disable-sync',
-              '--metrics-recording-only',
-              '--mute-audio',
-              '--no-first-run',
-            ],
-          },
-        }
-      : {}),
-  },
+  // No trace, since recording one for every test costs a third of the run. Rerun a failure with --trace on.
+  use: { baseURL: `http://localhost:${port}` },
   webServer: {
     command: `E2E_PORT=${port} node e2e/serve.mjs`,
     url: `http://localhost:${port}/api/me`,
     timeout: 180_000,
+    // serve.mjs removes its SQLite files on SIGTERM.
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
   },
 })
