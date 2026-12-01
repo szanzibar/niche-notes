@@ -48,9 +48,9 @@ test('a tick grows the plant by how long since the last one, in any theme, and u
   await expect(plant(page)).toHaveAttribute('data-step', '6')
 })
 
-test('the same task grows the plant once every 10 minutes, and another task still grows it', async ({ browser }) => {
+test('the same task grows the plant once every 10 minutes, and another task still grows it, even with the same text', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
-  await taskNote(page, 'Groceries', ['Oat milk', 'Eggs'])
+  await taskNote(page, 'Groceries', ['Oat milk', 'Oat milk'])
   await chooseTheme(page, 'Organic')
   await page.clock.install()
   const boxes = page.locator('.editor-body input[type=checkbox]')
@@ -345,20 +345,33 @@ test('the pressed search filter choice keeps its colors under the pointer and af
   expect(hovered).toEqual(['rgb(255, 79, 59)', 'rgb(255, 255, 255)'])
 })
 
-test("checked lines' leaves sit on the strike at different places, and some have none", async ({ browser }) => {
+test("checked lines' leaves sit on the strike at different places, none on some or a short line, and two on a long one", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
-  await taskNote(page, 'Groceries', ['Oat milk', 'Eggs', 'Bananas', 'Bread'])
+  const lines = ['Oat milk and honey', 'Eggs from the farm', 'Bananas, pears, apples and plums from the stall', 'Bread from the baker', 'Tea']
+  await taskNote(page, 'Groceries', lines)
   await chooseTheme(page, 'Organic')
   const boxes = page.locator('.editor-body input[type=checkbox]')
-  for (let i = 0; i < 4; i++) await boxes.nth(i).click()
-  await expect(page.locator('.editor-body li[data-checked="true"]')).toHaveCount(4)
-  const leaf = (i: number) =>
-    page.locator('.editor-body li > div > p').nth(i).evaluate((p) => {
-      const style = getComputedStyle(p, '::before')
-      return { at: style.backgroundPosition, shown: style.display !== 'none' }
-    })
-  const [first, second, , fourth] = await Promise.all([0, 1, 2, 3].map(leaf))
+  for (let i = 0; i < lines.length; i++) await boxes.nth(i).click()
+  await expect(page.locator('.editor-body li[data-checked="true"]')).toHaveCount(lines.length)
+  const leaves = () =>
+    page.locator('.editor-body li > div > p').evaluateAll((ps) =>
+      ps.map((p) => {
+        const style = getComputedStyle(p)
+        const sizes = style.backgroundSize.split(', ')
+        return { at: style.backgroundPosition.split(', ')[0], shown: sizes.filter((size) => size !== '0px 0px').length }
+      }),
+    )
+  await expect.poll(async () => (await leaves()).map((leaf) => leaf.shown)).toEqual([1, 1, 2, 0, 0])
+  const [first, second] = await leaves()
   expect(first.at).not.toBe(second.at)
-  expect(fourth.shown).toBe(false)
-  expect(first.shown && second.shown).toBe(true)
+})
+
+test('a checked line that wraps is struck under each row of its text alone', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await taskNote(page, 'Errands', ['Pick up the photo prints from the pharmacy counter and the good sponges with the scrubby side '.repeat(3)])
+  await chooseTheme(page, 'Organic')
+  await page.locator('.editor-body input[type=checkbox]').click()
+  const rows = await page.locator('.editor-body li > div > p').evaluate((p) => [...p.getClientRects()].map((row) => Math.round(row.width)))
+  expect(rows.length).toBeGreaterThan(1)
+  expect(rows.at(-1)).toBeLessThan(rows[0])
 })

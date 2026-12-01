@@ -289,40 +289,38 @@ html[data-look="organic"] input[type="checkbox"]:checked::before {
   mask: var(--sk-tick) center / 100% 100% no-repeat;
   -webkit-mask: var(--sk-tick) center / 100% 100% no-repeat;
 }
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-of-type { position: relative; width: fit-content; color: var(--ink-muted); text-decoration: none; }
-/* The strike is the pen's line through each row of the text, with a leaf on its vine. */
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-of-type::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--leaf);
-  mask: var(--sk-strike) 0 0 / 100% 1lh repeat-y;
-  -webkit-mask: var(--sk-strike) 0 0 / 100% 1lh repeat-y;
-  pointer-events: none;
+/* The strike follows each row of the text, with a leaf growing from it. The text runs inline, so its leaf can sit
+   on any row. */
+@property --leaf-k { syntax: "<number>"; inherits: false; initial-value: 1; }
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-of-type {
+  display: inline;
+  /* Room above the row for the leaf. */
+  padding-block: 0.3em;
+  color: var(--ink-muted);
+  text-decoration: line-through 1.6px var(--leaf);
+  text-decoration-skip-ink: none;
+  /* The leaf's stem sits on the strike. */
+  --leaf-y: calc(50% - 4.5px);
+  --leaf-size: calc(16px * var(--leaf-k)) calc(13px * var(--leaf-k));
+  background: var(--sk-sleaf) var(--leaf-x, 70%) var(--leaf-y) / var(--leaf-size) no-repeat;
 }
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-of-type::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  /* The leaf's stem sits on the strike, a little under half the first row down. */
-  --leaf-y: calc(0.54lh - 11px);
-  background: var(--sk-sleaf) 70% var(--leaf-y) / 16px 13px no-repeat;
-  pointer-events: none;
-}
-/* Each line's place among its siblings picks where its leaf sits, so a line keeps its leaf as it is edited. Past 34
-   characters the second one has room to show. */
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"]:nth-child(5n+2) > div > p:first-of-type::before { background-position: 25% var(--leaf-y); }
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"]:nth-child(5n+3) > div > p:first-of-type::before {
+/* Each line's place among its siblings picks where its leaf sits, so a line keeps its leaf as it is edited. A short
+   line has none, since the leaf would cover its text, and only a long one has room for two. */
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"]:nth-child(5n+2) > div > p:first-of-type { --leaf-x: 25%; }
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"]:nth-child(5n+3) > div > p:first-of-type { --leaf-x: 22%; }
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"]:nth-child(5n) > div > p:first-of-type { --leaf-x: 88%; }
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"]:is(:nth-child(5n+4), [data-length="short"]) > div > p:first-of-type { --leaf-size: 0 0; }
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"][data-length="long"]:nth-child(5n+3) > div > p:first-of-type {
   background-image: var(--sk-sleaf), var(--sk-sleaf);
-  background-position: 22% var(--leaf-y), 34ch var(--leaf-y);
+  background-position: 22% var(--leaf-y), 72% var(--leaf-y);
 }
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"]:nth-child(5n+4) > div > p:first-of-type::before { display: none; }
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"]:nth-child(5n) > div > p:first-of-type::before { background-position: 88% var(--leaf-y); }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-of-type::after { animation: strike-in 0.35s ease-out; }
-  html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-of-type::before { animation: leaf-out 0.45s 0.25s both; }
-  @keyframes strike-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-  @keyframes leaf-out { from { opacity: 0; } to { opacity: 1; } }
+  html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-of-type { animation: strike-in 0.7s ease-out; }
+  @keyframes strike-in {
+    from { text-decoration-color: transparent; --leaf-k: 0; }
+    55% { text-decoration-color: var(--leaf); --leaf-k: 0; }
+    to { --leaf-k: 1; }
+  }
 }
 
 /* A line's date, person and count follow its text inline instead of in grid columns, so the text keeps its width

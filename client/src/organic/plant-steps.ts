@@ -30,14 +30,15 @@ function add(steps: number, field: 'tick' | 'water') {
   settings().set(mine, { tick: 0, water: 0, ...own, steps: (own.steps ?? 0) + steps, [field]: Date.now() })
 }
 
-// Known and accepted: this lives in memory, so after a reload or on another device the same task grows it again.
-const ticked = new Map<string, number>()
+// Each line's checkbox, so two lines with the same text count apart. Known and accepted: this lives in memory, so
+// after a reload or on another device the same line grows it again.
+const ticked = new WeakMap<Element, number>()
 
 // A person ticking a line is 1 step if the last tick on any device was under 10 minutes ago, 2 if under 12 hours,
-// and 3 otherwise. Unticking takes nothing back, and the same task grows the plant once every 10 minutes.
-export function tickPlant(task: string, box?: Element) {
-  if (Date.now() - (ticked.get(task) ?? 0) < TEN_MINUTES) return
-  ticked.set(task, Date.now())
+// and 3 otherwise. Unticking takes nothing back, and the same line grows the plant once every 10 minutes.
+export function tickPlant(box: Element) {
+  if (Date.now() - (ticked.get(box) ?? 0) < TEN_MINUTES) return
+  ticked.set(box, Date.now())
   const since = Date.now() - latest('tick')
   const steps = since < TEN_MINUTES ? 1 : since < TWELVE_HOURS ? 2 : 3
   const before = plantSteps()

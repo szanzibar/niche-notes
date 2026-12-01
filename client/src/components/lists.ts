@@ -667,6 +667,13 @@ export const TaskItem = TipTapTaskItem.extend({
       const li = view.dom as HTMLElement
       li.querySelector('label > span')?.remove()
       const { editor, getPos } = props
+      // A look sizes what it draws on a line by how long its text is.
+      const measure = (text: string) => {
+        if (text.length < 12) li.dataset.length = 'short'
+        else if (text.length >= 40) li.dataset.length = 'long'
+        else delete li.dataset.length
+      }
+      measure(props.node.firstChild!.textContent)
       // A press beside the line's text, such as after its count or below the text, lands on the line itself, where
       // the browser and the editor would put the cursor on the line below first. It goes to the nearest spot in the
       // text instead.
@@ -692,11 +699,12 @@ export const TaskItem = TipTapTaskItem.extend({
       view.update = (node, decorations, inner) => {
         const was = li.dataset.checked === 'true'
         if (!update(node, decorations, inner)) return false
+        measure(node.firstChild!.textContent)
         if (node.attrs.checked !== was) li.toggleAttribute('data-lingering', node.attrs.checked)
         return true
       }
-      // The editor would read the lingering mark as an edit to the line.
-      view.ignoreMutation = (m) => m.type === 'attributes' && m.attributeName === 'data-lingering'
+      // The editor would read these marks as edits to the line.
+      view.ignoreMutation = (m) => m.type === 'attributes' && (m.attributeName === 'data-lingering' || m.attributeName === 'data-length')
       // A tick while typing moves the cursor to the end of the ticked line, so the note stays put, and a tick with
       // the keyboard down leaves it down. TipTap's own tick would focus the editor at the old cursor instead.
       const label = li.querySelector('label')!
@@ -708,7 +716,7 @@ export const TaskItem = TipTapTaskItem.extend({
           e.stopPropagation()
           const line = editor.state.doc.nodeAt(pos)!
           const checked = (e.target as HTMLInputElement).checked
-          if (checked) tickPlant(line.firstChild!.textContent, e.target as Element)
+          if (checked) tickPlant(e.target as Element)
           const next = checked && line.attrs.due && parseRule(line.attrs.repeat) ? nextDue(line.attrs.due, line.attrs.repeat) : null
           editor
             .chain()

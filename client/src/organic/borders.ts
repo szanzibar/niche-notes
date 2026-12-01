@@ -107,13 +107,12 @@ function draw(el: HTMLElement) {
   }
 }
 
-// Shapes every line shares, which the stylesheet colors: a tick, the pen's straight rules stretched to any length, a
-// strike through a checked line and the leaf on its vine.
+// Shapes every line shares, which the stylesheet colors: a tick, the pen's straight rules stretched to any length and
+// the leaf on a checked line.
 const SHAPES = {
   '--sk-tick': svg(24, 24, `<path d="${tickPath('tick')}" fill="none" stroke="#000" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`),
   '--sk-hline': svg(200, 6, `<path d="${linePath(200, 'rule', { amp: 1, width: 2 })}" transform="translate(0 3)"/>`, STRETCH),
   '--sk-vline': svg(6, 200, `<path d="${linePath(200, 'rule', { amp: 1, width: 2.4 })}" transform="translate(3 0) rotate(90)"/>`, STRETCH),
-  '--sk-strike': svg(100, 10, '<path d="M-1 5.2C30 6.4 66 4.5 101 5.6" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>', STRETCH),
   '--sk-wave': svg(84, 6, `<path d="M0 3${Array.from({ length: 42 }, (_, i) => `L${(i + 1) * 2} ${fx1(3 + (1.1 + 0.7 * Math.sin((i + 1) * 0.37)) * Math.sin(((i + 1) / 42) * Math.PI * 8))}`).join('')}" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"/>`),
   '--sk-sleaf': svg(16, 13, leafG(LINE_LEAF, 2, 11, -35, 1, LEAF_GREEN, 1, '#27231f')),
 }
