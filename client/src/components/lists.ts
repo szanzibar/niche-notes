@@ -708,7 +708,7 @@ export const TaskItem = TipTapTaskItem.extend({
           e.stopPropagation()
           const line = editor.state.doc.nodeAt(pos)!
           const checked = (e.target as HTMLInputElement).checked
-          if (checked) tickPlant(e.target as Element)
+          if (checked) tickPlant(line.firstChild!.textContent, e.target as Element)
           const next = checked && line.attrs.due && parseRule(line.attrs.repeat) ? nextDue(line.attrs.due, line.attrs.repeat) : null
           editor
             .chain()

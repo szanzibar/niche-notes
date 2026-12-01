@@ -219,11 +219,11 @@ export function Tree({ open }: { open?: string }) {
   // Ticked lines stay until the ticking stops for two seconds, as in the Due widget, so a wrong tap can be taken back.
   const [ticked, setTicked] = useState(new Map<string, string>())
   const ticking = useRef<number>(undefined)
-  const tick = (id: string, item: string, box: Element) => {
+  const tick = (id: string, item: string, text: string, box: Element) => {
     const next = new Map(ticked)
     if (!next.delete(item)) {
       next.set(item, id)
-      tickPlant(box)
+      tickPlant(text, box)
     }
     setTicked(next)
     clearTimeout(ticking.current)
@@ -591,7 +591,7 @@ export function Tree({ open }: { open?: string }) {
                                       aria-label={line.text}
                                       disabled={readOnly(id)}
                                       checked={ticked.has(line.item)}
-                                      onChange={(e) => tick(id, line.item, e.currentTarget)}
+                                      onChange={(e) => tick(id, line.item, line.text, e.currentTarget)}
                                       className="size-[1.15rem] accent-accent"
                                     />
                                   </label>

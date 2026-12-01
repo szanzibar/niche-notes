@@ -53,13 +53,40 @@ test('a tick grows the plant by how long since the last one, in any theme, and u
   await expect(boxes.nth(0)).not.toBeChecked()
   await expect(plant(page)).toHaveAttribute('data-step', '4')
   await boxes.nth(0).click()
-  await expect(plant(page)).toHaveAttribute('data-step', '5')
+  await expect(boxes.nth(0)).toBeChecked()
+  await expect(plant(page)).toHaveAttribute('data-step', '4')
 
   // A tick 11 hours after the last is 2 steps.
   await page.clock.install()
   await page.clock.fastForward('11:00:00')
   await boxes.nth(2).click()
-  await expect(plant(page)).toHaveAttribute('data-step', '7')
+  await expect(plant(page)).toHaveAttribute('data-step', '6')
+})
+
+test('the same task grows the plant once every 10 minutes, and another task still grows it', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await taskNote(page, 'Groceries', ['Oat milk', 'Eggs'])
+  await chooseTheme(page, 'Organic')
+  await page.clock.install()
+  const boxes = page.locator('.editor-body input[type=checkbox]')
+
+  await boxes.nth(0).click()
+  await expect(plant(page)).toHaveAttribute('data-step', '3')
+  await expect(page.locator('.plant-burst')).toHaveCount(1)
+  await boxes.nth(0).click()
+  await boxes.nth(0).click()
+  await expect(boxes.nth(0)).toBeChecked()
+  await expect(plant(page)).toHaveAttribute('data-step', '3')
+  await expect(page.locator('.plant-burst')).toHaveCount(1)
+
+  await boxes.nth(1).click()
+  await expect(plant(page)).toHaveAttribute('data-step', '4')
+
+  // Over 10 minutes later the same task counts again, as 2 steps.
+  await page.clock.fastForward('10:30')
+  await boxes.nth(0).click()
+  await boxes.nth(0).click()
+  await expect(plant(page)).toHaveAttribute('data-step', '6')
 })
 
 test('watering grows the plant once, then waits 10 minutes', async ({ browser }) => {
