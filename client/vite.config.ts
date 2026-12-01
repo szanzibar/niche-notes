@@ -3,8 +3,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// The e2e suite runs its own Phoenix on another port.
-const phoenix = `localhost:${process.env.PHOENIX_PORT ?? 4100}`
+const phoenix = 'localhost:4100'
 const e2eBuild = process.env.E2E_BUILD === '1'
 
 export default defineConfig({
@@ -48,8 +47,6 @@ export default defineConfig({
     ? {
         outDir: '../server/priv/e2e-static',
         emptyOutDir: true,
-        minify: 'esbuild',
-        sourcemap: false,
         reportCompressedSize: false,
       }
     : {

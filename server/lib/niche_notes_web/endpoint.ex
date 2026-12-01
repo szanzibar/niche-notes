@@ -28,9 +28,8 @@ defmodule NicheNotesWeb.Endpoint do
   plug Plug.Static,
     at: "/",
     from: if(@e2e, do: {:niche_notes, "priv/e2e-static"}, else: :niche_notes),
-    gzip: not code_reloading? and not @e2e,
-    only: NicheNotesWeb.static_paths(),
-    cache_control_for_etags: if(@e2e, do: "public, max-age=3600", else: "public")
+    gzip: not code_reloading?,
+    only: NicheNotesWeb.static_paths()
 
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.
