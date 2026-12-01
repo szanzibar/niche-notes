@@ -493,7 +493,7 @@ export function Tree({ open }: { open?: string }) {
                     data-active={active || undefined}
                     aria-selected={i === cursor}
                     className={`relative flex items-start pr-4 ${active ? 'bg-accent text-on-accent' : i === cursor ? 'bg-bg' : 'hover:bg-bg'} ${i === cursor ? 'outline-2 -outline-offset-2 outline-accent-ink' : ''}`}
-                    style={{ paddingLeft: 4 + result.depth * INDENT, '--note': noteTheme(result.id).color } as React.CSSProperties}
+                    style={{ paddingLeft: 4 + result.depth * INDENT, '--indent': `${result.depth * INDENT}px`, '--note': noteTheme(result.id).color } as React.CSSProperties}
                   >
                     {children(result.id).length > 0 ? (
                       <button
@@ -853,7 +853,7 @@ function Row({
         data-id={id}
         data-active={active || undefined}
         className={`relative flex select-none items-center pr-1 ${active ? 'bg-accent text-on-accent' : 'hover:bg-bg'} ${isDragging ? 'opacity-40' : ''} ${into ? `outline-2 -outline-offset-2 ${active ? 'outline-ink' : 'outline-accent-ink'}` : ''}`}
-        style={{ paddingLeft: 4 + depth * INDENT, '--note': noteTheme(id).color } as React.CSSProperties}
+        style={{ paddingLeft: 4 + depth * INDENT, '--indent': `${depth * INDENT}px`, '--note': noteTheme(id).color } as React.CSSProperties}
         data-drop-into={into || undefined}
       >
         {line && (

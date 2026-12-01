@@ -214,6 +214,20 @@ test("Recent, Trash and Due rows wear their own note color, not the open note's"
   await expect.poll(async () => own(await colors('[aria-label="Tomorrow"]'))).toBe(true)
 })
 
+test("a nested note's row color starts at its indent", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Parent')
+  await page.getByRole('button', { name: 'New note inside' }).click()
+  await expect(page.getByPlaceholder('Title')).toBeFocused()
+  await page.keyboard.type('Child')
+  await chooseTheme(page, 'Organic')
+
+  const left = (title: string) =>
+    page.locator('[data-row][data-sk]', { hasText: title }).evaluate((row) => getComputedStyle(row, '::before').left)
+  await expect.poll(() => left('Parent')).toBe('0px')
+  await expect.poll(() => left('Child')).toBe('16px')
+})
+
 test("the editor bar keeps no scrollbar under Organic's own scrollbars", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Bar', 'text')

@@ -84,7 +84,9 @@ function drawing(el: HTMLElement, spec: Spec, key: string, w: number, h: number)
 
 function draw(el: HTMLElement) {
   const target = TARGETS.find(([selector]) => el.matches(selector))
-  const w = el.offsetWidth
+  // A nested row's color starts at its indent, so the tree's shape shows.
+  const left = parseFloat(el.style.getPropertyValue('--indent')) || 0
+  const w = el.offsetWidth - left
   const h = el.offsetHeight
   if (!target) return void delete el.dataset.sk
   if (!w || !h) return
@@ -96,6 +98,7 @@ function draw(el: HTMLElement) {
   if (getComputedStyle(el).position === 'static') el.style.position = 'relative'
   el.dataset.sk = spec.kind
   el.style.setProperty('--sk-out', `${spec.out ?? 0}px`)
+  el.style.setProperty('--sk-left', `${left}px`)
   el.style.setProperty('--sk-twig', `${TWIG}px`)
   const layers = drawn.get(cached)!
   for (const name of ['fill', 'ink', 'deco', 'card'] as const) {
@@ -144,7 +147,7 @@ export function drawBorders() {
     for (const name of Object.keys(SHAPES)) document.documentElement.style.removeProperty(name)
     document.querySelectorAll<HTMLElement>('[data-sk]').forEach((el) => {
       delete el.dataset.sk
-      for (const name of ['fill', 'ink', 'deco', 'card', 'out', 'twig']) el.style.removeProperty(`--sk-${name}`)
+      for (const name of ['fill', 'ink', 'deco', 'card', 'out', 'twig', 'left']) el.style.removeProperty(`--sk-${name}`)
     })
   }
 }
