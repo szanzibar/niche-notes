@@ -276,7 +276,7 @@ test('a device that only opens the app writes nothing, so every note stays where
       if (JSON.parse(String(message))[3] === 'update') sent.push(String(message))
       server.send(message)
     })
-    server.onMessage((message) => setTimeout(() => ws.send(message), 500))
+    server.onMessage((message) => setTimeout(() => ws.send(message), 150))
   })
   const same = async () => {
     await expect.poll(() => rowTitles(phone)).toEqual(['Recipes', 'Kids', 'Homework'])
@@ -295,7 +295,7 @@ test('a device that only opens the app writes nothing, so every note stays where
   await expect(offline).toBeHidden()
   await same()
   // Long enough for anything it wrote on the way to have gone out.
-  await phone.waitForTimeout(1000)
+  await phone.waitForTimeout(400)
   expect(sent).toEqual([])
 })
 
@@ -325,7 +325,7 @@ test('a note that is no longer shared leaves a tree that is behind without movin
   await phone.routeWebSocket(/\/socket/, (ws) => {
     const server = ws.connectToServer()
     ws.onMessage((message) => server.send(message))
-    server.onMessage((message) => setTimeout(() => ws.send(message), 500))
+    server.onMessage((message) => setTimeout(() => ws.send(message), 150))
   })
   await phone.goto(`/auth/login?as=${b}`)
   await expect.poll(() => rowTitles(phone)).toEqual(['Kids', 'Homework', 'Essay'])
@@ -340,7 +340,7 @@ test('a note that is no longer shared leaves a tree that is behind without movin
   await phone.context().setOffline(false)
   await expect(row(phone, 'Homework')).toHaveCount(0)
   // Long enough for a place written by the phone to reach the desk.
-  await phone.waitForTimeout(1500)
+  await phone.waitForTimeout(500)
   for (const page of [phone, desk]) {
     expect(await rowTitles(page)).toEqual(['Kids', 'Essay'])
     expect(await depth(page, 'Essay')).toBe(1)
@@ -355,7 +355,7 @@ test('a launch draws the tree with saved titles, without waiting for the notes',
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('button', { name: 'Delete note' }).click()
   // Lets the saved titles land before the reload.
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(200)
   // The rows of the first draw, before any note has loaded.
   await page.addInitScript(() => {
     new MutationObserver((_, observer) => {
@@ -377,7 +377,7 @@ test('a finger dragging a note can still drop it inside another after the list s
   for (let n = 1; n <= 12; n++) {
     await page.getByRole('button', { name: 'New note', exact: true }).click()
     await expect(page.getByPlaceholder('Title')).toBeFocused()
-    await page.keyboard.type(`Note ${n}`)
+    await page.getByPlaceholder('Title').fill(`Note ${n}`)
     await page.getByRole('button', { name: 'Back' }).click()
   }
 

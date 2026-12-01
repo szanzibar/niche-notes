@@ -2,22 +2,29 @@ import { expect, type Page } from '@playwright/test'
 import * as Y from 'yjs'
 import { lineEnd, newNote, row, shareWith, signIn, test, typeAtEnd, uid } from './helpers'
 
+// The editor's text without remote caret name labels, which linger for 5 s after another device edits.
+const bodyText = (page: Page) =>
+  page.locator('.editor-body').evaluate((el) => {
+    const clone = el.cloneNode(true) as HTMLElement
+    for (const label of clone.querySelectorAll('.collaboration-carets__caret')) label.remove()
+    return clone.textContent ?? ''
+  })
+
 test('History shows an older version read-only, and Restore brings it back for everyone on the note', async ({
   browser,
 }) => {
   const b = `bob-${uid()}`
-  const bob = await signIn(browser, b)
-  const alice = await signIn(browser, `alice-${uid()}`)
+  const [bob, alice] = await Promise.all([signIn(browser, b), signIn(browser, `alice-${uid()}`)])
   await newNote(alice, 'Groceries', 'milk')
   await shareWith(alice, b)
   await row(bob, 'Groceries').click()
-  await expect(bob.locator('.editor-body')).toHaveText('milk')
+  await expect.poll(() => bodyText(bob)).toBe('milk')
 
   const history = `/api/docs/${alice.url().split('/n/')[1]}/history`
   const { rows } = await (await alice.request.get(history)).json()
   const [before, at] = rows.at(-1)
   await typeAtEnd(alice, ' eggs')
-  await expect(bob.locator('.editor-body')).toHaveText('milk eggs')
+  await expect.poll(() => bodyText(bob)).toBe('milk eggs')
 
   // Versions a minute apart would take a minute to write, so the rows up to `before` read as one minute five minutes ago.
   await alice.route(`**${history}`, async (route) => {
@@ -39,9 +46,9 @@ test('History shows an older version read-only, and Restore brings it back for e
 
   await alice.getByRole('button', { name: 'Restore' }).click()
   await expect(alice.getByRole('group', { name: 'Versions' })).toHaveCount(0)
-  await expect(alice.locator('.editor-body')).toHaveText('milk')
+  await expect.poll(() => bodyText(alice)).toBe('milk')
   await expect(alice.locator('.editor-body')).toHaveAttribute('contenteditable', 'true')
-  await expect(bob.locator('.editor-body')).toHaveText('milk')
+  await expect.poll(() => bodyText(bob)).toBe('milk')
 
   await alice.context().setOffline(true)
   await expect(alice.locator('main').getByRole('img', { name: 'Offline' })).toBeVisible()
@@ -49,7 +56,7 @@ test('History shows an older version read-only, and Restore brings it back for e
   await alice.getByRole('button', { name: 'History' }).click()
   await expect(alice.getByText('History needs a connection.')).toBeVisible()
   await alice.getByRole('button', { name: 'Cancel' }).click()
-  await expect(alice.locator('.editor-body')).toHaveText('milk')
+  await expect.poll(() => bodyText(alice)).toBe('milk')
 })
 
 test('History opens a version at this device’s cursor, or at its end, and back at a version where it was scrolled', async ({
@@ -57,8 +64,23 @@ test('History opens a version at this device’s cursor, or at its end, and back
 }) => {
   const name = `alice-${uid()}`
   const page = await signIn(browser, name)
-  const lines = (from: number) => Array.from({ length: 40 }, (_, i) => `line ${from + i}`).join('\n')
-  await newNote(page, 'Long', lines(1))
+  const addLines = (from: number, to: number) =>
+    page.locator('.editor-body').evaluate(
+      (el, [start, end]) => {
+        const { editor } = el as HTMLElement & { editor: import('@tiptap/react').Editor }
+        const content = Array.from({ length: end - start + 1 }, (_, i) => ({
+          type: 'paragraph',
+          content: [{ type: 'text', text: `line ${start + i}` }],
+        }))
+        if (start === 1) editor.commands.setContent(content)
+        else editor.commands.insertContentAt(editor.state.doc.content.size, content)
+      },
+      [from, to] as const,
+    )
+  await newNote(page, 'Long')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.editor-body')).toBeFocused()
+  await addLines(1, 40)
   // Another device of hers shows what has reached the server.
   const other = await signIn(browser, name)
   await row(other, 'Long').click()
@@ -67,8 +89,7 @@ test('History opens a version at this device’s cursor, or at its end, and back
   const history = `/api/docs/${page.url().split('/n/')[1]}/history`
   const { rows } = await (await page.request.get(history)).json()
   const [before, at] = rows.at(-1)
-  await page.keyboard.press('Enter')
-  await page.keyboard.type(lines(41))
+  await addLines(41, 80)
   await expect(line(other, 80)).toBeAttached()
   await line(page, 60).click()
 
@@ -164,12 +185,12 @@ test('History collapses identical neighboring versions to the earliest one, and 
   // A visible edit, then a revert back to the original text (A -> B -> A).
   await page.locator('.editor-body li p').click()
   await page.keyboard.press(lineEnd)
-  await page.keyboard.type(' eggs')
-  await expect(other.locator('.editor-body')).toHaveText('milk eggs')
+  await page.keyboard.insertText(' eggs')
+  await expect.poll(() => bodyText(other)).toBe('milk eggs')
   const s3 = await lastSeq()
 
   for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace')
-  await expect(other.locator('.editor-body')).toHaveText('milk')
+  await expect.poll(() => bodyText(other)).toBe('milk')
 
   const base = Date.parse('2026-01-10T06:00:00.000Z')
   const at = (minute: number) => new Date(base + minute * 60_000).toISOString()
@@ -230,6 +251,15 @@ test('Restore never brings back an assignment alert', async ({ browser }) => {
   await newNote(page, 'Groceries', 'milk')
   await page.getByRole('button', { name: 'Task list', exact: true }).click()
   const history = `/api/docs/${page.url().split('/n/')[1]}/history`
+  // Wait for the task list update to reach the server before reading history.
+  await expect
+    .poll(async () => {
+      const { rows } = await (await page.request.get(history)).json()
+      const doc = new Y.Doc()
+      for (const [, , update] of rows) Y.applyUpdate(doc, Buffer.from(update, 'base64'))
+      return doc.getXmlFragment('content').querySelectorAll('taskItem').length
+    })
+    .toBe(1)
 
   // Assigned along with a new word, then the server takes `assignedBy` off again, which shows nothing.
   await page.route(`**${history}`, async (route) => {

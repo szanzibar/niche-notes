@@ -5,7 +5,7 @@ export const test = base.extend<{ closeWindows: void }>({
   closeWindows: [
     async ({ browser }, use) => {
       await use()
-      for (const context of browser.contexts()) await context.close()
+      await Promise.all(browser.contexts().map((context) => context.close()))
     },
     { auto: true },
   ],
@@ -28,19 +28,29 @@ export const display = (name: string) => name[0].toUpperCase() + name.slice(1).t
 // Each call is its own browser profile, so several people can be signed in at once.
 export async function signIn(browser: Browser, name: string) {
   const page = await (await browser.newContext()).newPage()
-  await page.goto(`/auth/login?as=${name}`)
+  await page.goto(`/auth/login?as=${name}`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByPlaceholder('Search notes')).toBeVisible()
   return page
 }
 
 export async function newNote(page: Page, title: string, body?: string) {
   await page.getByRole('button', { name: 'New note', exact: true }).click()
-  await expect(page.getByPlaceholder('Title')).toBeFocused()
-  await page.keyboard.type(title)
+  const titleInput = page.getByPlaceholder('Title')
+  await expect(titleInput).toBeFocused()
+  await titleInput.fill(title)
   if (body) {
     await page.keyboard.press('Enter')
     await expect(page.locator('.editor-body')).toBeFocused()
-    await page.keyboard.type(body)
+    // TipTap markdown input rules (e.g. "# ", "- ", "[] ") fire on keystrokes; plain text inserts in one step.
+    if (/^([#>*-]|\d+\.|\[\])\s/.test(body)) {
+      await page.keyboard.type(body)
+    } else {
+      const lines = body.split('\n')
+      for (let i = 0; i < lines.length; i++) {
+        if (i > 0) await page.keyboard.press('Enter')
+        if (lines[i]) await page.keyboard.insertText(lines[i])
+      }
+    }
   }
 }
 
@@ -60,7 +70,7 @@ export async function shareWith(page: Page, name: string) {
 export async function typeAtEnd(page: Page, text: string) {
   await page.locator('.editor-body').click()
   await page.keyboard.press('Control+End')
-  await page.keyboard.type(text)
+  await page.keyboard.insertText(text)
 }
 
 // `edge` picks the drop zone: the top or bottom 30% of a row means "next to it", the middle "inside".
@@ -77,13 +87,13 @@ export async function drag(
   const y = edge === 'top' ? to.y + to.height * 0.12 : edge === 'bottom' ? to.y + to.height * 0.88 : to.y + to.height / 2
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
   await page.mouse.down()
-  await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2 + 12, { steps: 4 })
-  await page.mouse.move(to.x + to.width / 2, y, { steps: 12 })
-  await page.mouse.move(to.x + to.width / 2 + 1, y, { steps: 2 })
+  await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2 + 12, { steps: 2 })
+  await page.mouse.move(to.x + to.width / 2, y, { steps: 4 })
+  await page.mouse.move(to.x + to.width / 2 + 1, y, { steps: 1 })
   await check?.()
   await page.mouse.up()
   // dnd-kit swallows a click that lands within a few ms of the drop.
-  await page.waitForTimeout(150)
+  await page.waitForTimeout(60)
 }
 
 export const rowTitles = (page: Page) =>

@@ -177,7 +177,7 @@ test('on a phone, back from a search result and clearing the search shows the la
   for (const title of ['Target', ...Array.from({ length: 20 }, (_, i) => `Filler ${i}`)]) {
     await page.getByRole('button', { name: 'New note', exact: true }).click()
     await expect(page.getByPlaceholder('Title')).toBeFocused()
-    await page.keyboard.type(title)
+    await page.getByPlaceholder('Title').fill(title)
     await page.getByRole('button', { name: 'Back' }).click()
   }
   await expect(row(page, 'Target')).not.toBeInViewport()
@@ -241,6 +241,7 @@ test('on a phone, a fold chevron sits midway between its column and its grip dot
   await expect(page.getByPlaceholder('Title')).toBeFocused()
   await page.keyboard.type('Folds')
   await page.keyboard.press('Enter')
+  await expect(page.locator('.editor-body')).toBeFocused()
   await page.keyboard.type('# Plan')
   await page.keyboard.press('Enter')
   await page.keyboard.type('[] Groceries')

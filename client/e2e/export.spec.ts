@@ -10,8 +10,7 @@ test('Export downloads a picked note as Markdown, and every note as a zip of fol
   browser,
 }) => {
   const b = `bob-${uid()}`
-  await signIn(browser, b)
-  const page = await signIn(browser, `alice-${uid()}`)
+  const [, page] = await Promise.all([signIn(browser, b), signIn(browser, `alice-${uid()}`)])
   await newNote(page, 'Old')
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('button', { name: 'Delete note' }).click()

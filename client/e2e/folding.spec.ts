@@ -15,12 +15,12 @@ async function groceries(page: Page) {
   await tool(page, 'Task list').click()
   await page.keyboard.press('Enter')
   await page.keyboard.press('Tab')
-  await page.keyboard.type('Milk')
+  await page.keyboard.insertText('Milk')
   await page.keyboard.press('Enter')
-  await page.keyboard.type('Eggs')
+  await page.keyboard.insertText('Eggs')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Shift+Tab')
-  await page.keyboard.type('Hardware')
+  await page.keyboard.insertText('Hardware')
 }
 
 test('a line with lines nested under it folds them away with its chevron and back, and Undo leaves the fold', async ({
@@ -361,7 +361,8 @@ async function outline(page: Page) {
   await newNote(page, 'Shop', '# Fruit')
   for (const text of ['Apples', '## Citrus', 'Lemons', '# Veg', 'Kale']) {
     await page.keyboard.press('Enter')
-    await page.keyboard.type(text)
+    if (text.startsWith('#')) await page.keyboard.type(text)
+    else await page.keyboard.insertText(text)
   }
 }
 const heading = (page: Page, text: string) => body(page).locator('h1, h2', { hasText: text })

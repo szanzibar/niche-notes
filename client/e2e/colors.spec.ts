@@ -59,9 +59,8 @@ test('every note gets a color the app wears while it is open, and a picked color
 })
 
 test("a note's color is its viewer's own, so a shared note shows each person their colors", async ({ browser }) => {
-  const alice = await signIn(browser, `alice-${uid()}`)
   const name = `bob-${uid()}`
-  await signIn(browser, name)
+  const [alice] = await Promise.all([signIn(browser, `alice-${uid()}`), signIn(browser, name)])
   await newNote(alice, 'Party')
   await shareWith(alice, name)
   const auto = await accent(alice)
@@ -105,9 +104,8 @@ test('with no note open, the app wears the last note opened on the device, or th
 })
 
 test('symbols on inactive notes wear their own color, while the active row keeps its text color', async ({ browser }) => {
-  const alice = await signIn(browser, `alice-${uid()}`)
   const bob = `bob-${uid()}`
-  await signIn(browser, bob)
+  const [alice] = await Promise.all([signIn(browser, `alice-${uid()}`), signIn(browser, bob)])
 
   const make = async (title: string, color: string) => {
     await newNote(alice, title)
@@ -117,7 +115,7 @@ test('symbols on inactive notes wear their own color, while the active row keeps
     await alice.getByRole('button', { name: 'Pin', exact: true }).click()
     await row(alice, title).locator('..').getByRole('button', { name: 'New note inside' }).click()
     await expect(alice.getByPlaceholder('Title')).toBeFocused()
-    await alice.keyboard.type(`Child ${title}`)
+    await alice.getByPlaceholder('Title').fill(`Child ${title}`)
   }
 
   await make('First', 'Blue')
@@ -138,13 +136,14 @@ test('symbols on inactive notes wear their own color, while the active row keeps
 
   const colors = async (title: string) => {
     const s = symbols(title)
-    return {
-      grip: await textColor(s.grip),
-      chevron: await textColor(s.chevron),
-      pin: await textColor(s.pin),
-      share: await textColor(s.share),
-      plus: await textColor(s.plus),
-    }
+    const [grip, chevron, pin, share, plus] = await Promise.all([
+      textColor(s.grip),
+      textColor(s.chevron),
+      textColor(s.pin),
+      textColor(s.share),
+      textColor(s.plus),
+    ])
+    return { grip, chevron, pin, share, plus }
   }
 
   const first = await colors('First')
@@ -170,6 +169,7 @@ test('symbols on inactive notes wear their own color, while the active row keeps
 
   // Selecting Yellow switches its symbols to black on-accent and gives Green its own ink on all symbols.
   await row(alice, 'Second').click()
+  await expect(row(alice, 'Second')).toHaveAttribute('aria-current', 'page')
   const activeSecond = await colors('Second')
   const inactiveThird = await colors('Third')
   expect([activeSecond.chevron, activeSecond.pin, activeSecond.share, activeSecond.plus]).toEqual([

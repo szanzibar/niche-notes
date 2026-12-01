@@ -173,14 +173,62 @@ test('the trash sweep leaves a note alone while its trash date is unknown', asyn
   // At launch the sweep reads each note's cached meta before the note loads, and a reload between a delete's two
   // writes leaves a copy that says deleted without a date.
   await page.evaluate(
-    async ([id, storeModule, treeModule]) => {
-      const { store } = await import(storeModule)
-      const { purgeExpired } = await import(treeModule)
-      store.meta.set(id, { ...store.meta.get(id), deleted: true })
-      await purgeExpired()
-    },
-    [id, '/src/sync/store.ts', '/src/sync/tree.ts'],
+    () =>
+      new Promise<void>((resolve) => {
+        const check = () => {
+          const open = indexedDB.open('niche-notes')
+          open.onsuccess = () => {
+            const all = open.result.transaction('updates').objectStore('updates').getAll()
+            all.onsuccess = () => {
+              if ((all.result as { seq: number | null }[]).every((r) => r.seq != null)) resolve()
+              else setTimeout(check, 20)
+            }
+          }
+        }
+        check()
+      }),
   )
+  await page.goto('/')
+  await expect(row(page, 'Keep')).toBeVisible()
+  // Wait for launch catch-up (pull + cursor save) to finish before mutating the cached meta for the next launch.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const open = indexedDB.open('niche-notes')
+            open.onsuccess = () => {
+              const req = open.result.transaction('kv').objectStore('kv').get('cursor')
+              req.onsuccess = () => resolve((req.result as { value?: number } | undefined)?.value ?? 0)
+            }
+          }),
+      ),
+    )
+    .toBeGreaterThan(0)
+  await page.evaluate(
+    (id) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('niche-notes')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const tx = open.result.transaction(['docs', 'kv'], 'readwrite')
+          const docs = tx.objectStore('docs')
+          const owner = (JSON.parse(localStorage.getItem('session')!) as { user: { id: string } }).user.id
+          const get = docs.get(id)
+          get.onsuccess = () => {
+            const existing = (get.result ?? { id }) as { id: string; owner?: string; meta?: Record<string, unknown> }
+            docs.put({ ...existing, owner: existing.owner ?? owner, meta: { ...existing.meta, deleted: true } })
+          }
+          // Keep pull() from overwriting the cached meta before purgeExpired() inspects it at launch.
+          tx.objectStore('kv').put({ key: 'cursor', value: Number.MAX_SAFE_INTEGER })
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+    id,
+  )
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Trash (1)' })).toBeVisible()
 
   const other = await signIn(browser, name)
   await row(other, 'Keep').click()

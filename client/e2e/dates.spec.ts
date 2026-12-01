@@ -472,10 +472,10 @@ test('the tree lists dated lines by when they are due, under their notes, and a 
   await newNote(page, 'Chores', 'Milk')
   await tool(page, 'Task list').click()
   await page.keyboard.press('Enter')
-  await page.keyboard.type('book dentist tomorrow')
+  await page.keyboard.insertText('book dentist tomorrow')
   await page.keyboard.press('Enter')
   await expect(due).toHaveText('')
-  await page.keyboard.type('pay rent today')
+  await page.keyboard.insertText('pay rent today')
   await page.keyboard.press('Enter')
   await expect(due).toHaveText('1')
 
@@ -485,9 +485,10 @@ test('the tree lists dated lines by when they are due, under their notes, and a 
   await page.getByLabel('Day', { exact: true }).fill(inDays(-2))
   await page.keyboard.press('Escape')
   await page.locator('.editor-body p').getByText('rake leaves', { exact: true }).click()
+  await page.waitForTimeout(40)
   await page.keyboard.press(lineEnd)
   await page.keyboard.press('Enter')
-  await page.keyboard.type('plant bulbs')
+  await page.keyboard.insertText('plant bulbs')
   await tool(page, 'Date').click()
   await page.getByLabel('Day', { exact: true }).fill(inDays(9))
   await page.keyboard.press('Escape')
@@ -581,7 +582,7 @@ test('a box in Due ticks its line without opening its note, once the ticking sto
   for (const text of ['book dentist', 'water plants']) {
     await page.keyboard.press(lineEnd)
     await page.keyboard.press('Enter')
-    await page.keyboard.type(text)
+    await page.keyboard.insertText(text)
   }
   for (const text of ['pay rent', 'book dentist', 'water plants']) {
     await page.locator('.editor-body p').getByText(text, { exact: true }).click()
@@ -593,11 +594,13 @@ test('a box in Due ticks its line without opening its note, once the ticking sto
   await page.getByRole('button', { name: /^Due \(/ }).click()
   const today = page.getByRole('list', { name: 'Today', exact: true })
   const box = (text: string) => today.getByRole('checkbox', { name: text, exact: true })
+  await page.clock.install({ time: Date.now() })
   await box('book dentist').check()
   // A wrong tap is taken back before the ticking stops.
   await box('water plants').check()
   await box('water plants').uncheck()
   await box('pay rent').check()
+  await page.clock.fastForward(2000)
   await expect(today).not.toContainText('book dentist')
   await expect(line(page, 'book dentist')).toHaveAttribute('data-checked', 'true')
   await expect(box('water plants')).not.toBeChecked()
@@ -701,12 +704,23 @@ test('a note opened at a line far down shows that line in the middle, and again 
   browser,
 }) => {
   const page = await signIn(browser, `alice-${uid()}`)
-  await newNote(page, 'Long', 'line 1')
-  await tool(page, 'Task list').click()
-  for (let i = 2; i <= 40; i++) {
-    await page.keyboard.press('Enter')
-    await page.keyboard.type(i === 30 ? 'pay rent today' : `line ${i}`)
-  }
+  await newNote(page, 'Long')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.editor-body')).toBeFocused()
+  await page.locator('.editor-body').evaluate(
+    (el, today) => {
+      const { editor } = el as HTMLElement & { editor: import('@tiptap/react').Editor }
+      editor.commands.setContent({
+        type: 'taskList',
+        content: Array.from({ length: 40 }, (_, i) => ({
+          type: 'taskItem',
+          attrs: i + 1 === 30 ? { checked: false, due: today } : { checked: false },
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: i + 1 === 30 ? 'pay rent' : `line ${i + 1}` }] }],
+        })),
+      })
+    },
+    inDays(0),
+  )
   await page.locator('.editor-body p').getByText('line 1', { exact: true }).click()
   await page.evaluate(() => document.querySelector('.editor-body')!.closest('.overflow-y-auto')!.scrollTo(0, 0))
   await page.getByRole('button', { name: /^Due \(/ }).click()

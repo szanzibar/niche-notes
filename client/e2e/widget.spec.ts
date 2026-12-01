@@ -78,6 +78,21 @@ test('the notes widget gets all the notes as the tree shows them, with nothing t
   await page.getByRole('button', { name: 'Pin', exact: true }).click()
   await newNote(page, 'Groceries')
   const groceries = page.url().split('/n/')[1]
+  // Wait for the new note's updates to be acknowledged before leaving the page.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const open = indexedDB.open('niche-notes')
+            open.onsuccess = () => {
+              const all = open.result.transaction('updates').objectStore('updates').getAll()
+              all.onsuccess = () => resolve((all.result as { seq: number | null }[]).filter((r) => r.seq == null).length)
+            }
+          }),
+      ),
+    )
+    .toBe(0)
 
   const picked = handOff(page)
   await page.goto('/widget/7?tree')
@@ -246,6 +261,7 @@ test('tapping an empty or repeated line in a widget opens the note at that exact
   }
   for (const placeholder of ['x', 'y']) {
     await page.locator('.editor-body p', { hasText: new RegExp(`^${placeholder}$`) }).click()
+    await page.waitForTimeout(40)
     await page.keyboard.press(lineEnd)
     await page.keyboard.press('Backspace')
   }

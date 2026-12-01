@@ -18,7 +18,7 @@ async function checklist(page: Page, first: string, ...rest: string[]) {
   await tool(page, 'Task list').click()
   for (const line of rest) {
     await page.keyboard.press('Enter')
-    await page.keyboard.type(line)
+    await page.keyboard.insertText(line)
   }
 }
 
@@ -83,12 +83,14 @@ test('a note set to hide checked lines hides each one a moment after it is check
   await hide.click()
   await expect(hide).toHaveAttribute('aria-pressed', 'true')
 
+  await page.clock.install({ time: Date.now() })
   await line('Eggs').click()
   await page.getByRole('checkbox', { name: 'Task item checkbox for Eggs' }).click()
   await expect(line('Eggs')).toBeVisible()
+  await page.clock.fastForward(5000)
   await expect(line('Eggs')).toBeHidden()
   // The cursor left the checked line for the end of the one above.
-  await page.keyboard.type(' and bread')
+  await page.keyboard.insertText(' and bread')
   await expect(line('Milk and bread')).toBeVisible()
 
   // A line checked before the note opened is hidden from the start.
@@ -109,12 +111,14 @@ test('lines ticked in a row stay put until the note is still, then leave togethe
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
 
+  await page.clock.install({ time: Date.now() })
   await page.getByRole('checkbox', { name: 'Task item checkbox for Milk' }).check()
-  await page.waitForTimeout(3000)
+  await page.clock.fastForward(3000)
   await page.getByRole('checkbox', { name: 'Task item checkbox for Eggs' }).check()
-  await page.waitForTimeout(3000)
+  await page.clock.fastForward(3000)
   // Milk was ticked long enough ago to leave, but the tick on Eggs kept the note moving.
   await expect(shown).toHaveText(['Milk', 'Eggs', 'Bread'])
+  await page.clock.fastForward(5000)
   await expect(shown).toHaveText(['Bread'])
 })
 
@@ -130,7 +134,9 @@ test('a note set to delete checked lines hides them, then deletes them the next 
   await expect(hide).toHaveAttribute('aria-pressed', 'false')
   await expect(remove).toHaveAttribute('aria-pressed', 'true')
 
+  await page.clock.install({ time: Date.now() })
   await page.getByRole('checkbox', { name: 'Task item checkbox for Eggs' }).check()
+  await page.clock.fastForward(5000)
   await expect(body(page).locator('li p:visible')).toHaveText(['Milk'])
   await expect(body(page).locator('li p')).toHaveText(['Milk', 'Eggs'])
 
@@ -144,16 +150,19 @@ test('a checked line hides only once every line under it is checked, and only th
   await checklist(page, 'Trip', 'Socks')
   await tool(page, 'Indent').click()
   await page.keyboard.press('Enter')
-  await page.keyboard.type('Charger')
+  await page.keyboard.insertText('Charger')
   const box = (text: string) => page.getByRole('checkbox', { name: `Task item checkbox for ${text}` })
   const shown = body(page).locator('li p:visible')
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
 
+  await page.clock.install({ time: Date.now() })
   await box('Trip').check()
+  await page.clock.fastForward(5000)
   await expect(body(page).locator('[data-lingering]')).toHaveCount(0)
   await expect(shown).toHaveText(['Trip', 'Socks', 'Charger'])
   await box('Socks').check()
+  await page.clock.fastForward(5000)
   await expect(shown).toHaveText(['Trip', 'Charger'])
 
   await page.getByRole('button', { name: 'More' }).click()
@@ -165,6 +174,7 @@ test('a checked line hides only once every line under it is checked, and only th
   // The last line under Trip shows its check before both go.
   await box('Charger').check()
   await expect(shown).toHaveText(['Trip', 'Charger'])
+  await page.clock.fastForward(5000)
   await expect(shown).toHaveCount(0)
 })
 
@@ -173,15 +183,17 @@ test('a task with tasks under it counts the checked ones, hidden ones included',
   await checklist(page, 'Trip', 'Socks')
   await tool(page, 'Indent').click()
   await page.keyboard.press('Enter')
-  await page.keyboard.type('Charger')
+  await page.keyboard.insertText('Charger')
   const count = body(page).locator('.task-count[data-label]')
   await expect(count).toHaveAttribute('data-label', '0/2')
   await expect(count).toBeVisible()
 
+  await page.clock.install({ time: Date.now() })
   await page.getByRole('checkbox', { name: 'Task item checkbox for Socks' }).check()
   await expect(count).toHaveAttribute('data-label', '1/2')
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
+  await page.clock.fastForward(5000)
   await expect(body(page).locator('li p:visible')).toHaveText(['Trip', 'Charger'])
   await expect(count).toHaveAttribute('data-label', '1/2')
   await expect(count).toHaveCount(1)
@@ -205,8 +217,8 @@ test('Uncheck all clears every box in one step that Undo takes back', async ({ b
   await checklist(page, 'Socks', 'Charger')
   for (const item of ['Socks', 'Charger']) await page.getByRole('checkbox', { name: `Task item checkbox for ${item}` }).check()
   const checked = body(page).locator('input[type="checkbox"]:checked')
-  // Undo merges edits made within half a second of each other.
-  await page.waitForTimeout(600)
+  // Undo merges edits made within half a second of each other (lib0 caches Date.now at load time).
+  await page.waitForTimeout(550)
 
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('button', { name: 'Uncheck all' }).click()
@@ -221,16 +233,19 @@ test('Delete checked shows hidden checked lines for a moment, then removes them 
 }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await checklist(page, 'Milk', 'Eggs', 'Bread')
+  await page.clock.install({ time: Date.now() })
   for (const item of ['Eggs', 'Bread']) await page.getByRole('checkbox', { name: `Task item checkbox for ${item}` }).check()
   const lines = body(page).locator('li p')
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
+  await page.clock.fastForward(5000)
   await expect(body(page).locator('li p:visible')).toHaveText(['Milk'])
-  // Undo merges edits made within half a second of each other.
-  await page.waitForTimeout(600)
+  // Undo merges edits made within half a second of each other (lib0 caches Date.now at load time).
+  await page.waitForTimeout(550)
 
   await page.getByRole('button', { name: 'Delete checked' }).click()
   await expect(body(page).locator('li p:visible')).toHaveText(['Milk', 'Eggs', 'Bread'])
+  await page.clock.fastForward(800)
   await expect(lines).toHaveText(['Milk'])
   await page.getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-pressed', 'true')
@@ -243,9 +258,10 @@ test('Delete checked shows hidden checked lines for a moment, then removes them 
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Show' }).click()
   await page.getByRole('button', { name: 'Delete checked' }).click()
+  await page.clock.fastForward(800)
   await expect(body(page).locator('ul')).toHaveCount(0)
   await body(page).click()
-  await page.keyboard.type('done')
+  await page.keyboard.insertText('done')
   await expect(body(page)).toHaveText('done')
 })
 

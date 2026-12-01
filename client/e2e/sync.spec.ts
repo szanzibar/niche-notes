@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { openSync, readdirSync, rmSync } from 'node:fs'
+import { openSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { expect, type Page } from '@playwright/test'
 import { newNote, row, signIn, test, typeAtEnd, uid } from './helpers'
@@ -27,7 +27,10 @@ test('a long edit history is folded into one row and the note survives it everyw
   const name = `alice-${uid()}`
   const text = 'x'.repeat(600)
   const page = await signIn(browser, name)
-  await newNote(page, 'Long', text)
+  await newNote(page, 'Long')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.editor-body')).toBeFocused()
+  await page.keyboard.type(text)
   await expect.poll(() => localRows(page)).toMatchObject({ unsent: 0 })
   expect((await localRows(page)).total).toBeGreaterThan(600)
 
@@ -80,24 +83,39 @@ test('a launch loads only the tree, and notes it never opened still show, search
   await expect(laptop.locator('.editor-body')).toContainText('wool socks')
 })
 
-// A restore stops the server, so this test runs its own Phoenix and Vite. Vite stays up throughout, since a browser
-// keeps a device's notes per address.
-const restoreApp = 'http://localhost:5197'
+// A restore stops the server, so this test runs its own Phoenix on a free port (serving the prebuilt e2e client
+// directly, so the browser keeps the device's notes under one origin without needing a separate Vite server).
 const servers = new Set<() => Promise<unknown>>()
-test.afterEach(() => Promise.all([...servers].map((stop) => stop())))
+const tempFiles = new Set<string>()
+test.afterEach(async () => {
+  await Promise.all([...servers].map((stop) => stop()))
+  for (const file of tempFiles) rmSync(file, { force: true })
+  tempFiles.clear()
+})
+
+async function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer()
+    probe.once('error', reject)
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address() as { port: number }
+      probe.close(() => resolve(port))
+    })
+  })
+}
 
 // Its output lands beside the test's trace.
 async function serve(name: string, command: string, args: string[], env: Record<string, string>, port: number, path = '/') {
-  // A server left from an earlier run would answer in place of this one.
-  await new Promise<void>((resolve, reject) => {
-    const probe = createServer().once('error', reject).listen(port, '127.0.0.1', () => probe.close(() => resolve()))
-  })
   const log = openSync(test.info().outputPath(`${name}.log`), 'a')
-  const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: ['ignore', log, log] })
+  const child = spawn(command, args, { cwd: '../server', env: { ...process.env, ...env }, stdio: ['ignore', log, log], detached: true })
   const exited = once(child, 'exit')
   const stop = async () => {
     servers.delete(stop)
-    child.kill()
+    try {
+      process.kill(-child.pid!, 'SIGKILL')
+    } catch {
+      // Already exited.
+    }
     await exited
   }
   servers.add(stop)
@@ -106,13 +124,15 @@ async function serve(name: string, command: string, args: string[], env: Record<
   return stop
 }
 
-const phoenix = (database: string) =>
+const phoenix = (database: string, port: number, migrate: boolean) =>
   serve(
     'phoenix',
-    'sh',
-    ['-c', 'cd ../server && exec mix do ecto.create --quiet + ecto.migrate --quiet + phx.server'],
-    { MIX_BUILD_ROOT: '_build/e2e', DATABASE_PATH: database, PORT: '4197', GOOGLE_CLIENT_ID: 'e2e' },
-    4197,
+    'mix',
+    migrate
+      ? ['do', 'ecto.create', '--quiet', '--no-compile', '+', 'ecto.migrate', '--quiet', '--no-compile', '+', 'phx.server', '--no-compile']
+      : ['phx.server', '--no-compile'],
+    { E2E: '1', MIX_BUILD_ROOT: '_build/e2e', DATABASE_PATH: database, PORT: String(port), GOOGLE_CLIENT_ID: 'e2e' },
+    port,
     '/api/me',
   )
 
@@ -120,9 +140,17 @@ test('a server restored from a backup gets back what the backup lacks from a pho
   browser,
 }) => {
   test.slow()
-  for (const file of readdirSync('../server/data')) if (file.startsWith('e2e-restore')) rmSync(`../server/data/${file}`)
-  const live = await phoenix('data/e2e-restore.db')
-  await serve('vite', 'node_modules/.bin/vite', ['--port', '5197', '--strictPort'], { PHOENIX_PORT: '4197' }, 5197)
+  const port = await freePort()
+  const restoreApp = `http://localhost:${port}`
+  const liveDb = `/tmp/niche-notes-e2e-restore-${port}.db`
+  const backupDb = `/tmp/niche-notes-e2e-restore-${port}-backup.db`
+  for (const base of [liveDb, backupDb]) {
+    for (const suffix of ['', '-wal', '-shm']) {
+      rmSync(`${base}${suffix}`, { force: true })
+      tempFiles.add(`${base}${suffix}`)
+    }
+  }
+  const live = await phoenix(liveDb, port, true)
 
   const name = `alice-${uid()}`
   const device = async () => {
@@ -137,7 +165,7 @@ test('a server restored from a backup gets back what the backup lacks from a pho
 
   // The README's backup and restore. What is written after the backup reached the old server, so only the phone
   // still has it.
-  execFileSync('sqlite3', ['../server/data/e2e-restore.db', '.backup ../server/data/e2e-restore-backup.db'])
+  execFileSync('sqlite3', [liveDb, `.backup ${backupDb}`])
   await typeAtEnd(phone, ' and eggs')
   await newNote(phone, 'Packing', 'wool socks')
   // A tablet, gone by the restore, writes a note the phone holds only as one row, so the old server numbered
@@ -151,7 +179,7 @@ test('a server restored from a backup gets back what the backup lacks from a pho
   await phone.getByRole('button', { name: 'Clear search' }).click()
   await expect.poll(() => localRows(phone)).toMatchObject({ unsent: 0 })
   await live()
-  await phoenix('data/e2e-restore-backup.db')
+  await phoenix(backupDb, port, false)
 
   // The phone reconnects by itself and sends it all again.
   const laptop = await device()
@@ -180,7 +208,7 @@ test('a server restored from a backup gets back what the backup lacks from a pho
   const doubled = execFileSync('sqlite3', [
     '-cmd',
     '.timeout 5000',
-    '../server/data/e2e-restore-backup.db',
+    backupDb,
     'select count(*) from (select 1 from doc_updates group by doc_id, "update" having count(*) > 1)',
   ])
   expect(doubled.toString().trim()).toBe('0')

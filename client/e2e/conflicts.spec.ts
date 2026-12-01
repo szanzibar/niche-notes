@@ -11,7 +11,7 @@ const textOf = (page: Page, text: string) =>
 
 // Chromium reports a moved caret to ProseMirror once per frame, so a key sent in the same instant
 // acts where the caret was. A person cannot type that fast; a test can.
-const settle = (page: Page) => page.waitForTimeout(60)
+const settle = (page: Page) => page.waitForTimeout(30)
 async function caretIn(page: Page, text: string, where: string) {
   await item(page, text).locator('p').click({ position: { x: 8, y: 10 } })
   await settle(page)
@@ -22,13 +22,12 @@ async function caretIn(page: Page, text: string, where: string) {
 async function sharedChecklist(browser: Browser, lines: string[]) {
   const a = `alice-${uid()}`
   const b = `bob-${uid()}`
-  const bob = await signIn(browser, b)
-  const alice = await signIn(browser, a)
+  const [bob, alice] = await Promise.all([signIn(browser, b), signIn(browser, a)])
   await newNote(alice, 'Shopping', lines[0])
   await alice.getByRole('button', { name: 'Task list' }).click()
   for (const line of lines.slice(1)) {
     await alice.keyboard.press('Enter')
-    await alice.keyboard.type(line)
+    await alice.keyboard.insertText(line)
   }
   await shareWith(alice, b)
   await row(bob, 'Shopping').click()
@@ -75,7 +74,7 @@ test('two people shopping offline: ticks, new rows and edits to one row all merg
     await expect(page.locator('.editor-body li')).toHaveCount(6)
     for (const done of ['milk', 'eggs', 'bread']) await expect(item(page, done)).toHaveAttribute('data-checked', 'true')
     await expect(item(page, 'butter')).toHaveAttribute('data-checked', 'false')
-    expect(await textOf(page, 'butter')).toBe('organic butter (salted)')
+    await expect.poll(() => textOf(page, 'butter')).toBe('organic butter (salted)')
     await expect(item(page, 'apples')).toBeVisible()
     await expect(item(page, 'pears')).toBeVisible()
   }

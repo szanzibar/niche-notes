@@ -159,6 +159,7 @@ test('Enter starts a new line or task plain, while Shift+Enter and a split word 
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Marks')
   await page.keyboard.press('Enter')
+  await expect(body(page)).toBeFocused()
   await page.keyboard.press('ControlOrMeta+b')
   await page.keyboard.type('bold')
   await page.keyboard.press('Shift+Enter')
