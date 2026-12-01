@@ -208,6 +208,8 @@ pub fn setup(app: &mut App) -> tauri::Result<()> {
     }
 
     if std::env::args().any(|arg| arg == IN_TRAY) {
+        // With no window, a hidden one reads the session. A shown window reads it when its page loads.
+        alerts::read_session(app.handle());
         #[cfg(target_os = "macos")]
         app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     } else {

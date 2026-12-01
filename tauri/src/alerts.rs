@@ -39,11 +39,10 @@ pub fn start(app: &AppHandle) {
     });
 
     tauri::async_runtime::spawn(listen(app.clone(), changed));
-    read_session(app);
 }
 
-/// Looks at who is signed in. Called at the start and whenever the window loads a page, since signing in and
-/// out both load one.
+/// Looks at who is signed in. Called when the app starts in the tray and whenever the window loads a page, since
+/// signing in and out both load one.
 pub fn read_session(app: &AppHandle) {
     let app = app.clone();
     // On its own thread, since reading cookies on the main one deadlocks on Windows.
