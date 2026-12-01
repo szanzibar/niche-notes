@@ -4,7 +4,7 @@ import { display, newNote, shareWith, signIn, test, uid } from './helpers'
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const line = (page: Page, text: string) =>
   page.locator('.editor-body li').filter({ has: page.locator('p').getByText(text, { exact: true }) })
-const person = (page: Page, text: string) => line(page, text).locator('> .person-chip')
+const person = (page: Page, text: string) => line(page, text).locator('> div > .person-chip')
 const due = (page: Page) => page.getByRole('button', { name: /^Due \(/ })
 // Who the server tells about each line's person, from the editor's own copy of the note.
 const assignedBy = (page: Page) =>
@@ -110,7 +110,7 @@ test("a guest sees a task's person only when it is the owner, and can't assign",
   await guest.goto(`/s/${links[0].token}`)
   await expect(line(guest, 'Bins')).toBeVisible()
   await expect(person(guest, 'Rent')).toHaveAttribute('data-label', display(a))
-  await expect(person(guest, 'Bins')).not.toHaveAttribute('data-label')
+  await expect(person(guest, 'Bins')).toHaveCount(0)
   await expect(tool(guest, 'Task list')).toBeVisible()
   await expect(tool(guest, 'Assign')).toHaveCount(0)
 })

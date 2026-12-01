@@ -5,7 +5,7 @@ import { lineEnd, newNote, phoneOnly, row, signIn, test, uid } from './helpers'
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const line = (page: Page, text: string) =>
   page.locator('.editor-body li').filter({ has: page.locator('p').getByText(text, { exact: true }) })
-const chip = (page: Page, text: string) => line(page, text).locator('> .due-chip')
+const chip = (page: Page, text: string) => line(page, text).locator('> div > .due-chip')
 
 // The day the app writes, from the same clock.
 function inDays(days: number) {
@@ -386,7 +386,7 @@ test('the chip or Escape keeps typed words as words, and Undo brings them back',
   await expect(typed).toHaveText('Monday')
   await chip(page, 'Monday pasta').click()
   await expect(typed).toHaveCount(0)
-  await expect(chip(page, 'Monday pasta')).not.toHaveAttribute('data-label')
+  await expect(chip(page, 'Monday pasta')).toHaveCount(0)
   // More words on a line that names a day leave the day alone.
   await page.keyboard.type(' bake')
   await expect(typed).toHaveCount(0)

@@ -267,3 +267,20 @@ test('a code block has no box around each of its lines, and inline code keeps it
   expect(await border('.editor-body pre code')).toBe('0px')
   expect(await border('.editor-body p code')).not.toBe('0px')
 })
+
+test("a parent task's count follows its text on its own line, above the tasks under it", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Produce', 'Bananas'])
+  await page.keyboard.press('Tab')
+  const count = page.locator('.editor-body .task-count')
+  await expect(count).toHaveAttribute('data-label', '0/1')
+
+  const text = (line: string) => page.locator('.editor-body li > div > p').filter({ hasText: line }).boundingBox()
+  const parent = (await text('Produce'))!
+  const child = (await text('Bananas'))!
+  const box = (await count.boundingBox())!
+  expect(box.x).toBeGreaterThan(parent.x + parent.width - 1)
+  expect(box.y + box.height / 2).toBeGreaterThan(parent.y)
+  expect(box.y + box.height / 2).toBeLessThan(child.y)
+})

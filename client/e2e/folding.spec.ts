@@ -59,7 +59,7 @@ test('a line with lines nested under it folds them away with its chevron and bac
   await page.mouse.move(0, 0)
   await expect(chevron(page, 'Groceries list')).toHaveCSS('opacity', '1')
 
-  await expect(item(page, 'Groceries list').locator('> .task-count')).toHaveAttribute('data-label', '1/2')
+  await expect(item(page, 'Groceries list').locator('> div > .task-count')).toHaveAttribute('data-label', '1/2')
 
   // Enter at its end starts a line below the lines it hides.
   await page.keyboard.press('Enter')

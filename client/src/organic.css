@@ -266,7 +266,7 @@ html[data-look="organic"] :is(.due-chip, .person-chip) {
   padding-inline: 0.65rem;
 }
 html[data-look="organic"] .editor-body .due-chip[data-overdue] { border-color: var(--note-ink); }
-html[data-look="organic"] .editor-body :is(.typed-words, li > .due-chip[data-typed]) { background: color-mix(in oklab, var(--note) 40%, transparent); color: var(--ink); border-radius: 12px 8px 14px 9px; }
+html[data-look="organic"] .editor-body :is(.typed-words, li > div > .due-chip[data-typed]) { background: color-mix(in oklab, var(--note) 40%, transparent); color: var(--ink); border-radius: 12px 8px 14px 9px; }
 
 /* A tick is drawn in the note's color, and a ticked task grows a leaf. */
 html[data-look="organic"] input[type="checkbox"] {
@@ -330,7 +330,7 @@ html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-du
   left: 0;
 }
 html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > p:first-of-type { display: inline; }
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > :is(.due-chip, .person-chip, .task-count)[data-label] {
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > :is(.due-chip, .person-chip, .task-count) {
   display: inline-block;
   margin: 0 0 0 0.6rem;
   vertical-align: 0.1em;
