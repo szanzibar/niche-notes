@@ -351,6 +351,19 @@ html[data-look="retro"] [data-row] > button[aria-label="New note inside"] {
   html[data-look="retro"] [data-row]:is(:hover, :focus-within) > button[aria-label="New note inside"] { opacity: 1; }
 }
 
+/* A line's grip is the same six squares as the handle beside other lines. */
+html[data-look="retro"] .editor-body .line-grip > svg { display: none; }
+html[data-look="retro"] .editor-body .line-grip::before {
+  content: "";
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  background: currentColor;
+  --grip: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 2h4v4H4zm12 0h4v4h-4zM4 8h4v4H4zm12 0h4v4h-4zM4 14h4v4H4zm12 0h4v4h-4z'/></svg>");
+  mask: var(--grip);
+  -webkit-mask: var(--grip);
+}
+
 /* A fold is a 9px box with a minus in it, or a plus when shut. */
 html[data-look="retro"] :is([data-row] > button:is([aria-label="Collapse"], [aria-label="Expand"]), [data-section-head] > button[aria-expanded], .editor-body .line-fold) {
   display: flex;
