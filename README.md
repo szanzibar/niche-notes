@@ -1,8 +1,102 @@
-# niche-notes
+<div align="center">
 
-A self-hosted, offline-first notes app for a family. One Docker container, one SQLite file, Pocket ID login. See [docs/spec.md](docs/spec.md) for what it does and [docs/adr/](docs/adr/) for why.
+<img src="client/public/icons/icon-192.png" alt="Niche Notes icon" width="68" />
 
-## Run it
+# Niche Notes
+
+**The perfect app to fit my niche: todo lists, shopping lists, random unstructured lists, notes about anything.**  
+*Offline first + real time collaboration. Simple & self hosted. Colorful, fun, data dense, sometimes even unhinged UX.*
+
+[Why](#why-i-built-it) · [Due](#every-due-task-in-one-place) · [Themes](#three-themes-plus-dark-mode) · [Phone & Desktop](#everywhere-you-are) · [Get an Invite](#want-an-account) · [Self-Host](#for-self-hosters--developers)
+
+</div>
+
+<br />
+
+![Niche Notes showing personal todo list with dates, highlights, and nested notes](docs/screenshots/hero-confetti.png)
+
+---
+
+### Why I built it
+
+- **Unstructured notes, real to-dos.** Drop checkboxes anywhere in a note. Type `tomorrow at 5pm` or `every Monday` and it becomes a due date with reminders and Google Calendar sync.
+- **Offline first + real time collaboration.** Works on a plane or in the grocery store backrooms where radio signals exist only in your mind. When you're back online, edits merge and sync live — edit the same shopping list together, assign tasks with `@name`, or share a guest link with someone who has no account.
+- **Easy organization.** No folders — any note can hold other notes. Pick a color for each one, pin favorites, and search everything instantly.
+- **Colorful, fun, data dense, sometimes even unhinged UX.** Flat borders, bold note colors, compact density, zero clutter, and three themes you can switch between on a whim.
+- **Simple & self hosted.** Built for my wife, me, and close friends & family. No subscription, no bloat.
+
+---
+
+### Every due task, in one place
+
+Write tasks wherever they make sense — personal todos, shared family lists, groceries. **Due** pulls them all together automatically. Shared lists fold checked items out of the way and remember things you buy often.
+
+![Due view pulling tasks from Family todo, Personal todo, and Evening routine](docs/screenshots/due-and-groceries.png)
+
+---
+
+### Three themes, plus dark mode
+
+Pick the vibe you like in Settings — it follows you to every device.
+
+#### Organic
+*Hand-drawn paper and a little plant that grows every time you tick off a task.*
+
+![Organic theme with blooming plant](docs/screenshots/theme-organic.png)
+
+*Neither you nor your plant can escape death.*
+
+![Organic theme with a dead plant after too many tasks](docs/screenshots/theme-organic-dead.png)
+
+#### Retro 95
+*Classic 90s desktop nostalgia, pixel icons and all.*
+
+![Retro 95 theme with floppy disk checklist and table](docs/screenshots/theme-retro.png)
+
+#### Dark mode
+*Fourteen note colors that stay crisp in light or dark.*
+
+![Dark mode on an evening routine note](docs/screenshots/theme-dark.png)
+
+---
+
+### Everywhere you are
+
+Made for android phones first, with desktop apps for Mac, Windows, and Linux — plus Android home-screen widgets and offline browser support.
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="docs/screenshots/mobile-tree.png" alt="Phone note tree" width="270" /><br />
+        <sub><b>Your tree</b> — colors, pins, search &amp; due count</sub>
+      </td>
+      <td align="center">
+        <img src="docs/screenshots/mobile-note.png" alt="Phone note editor" width="270" /><br />
+        <sub><b>Fast editing</b> — tap toolbar, dates &amp; subtasks</sub>
+      </td>
+    </tr>
+  </table>
+</div>
+
+---
+
+### How do I get in on this?
+
+If you're family or friends message me and I'll send you an invite. Or fork it and run it in your own homelab.
+
+---
+
+### For self-hosters & developers
+
+One Docker container, one SQLite file, Pocket ID login. See [docs/spec.md](docs/spec.md) for what it does and [docs/adr/](docs/adr/) for why.
+
+<details>
+<summary><b>Run it, back up &amp; restore, develop, and build the apps</b></summary>
+
+<br />
+
+#### Run it
 
 ```bash
 cp .env.example .env     # fill in the values
@@ -15,7 +109,7 @@ owned by your user, so any SQLite backup tool on the host can snapshot it.
 
 In Pocket ID, register an OIDC client with redirect URI `https://<PHX_HOST>/auth/callback`.
 
-## Back up and restore
+#### Back up and restore
 
 Back up three things: `.env`, `docker-compose.yml`, and a snapshot of `data/niche_notes.db` taken while the app
 runs, with SQLite's own backup, such as `sqlite3 data/niche_notes.db ".backup copy.db"`. A plain copy of the
@@ -55,7 +149,7 @@ that has a link still opens: tunnel to port 4000 of the address that
 open `/s/<link>` on `localhost` there. Delete the copy with the same `docker compose` flags and `down`, then
 `rm -r restore-test`.
 
-## Develop
+#### Develop
 
 ```bash
 mise install
@@ -74,7 +168,7 @@ the installed app. In WSL it is the Windows app, built with `cargo-xwin`, which 
 `./private-files.sh save` zips what git leaves out, such as `.env`, the signing keys and the dev database, and
 `restore` puts it in place in another clone.
 
-## Apps
+#### Apps
 
 - **Android.** The Tauri project's Android app: the site in its own window, with widgets, and alerts through
   Firebase. Login opens Pocket ID in the default browser, as on the desktop. `tauri/android.sh` builds the APK
@@ -108,3 +202,5 @@ the installed app. In WSL it is the Windows app, built with `cargo-xwin`, which 
   updates signed with it.
 - **Web.** Chrome and Edge also install the site as an app. Passkeys, offline and notifications work there as in
   the browser.
+
+</details>
