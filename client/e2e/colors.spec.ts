@@ -126,7 +126,6 @@ test('symbols on inactive notes wear their own color, while the active row keeps
   const symbols = (title: string) => {
     const line = row(alice, title).locator('..')
     return {
-      grip: line.locator('> span[aria-hidden]'),
       chevron: line.getByRole('button', { name: 'Collapse' }),
       pin: row(alice, title).locator('svg').first(),
       share: row(alice, title).getByRole('img', { name: 'Shared' }),
@@ -136,14 +135,13 @@ test('symbols on inactive notes wear their own color, while the active row keeps
 
   const colors = async (title: string) => {
     const s = symbols(title)
-    const [grip, chevron, pin, share, plus] = await Promise.all([
-      textColor(s.grip),
+    const [chevron, pin, share, plus] = await Promise.all([
       textColor(s.chevron),
       textColor(s.pin),
       textColor(s.share),
       textColor(s.plus),
     ])
-    return { grip, chevron, pin, share, plus }
+    return { chevron, pin, share, plus }
   }
 
   const first = await colors('First')

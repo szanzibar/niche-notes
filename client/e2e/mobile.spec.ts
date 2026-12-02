@@ -330,13 +330,15 @@ test('on a phone, a list line shows its grip only while the selection is on it, 
   await expect(page.locator('.editor-body li p').getByText('Nested', { exact: true })).toBeHidden()
 })
 
-test('on a phone under Retro, a tree row shows its grip', async ({ browser }) => {
+test('on a phone, a tree row has no grip in any theme', async ({ browser }) => {
   const page = await phone(browser, `alice-${uid()}`)
   await page.getByRole('button', { name: 'New note', exact: true }).click()
   await page.keyboard.type('Milk')
   await page.getByRole('button', { name: 'Back' }).click()
-  await page.getByRole('button', { name: 'Settings' }).click()
-  await page.getByRole('button', { name: 'Retro 95' }).click()
-  await page.getByRole('button', { name: 'Close' }).click()
-  await expect(page.locator('aside [data-row] > span[aria-hidden]:not([data-note-bitmap])')).toBeVisible()
+  for (const theme of ['Confetti', 'Retro 95', 'Organic']) {
+    await page.getByRole('button', { name: 'Settings' }).click()
+    await page.getByRole('button', { name: theme, exact: true }).click()
+    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.locator('aside [data-row] > span[aria-hidden]')).toHaveCount(0)
+  }
 })

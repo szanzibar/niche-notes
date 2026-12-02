@@ -88,7 +88,7 @@ test('a folded note still shows its pinned notes', async ({ browser }) => {
   await expect(page.getByRole('button', { name: /hidden$/ })).toHaveCount(0)
 })
 
-test('on a touch screen a finger drags a row once it holds it anywhere, and the row shows a grip on its left', async ({
+test('on a touch screen a finger drags a row once it holds it anywhere, with no grip on its left', async ({
   browser,
 }) => {
   phoneOnly()
@@ -101,10 +101,9 @@ test('on a touch screen a finger drags a row once it holds it anywhere, and the 
     await page.keyboard.type(title)
     await page.getByRole('button', { name: 'Back' }).click()
   }
-  const grip = (await row(page, 'Banana').locator('..').locator('svg').first().boundingBox())!
   const from = (await row(page, 'Banana').boundingBox())!
   const to = (await row(page, 'Apple').boundingBox())!
-  expect(grip.x).toBeLessThan(from.x)
+  await expect(row(page, 'Banana').locator('..').locator('> span[aria-hidden]')).toHaveCount(0)
 
   const cdp = await context.newCDPSession(page)
   const touch = (type: string, y = 0) =>

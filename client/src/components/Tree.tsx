@@ -57,7 +57,6 @@ import {
   ClockIcon,
   CloseIcon,
   FilterIcon,
-  GripIcon,
   MoreIcon,
   PinIcon,
   PlusIcon,
@@ -853,13 +852,6 @@ function Row({
             style={{ left: 4 + line.depth * INDENT }}
           />
         )}
-        <span
-          aria-hidden
-          data-gutter
-          className={`hidden h-11 w-7 shrink-0 items-center justify-center pointer-coarse:flex ${active ? 'text-on-accent/80' : 'note-ink'}`}
-        >
-          <GripIcon className="h-5 w-5" />
-        </span>
         {kids.length > 0 ? (
           <button
             type="button"
@@ -908,7 +900,6 @@ function Row({
           style={{ paddingLeft: 4 + (depth + 1) * INDENT }}
           onClick={() => expand(id)}
         >
-          <span className="hidden w-7 shrink-0 pointer-coarse:block" />
           <span className="flex w-7 shrink-0 justify-center">
             <MoreIcon className="size-4" />
           </span>
