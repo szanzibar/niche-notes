@@ -406,3 +406,38 @@ test("typing in Organic leaves the editor bar's hand-drawn icons in place, since
   await expect(page.locator('.editor-body li p')).toHaveText('Milk and eggs')
   expect(await page.evaluate(() => (window as { added?: number }).added)).toBe(0)
 })
+
+test('wrapped links and links on checked tasks keep their wave on every row and follow light and dark', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Links', 'x')
+  await chooseTheme(page, 'Organic')
+  await page.evaluate(() =>
+    (document.querySelector('.ProseMirror') as unknown as { editor: { commands: { setContent: (html: string) => void } } }).editor.commands.setContent(
+      '<p>Read <a href="https://example.com">this long link that wraps across more than one line on a phone screen</a> today</p>' +
+        '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Done <a href="https://example.com">a link inside a checked task that also wraps to a second line</a></p></li></ul>',
+    ),
+  )
+  await page.setViewportSize({ width: 390, height: 800 })
+
+  const inspect = () =>
+    page.locator('.editor-body a').evaluateAll((links) =>
+      links.map((a) => ({
+        rows: a.getClientRects().length,
+        bg: getComputedStyle(a).backgroundImage,
+        after: getComputedStyle(a, '::after').content,
+        pStrike: getComputedStyle(a.closest('p')!).textDecorationLine,
+      })),
+    )
+
+  await expect.poll(async () => (await inspect()).every((l) => l.rows > 1 && l.bg.includes('data:image/svg+xml') && l.after === 'none')).toBe(true)
+  const [plain, checked] = await inspect()
+  expect(checked.pStrike).toContain('line-through')
+  expect(plain.bg).toContain('%232257d6')
+  expect(checked.bg).toContain('%232257d6')
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Dark', exact: true }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect.poll(async () => (await inspect()).every((l) => l.bg.includes('%239db8ff'))).toBe(true)
+})
