@@ -43,8 +43,8 @@ PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3000/ npm run e2e -- --browser=webkit
 
 Steven keeps the running task list in a note on the prod server, shared by the guest link in `.env` as
 `PUBLIC_DEV_TASK_LIST`. Read it from the repo root with
-`NOTES_LINK=$(grep PUBLIC_DEV_TASK_LIST .env | cut -d= -f2-) node client/scripts/note.mjs show ""`, and tick an item
-once it is done with `check "" "<item text>"`.
+`./client/scripts/note.mjs tasks show`, and tick an item once it is done with
+`./client/scripts/note.mjs tasks check "<item text>"`.
 
 In dev, `/auth/login` signs in a local user without Pocket ID, and `/auth/login?as=<name>` signs in another.
 

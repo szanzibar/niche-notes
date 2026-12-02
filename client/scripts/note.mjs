@@ -1,20 +1,36 @@
 #!/usr/bin/env node
 // Read and tick notes from the terminal, through the same channel the app uses.
-//   node scripts/note.mjs list
-//   node scripts/note.mjs show "<title>"
-//   node scripts/note.mjs check "<title>" "<item text>"
-//   node scripts/note.mjs bullet "<title>" "<heading>" "<text>"
-//   node scripts/note.mjs rewrite "<title>" "<line text>" "<text>"
+//   ./client/scripts/note.mjs list
+//   ./client/scripts/note.mjs show "<title>"
+//   ./client/scripts/note.mjs check "<title>" "<item text>"
+//   ./client/scripts/note.mjs bullet "<title>" "<heading>" "<text>"
+//   ./client/scripts/note.mjs rewrite "<title>" "<line text>" "<text>"
+//   ./client/scripts/note.mjs tasks show | check "<item>" | bullet "<heading>" "<text>" | rewrite "<old>" "<new>"
 // NOTES_URL (default http://localhost:4100) and NOTES_AS (dev login name, default dev).
 // NOTES_LINK, a note's guest link, reads and ticks just that note on whichever server the link is for.
+// The `tasks` form reads PUBLIC_DEV_TASK_LIST from .env so callers need no env prefix or title arg.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { Socket } from 'phoenix'
 import * as Y from 'yjs'
 
-const LINK = process.env.NOTES_LINK
+const ENV = new URL('../../.env', import.meta.url)
+const argv = process.argv.slice(2)
+const tasksMode = argv[0] === 'tasks'
+const taskLink = () => {
+  if (!existsSync(ENV)) return undefined
+  const line = readFileSync(ENV, 'utf8')
+    .split(/\r?\n/)
+    .find((l) => l.startsWith('PUBLIC_DEV_TASK_LIST='))
+  return line?.slice('PUBLIC_DEV_TASK_LIST='.length).trim() || undefined
+}
+const LINK = tasksMode ? (process.env.NOTES_LINK ?? taskLink()) : process.env.NOTES_LINK
+if (tasksMode && !LINK) {
+  console.error('PUBLIC_DEV_TASK_LIST not found in .env')
+  process.exit(1)
+}
 const BASE = LINK ? new URL(LINK).origin : (process.env.NOTES_URL ?? 'http://localhost:4100')
 const AS = process.env.NOTES_AS ?? 'dev'
-const [command, titleArg, itemArg, textArg] = process.argv.slice(2)
+const [command, titleArg, itemArg, textArg] = tasksMode ? [argv[1], '', ...argv.slice(2)] : argv
 
 // A visit without the guest's cookie would sign in yet another guest.
 const GUEST = new URL('../../.guest-cookie', import.meta.url)
