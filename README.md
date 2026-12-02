@@ -7,7 +7,7 @@
 **The perfect app to fit my niche: todo lists, shopping lists, random unstructured lists, notes about anything.**  
 *Offline first + real time collaboration. Simple & self hosted. Colorful, fun, data dense, sometimes even unhinged UX.*
 
-[Why](#why-i-built-it) · [Due](#every-due-task-in-one-place) · [Themes](#three-themes-plus-dark-mode) · [Phone & Desktop](#everywhere-you-are) · [Get an Invite](#want-an-account) · [Self-Host](#for-self-hosters--developers)
+[Why](#why-i-built-it) · [Notes](#real-notes-not-just-checklists) · [Due](#every-due-task-in-one-place) · [Themes](#three-themes-plus-dark-mode) · [Phone & Desktop](#everywhere-you-are) · [Self-Host](#self-hosting)
 
 </div>
 
@@ -19,11 +19,19 @@
 
 ### Why I built it
 
-- **Unstructured notes, real to-dos.** Drop checkboxes anywhere in a note. Type `tomorrow at 5pm` or `every Monday` and it becomes a due date with reminders and Google Calendar sync.
+- **Notes about anything + real to-dos.** Write full notes with headings, tables, quotes, code blocks, and collapsible sections — or drop checkboxes anywhere and type `tomorrow at 5pm` or `every Monday` to get due dates, reminders, and Google Calendar sync.
 - **Offline first + real time collaboration.** Works on a plane or in the grocery store backrooms where radio signals exist only in your mind. When you're back online, edits merge and sync live — edit the same shopping list together, assign tasks with `@name`, or share a guest link with someone who has no account.
 - **Easy organization.** No folders — any note can hold other notes. Pick a color for each one, pin favorites, and search everything instantly.
 - **Colorful, fun, data dense, sometimes even unhinged UX.** Flat borders, bold note colors, compact density, zero clutter, and three themes you can switch between on a whim.
 - **Simple & self hosted.** Built for my wife, me, and close friends & family. No subscription, no bloat.
+
+---
+
+### Real notes, not just checklists
+
+Long-form notes feel right at home: markdown shortcuts, headings that fold, highlights, blockquotes, tables, code blocks, nested lists, 2 weeks of version history, and Markdown export whenever you want your data out.
+
+![Long-form floppy disk field guide note showing highlight, blockquote, table, nested bullets, and code block](docs/screenshots/notes-floppy.png)
 
 ---
 
@@ -44,7 +52,7 @@ Pick the vibe you like in Settings — it follows you to every device.
 
 ![Organic theme with blooming plant](docs/screenshots/theme-organic.png)
 
-*Neither you nor your plant can escape death.*
+*Careful though: do too many tasks and the plant dies. (Don't worry, a new species sprouts next.)*
 
 ![Organic theme with a dead plant after too many tasks](docs/screenshots/theme-organic-dead.png)
 
@@ -62,7 +70,7 @@ Pick the vibe you like in Settings — it follows you to every device.
 
 ### Everywhere you are
 
-Made for android phones first, with desktop apps for Mac, Windows, and Linux — plus Android home-screen widgets and offline browser support.
+Made for phones first, with desktop apps for Mac, Windows, and Linux — plus Android home-screen widgets and offline browser support.
 
 <div align="center">
   <table>
@@ -81,33 +89,60 @@ Made for android phones first, with desktop apps for Mac, Windows, and Linux —
 
 ---
 
-### How do I get in on this?
+### Want an account?
 
-If you're family or friends message me and I'll send you an invite. Or fork it and run it in your own homelab.
+I run this for me, close friends & family — just message me and I'll send you an invite.
 
 ---
 
-### For self-hosters & developers
+### Self-hosting
 
-One Docker container, one SQLite file, Pocket ID login. See [docs/spec.md](docs/spec.md) for what it does and [docs/adr/](docs/adr/) for why.
+One Docker container, one SQLite file, and [Pocket ID](https://pocket-id.org/) for passkey login. See [docs/spec.md](docs/spec.md) for what it does and [docs/adr/](docs/adr/) for why.
+
+#### 1. Run the server
+
+1. Copy `docker-compose.yml` and `.env.example` → `.env`, and fill in:
+   - `PHX_HOST` — your domain (e.g. `notes.example.com`)
+   - `SECRET_KEY_BASE` — `openssl rand -base64 64 | tr -d '\n'`
+   - `POCKET_ID_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` — from an OIDC client in Pocket ID with redirect URI `https://<PHX_HOST>/auth/callback`
+2. Create the data folder (owned by uid `1000`) and start it:
+   ```bash
+   mkdir data
+   docker compose up -d
+   ```
+3. Put a TLS reverse proxy (Caddy, Nginx, Traefik, etc.) in front of `127.0.0.1:4000` with WebSocket support.
+
+**Optional extras:**
+- **Google Calendar sync:** create a Google OAuth client with redirect URI `https://<PHX_HOST>/auth/google/callback` and add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `.env`.
+- **Web app (no build needed):** Chrome and Edge install your site straight from the browser as a PWA — passkeys, offline mode, and Web Push alerts all work out of the box.
+
+#### 2. Build your own native apps (optional)
+
+> **Note:** The pre-built releases on this repository are hardcoded to my server's domain, so to use the native desktop or Android apps with your own instance, build them from your own fork.
+
+The easiest way is to **fork this repo** and let GitHub Actions build them for you:
+
+- **Desktop (macOS, Windows, Linux):**
+  1. Generate a Tauri updater keypair (`cargo tauri signer generate -w updater.key`).
+  2. Put the public key in `tauri/tauri.conf.json` (`plugins.updater.pubkey`) and change `plugins.updater.endpoints` in `tauri/tauri.release.conf.json` to point to your fork.
+  3. In your fork's **Settings → Secrets and variables → Actions**, add:
+     - Variable `PHX_HOST` (your domain)
+     - Secret `TAURI_SIGNING_PRIVATE_KEY` (the contents of `updater.key`)
+  4. Run the **Desktop app** workflow in the Actions tab — it publishes installers (`niche-notes-mac.dmg`, `niche-notes-windows-setup.exe`, `.deb`, and an Arch pacman repo) under your fork's `desktop` release with auto-updates enabled. *(Or build locally for your current machine with `tauri/build.sh` and `tauri/updater.key`.)*
+
+- **Android (with home-screen widgets & Firebase alerts):**
+  1. Pick a unique app ID (e.g. `com.yourname.nichenotes`) and create a signing keystore (`keytool -genkey ...`).
+  2. Add `ANDROID_APP_ID` and the keystore's SHA-256 fingerprint (`ANDROID_CERT_SHA256`) to your server's `.env` so deep links verify cleanly.
+  3. For push alerts: create a Firebase project for your `ANDROID_APP_ID`, download `google-services.json`, and put its service account JSON (base64 on one line) into `FIREBASE_SERVICE_ACCOUNT` in your server's `.env`.
+  4. In your fork's **Settings → Secrets and variables → Actions**, add:
+     - Variables: `PHX_HOST`, `ANDROID_APP_ID`
+     - Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PROPERTIES`, `GOOGLE_SERVICES_JSON`
+  5. Run the **Android APK** workflow in the Actions tab to publish a self-updating APK release. *(Or build locally inside Docker with `tauri/android.sh`.)*
 
 <details>
-<summary><b>Run it, back up &amp; restore, develop, and build the apps</b></summary>
+<summary><b>Back up &amp; restore, local development, and platform install notes</b></summary>
 
 <br />
-
-#### Run it
-
-```bash
-cp .env.example .env     # fill in the values
-mkdir data               # the container runs as uid 1000 and needs to own it
-docker compose up -d     # serves on 127.0.0.1:$PORT, put a TLS proxy in front
-```
-
-The image is published by GitHub Actions on every push to `main`. The database is `data/niche_notes.db`,
-owned by your user, so any SQLite backup tool on the host can snapshot it.
-
-In Pocket ID, register an OIDC client with redirect URI `https://<PHX_HOST>/auth/callback`.
 
 #### Back up and restore
 
@@ -168,39 +203,16 @@ the installed app. In WSL it is the Windows app, built with `cargo-xwin`, which 
 `./private-files.sh save` zips what git leaves out, such as `.env`, the signing keys and the dev database, and
 `restore` puts it in place in another clone.
 
-#### Apps
+#### Platform install notes
 
-- **Android.** The Tauri project's Android app: the site in its own window, with widgets, and alerts through
-  Firebase. Login opens Pocket ID in the default browser, as on the desktop. `tauri/android.sh` builds the APK
-  inside a Docker image with the Android SDK, for the server in `.env`'s `PHX_HOST` and with `ANDROID_APP_ID` as
-  its id. It needs Firebase's `google-services.json` in `tauri/gen/android/app`, and it is signed with
-  `tauri/gen/android/keystore.properties` when that is there. A push to `main` that touches `tauri/` publishes the
-  signed APK as a GitHub release, using the keystore and Firebase settings from three repository secrets and
-  `PHX_HOST` and `ANDROID_APP_ID` from repository variables. Installed apps download a newer release by themselves
-  and offer it on their next launch. The first update asks to allow installing unknown apps. The server's
-  `FIREBASE_SERVICE_ACCOUNT` sends its alerts.
-- **Desktop.** A Tauri app for macOS on Apple silicon, Windows and Linux: the site in its own window, which stays
-  in the tray for alerts, starts at login and updates itself. Install `niche-notes-mac.dmg` or
-  `niche-notes-windows-setup.exe` from the repository's `desktop` release. Neither carries a paid certificate, so a
-  Mac asks for Open Anyway in System Settings once, and Windows shows SmartScreen once and needs Smart App Control
-  off. On Arch the same release is the pacman repo `nichenotes`, so `pacman -Syu` updates the app with the system.
-  Add it last in `/etc/pacman.conf`, so Arch's own repos win any clash of names, then run
-  `sudo pacman -Sy niche-notes`:
-
+- **macOS & Windows:** builds carry no paid certificate, so macOS asks for *Open Anyway* in System Settings once, and Windows shows SmartScreen once (and needs Smart App Control off).
+- **Arch Linux:** the desktop release doubles as a pacman repo. Add your fork's release URL last in `/etc/pacman.conf` and run `sudo pacman -Sy niche-notes`:
   ```ini
   [nichenotes]
   SigLevel = Never
-  Server = https://github.com/szanzibar/niche-notes/releases/download/desktop
+  Server = https://github.com/<your-user>/niche-notes/releases/download/desktop
   ```
-
-  It is unsigned because a key in CI would sit beside the code it signs, and `SigLevel` applies to this repo
-  alone. Spell check uses the system's languages, so German also needs `hunspell-de` and German in the desktop's
-  language list. Login opens Pocket ID in the default browser, since a passkey can't work in the app's window. A
-  push to `main` that touches `tauri/` builds them for the `PHX_HOST` repository variable and publishes them,
-  signed for updates with the `TAURI_SIGNING_PRIVATE_KEY` secret. `tauri/build.sh` builds the same on the machine
-  it runs on, with the key in `tauri/updater.key`. Keep that key safe, because an installed app only takes
-  updates signed with it.
-- **Web.** Chrome and Edge also install the site as an app. Passkeys, offline and notifications work there as in
-  the browser.
+  Spell check uses the system's hunspell dictionaries (e.g. `hunspell-en_us`, `hunspell-de`).
+- **Android:** the first self-update asks permission to install unknown apps.
 
 </details>
