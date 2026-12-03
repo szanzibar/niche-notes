@@ -15,6 +15,7 @@ import {
   BulletListIcon,
   CalendarIcon,
   CheckIcon,
+  CloseIcon,
   CodeBlockIcon,
   ChecklistIcon,
   CodeIcon,
@@ -31,6 +32,7 @@ import {
   OpenLinkIcon,
   OutdentIcon,
   PersonIcon,
+  PlusIcon,
   QuoteIcon,
   RedoIcon,
   StrikeIcon,
@@ -62,6 +64,10 @@ const DURATIONS = [
   ['3h', '3 hours', 180],
 ] as const
 const FIELD = 'h-9 min-w-0 border-2 border-border bg-bg px-2 outline-none focus:border-accent-ink'
+// A date or time input can't show words, so an empty one hides under its name until it is focused.
+const UNSET = 'peer min-w-0 flex-1 bg-transparent outline-none focus:opacity-100'
+// A cross keeps focus where it was, so the field it empties lets go to show its name again.
+const leaveField = () => document.activeElement instanceof HTMLInputElement && document.activeElement.blur()
 // Each change to these sends the menu a transaction, and the bar redraws on every transaction, so they are made once.
 // The box sits under the link, or over it when the keyboard leaves no room below.
 const LINK_BOX = { placement: 'bottom-start', offset: 6, shift: { padding: 8 } } as const
@@ -78,12 +84,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   const [href, setHref] = useState('')
   // Daily is Weekly on all seven days, so the date box remembers which was tapped until it closes.
   const [weekly, setWeekly] = useState(false)
-  // Until reveals its date field once tapped, before a day is picked.
-  const [pickingUntil, setPickingUntil] = useState(false)
-  useEffect(() => {
-    setWeekly(false)
-    setPickingUntil(false)
-  }, [row])
+  useEffect(() => setWeekly(false), [row])
   const navigate = useNavigate()
   const dueTool = useRef<HTMLButtonElement>(null)
   const personTool = useRef<HTMLButtonElement>(null)
@@ -179,10 +180,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   const pick = (next: string) => setDue(time ? `${next}T${time}` : next)
   // A new rule moves the date to the rule's first day.
   const setRule = (next: Rule | null) => {
-    if (!next) {
-      setPickingUntil(false)
-      return due && setDue(due, null)
-    }
+    if (!next) return due && setDue(due, null)
     const repeat = formatRule(next)
     const first = onRule(due ?? inDays(0), repeat)
     setDue(first, ruleOn(repeat, first))
@@ -303,7 +301,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
               open={row === 'due'}
               onOpenChange={(open) => (open ? setRow('due') : close())}
               sticky
-              className="w-[min(calc(100vw-1rem),22rem)]"
+              className="w-[min(calc(100vw-1rem),24rem)]"
               trigger={
                 <Tool ref={dueTool} label="Date" disabled={!line} active={row === 'due' || Boolean(due)}>
                   <CalendarIcon className={ICON} />
@@ -324,7 +322,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                     </Tool>
                   ))}
                 </Group>
-                {/* An empty field holds the value it shows in grey, so a change to one part of it saves the whole. */}
+                {/* An empty Day holds today in grey, so a change to one part of it saves the whole. */}
                 <div className="flex gap-1">
                   <label data-field className={`${FIELD} flex flex-1 items-center gap-1 focus-within:border-accent-ink`}>
                     {day && <span className="shrink-0">{start.toLocaleDateString(undefined, { weekday: 'short' })}</span>}
@@ -336,14 +334,27 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                       className={`min-w-0 flex-1 bg-transparent outline-none ${day ? '' : 'text-ink-muted'}`}
                     />
                   </label>
-                  <input
-                    type="time"
-                    aria-label="Time"
-                    value={time || '12:30'}
-                    onChange={(e) => setDue(e.target.value ? `${day || inDays(0)}T${e.target.value}` : day || null)}
-                    data-field
-                    className={`${FIELD} w-28 ${time ? '' : 'text-ink-muted'}`}
-                  />
+                  <label data-field className={`${FIELD} relative flex shrink-0 items-center focus-within:border-accent-ink`}>
+                    <input
+                      type="time"
+                      aria-label="Time"
+                      value={time}
+                      onChange={(e) => setDue(e.target.value ? `${day || inDays(0)}T${e.target.value}` : day || null)}
+                      className={`${UNSET} ${time ? '' : 'opacity-0'}`}
+                    />
+                    {!time && <AddField>Time</AddField>}
+                  </label>
+                  {time && (
+                    <Tool
+                      label="Remove time"
+                      onClick={() => {
+                        leaveField()
+                        setDue(day)
+                      }}
+                    >
+                      <CloseIcon className={ICON} />
+                    </Tool>
+                  )}
                 </div>
                 {time && (
                   <Group className="[&>*]:flex-1">
@@ -455,45 +466,33 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                       )}
                       <span className="min-w-0 flex-1 text-sm font-bold">{describeRule(rule, start)}</span>
                     </div>
-                    <Group className="[&>*]:flex-1">
-                      <Tool
-                        label="Forever"
-                        active={!until && !pickingUntil}
-                        onClick={() => {
-                          setPickingUntil(false)
-                          if (until) setRule({ ...rule, until: null })
-                        }}
-                      >
-                        Forever
-                      </Tool>
-                      <Tool
-                        label="Until"
-                        active={Boolean(until) || pickingUntil}
-                        onClick={() => {
-                          if (!until) setPickingUntil(true)
-                        }}
-                      >
-                        Until
-                      </Tool>
-                    </Group>
-                    {(until || pickingUntil) && (
-                      <label data-field className={`${FIELD} flex items-center gap-1 focus-within:border-accent-ink`}>
+                    <div className="flex gap-1">
+                      <label data-field className={`${FIELD} relative flex flex-1 items-center gap-1 focus-within:border-accent-ink`}>
                         {until && (
-                          <span className="shrink-0">{parseDay(until).toLocaleDateString(undefined, { weekday: 'short' })}</span>
+                          <span className="shrink-0">Until {parseDay(until).toLocaleDateString(undefined, { weekday: 'short' })}</span>
                         )}
                         <input
                           type="date"
                           aria-label="End date"
                           min={day || inDays(0)}
                           value={until ?? ''}
-                          onChange={(e) => {
-                            setRule({ ...rule, until: e.target.value || null })
-                            if (!e.target.value) setPickingUntil(false)
-                          }}
-                          className={`min-w-0 flex-1 bg-transparent outline-none ${until ? '' : 'text-ink-muted'}`}
+                          onChange={(e) => setRule({ ...rule, until: e.target.value || null })}
+                          className={`${UNSET} ${until ? '' : 'opacity-0'}`}
                         />
+                        {!until && <AddField>Until</AddField>}
                       </label>
-                    )}
+                      {until && (
+                        <Tool
+                          label="Remove end date"
+                          onClick={() => {
+                            leaveField()
+                            setRule({ ...rule, until: null })
+                          }}
+                        >
+                          <CloseIcon className={ICON} />
+                        </Tool>
+                      )}
+                    </div>
                   </>
                 )}
                 {due && (
@@ -696,6 +695,15 @@ function Group({
   ref?: React.Ref<HTMLDivElement>
 }) {
   return <div ref={ref} className={`flex shrink-0 ${className}`}>{children}</div>
+}
+
+function AddField({ children }: { children: string }) {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-y-0 flex items-center gap-1 text-sm font-bold peer-focus:hidden">
+      <PlusIcon className="h-4 w-4" />
+      {children}
+    </span>
+  )
 }
 
 function Tool({ label, active, ...props }: React.ComponentProps<'button'> & { label: string; active?: boolean }) {

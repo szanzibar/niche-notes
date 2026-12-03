@@ -73,9 +73,10 @@ html[data-look="retro"] body {
 html[data-look="retro"] { --text-lg: 1em; --text-sm: 1em; --text-xs: 1em; }
 html[data-look="retro"] [data-section-label] { letter-spacing: 0; text-transform: none; }
 html[data-look="retro"] [data-note-bitmap] { align-self: center; }
-/* Icons draw at 24px, and the pin and share marker in a tree row at 12, the only sizes where their cells land on whole pixels. */
+/* Icons draw at 24px, and the pin and share marker in a tree row and the plus in an empty field at 12, the only sizes where their cells land on whole pixels. */
 html[data-look="retro"] svg.px { width: 24px; height: 24px; display: block; flex-shrink: 0; }
 html[data-look="retro"] :is([data-name] ~ svg.px, [data-name] ~ [role="img"] > svg.px) { width: 12px; height: 12px; }
+html[data-look="retro"] [data-field] svg.px { width: 12px; height: 12px; }
 /* The page and folder bitmaps are drawn on 16 pixels, so they stay 16. */
 html[data-look="retro"] svg.px[data-note-bitmap] { width: 16px; height: 16px; }
 

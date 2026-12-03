@@ -66,7 +66,7 @@ test('a checkbox line takes a date from the Date box and shows it at its end', a
   await expect(line(page, 'Rent')).not.toHaveAttribute('data-duration')
 })
 
-test('a change to one part of the Day or the Time saves the whole date', async ({ browser }) => {
+test('a change to one part of the Day saves the whole date', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Chores', 'Rent')
   await tool(page, 'Task list').click()
@@ -76,10 +76,37 @@ test('a change to one part of the Day or the Time saves the whole date', async (
   await page.keyboard.type('12')
   const december = `${new Date().getFullYear()}-12-${inDays(0).slice(8)}`
   await expect(line(page, 'Rent')).toHaveAttribute('data-due', december)
+})
 
-  await page.getByLabel('Time', { exact: true }).click({ position: { x: 12, y: 15 } })
-  await page.keyboard.type('1')
-  await expect(line(page, 'Rent')).toHaveAttribute('data-due', `${december}T13:30`)
+test('an unset Time or End date shows only its name, until focused, and the cross takes it off again', async ({
+  browser,
+}) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Health', 'Antibiotics')
+  await tool(page, 'Task list').click()
+  await tool(page, 'Date').click()
+  await tool(page, 'Today').click()
+  await tool(page, 'Daily').click()
+
+  for (const [name, shown, value, remove] of [
+    ['Time', 'Time', '18:00', 'Remove time'],
+    ['End date', 'Until', inDays(1), 'Remove end date'],
+  ]) {
+    const input = page.getByLabel(name, { exact: true })
+    const field = page.locator(`label:has([aria-label="${name}"])`)
+    await expect(field).toHaveText(shown)
+    await expect(input).toHaveCSS('opacity', '0')
+    await input.focus()
+    await expect(input).toHaveCSS('opacity', '1')
+    await input.fill(value)
+    await expect(field).not.toHaveText(shown)
+    await tool(page, remove).click()
+    await expect(input).toHaveValue('')
+    await expect(input).toHaveCSS('opacity', '0')
+    await expect(field).toHaveText(shown)
+  }
+  await expect(line(page, 'Antibiotics')).toHaveAttribute('data-due', inDays(0))
+  await expect(line(page, 'Antibiotics')).toHaveAttribute('data-repeat', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU')
 })
 
 test('on a phone, a tap right of a dated line puts the cursor at its end', async ({ browser }) => {
@@ -888,13 +915,7 @@ test('a repeating line can have an end date, and ticking its last occurrence che
   await tool(page, 'Today').click()
   await tool(page, 'Daily').click()
 
-  await expect(tool(page, 'Forever')).toHaveAttribute('aria-pressed', 'true')
-  await expect(tool(page, 'Until')).toHaveAttribute('aria-pressed', 'false')
   const until = page.getByLabel('End date', { exact: true })
-  await expect(until).toBeHidden()
-  await tool(page, 'Until').click()
-  await expect(tool(page, 'Until')).toHaveAttribute('aria-pressed', 'true')
-  await expect(tool(page, 'Forever')).toHaveAttribute('aria-pressed', 'false')
   await until.fill(inDays(1))
   await expect(line(page, 'Antibiotics')).toHaveAttribute(
     'data-repeat',
@@ -902,12 +923,10 @@ test('a repeating line can have an end date, and ticking its last occurrence che
   )
   await expect(page.getByText(/^Every day, until /)).toBeVisible()
 
-  // Switching back to Forever removes the end date, then setting Until again restores it.
-  await tool(page, 'Forever').click()
+  // Removing the end date repeats forever, and a new one ends it again.
+  await tool(page, 'Remove end date').click()
   await expect(line(page, 'Antibiotics')).toHaveAttribute('data-repeat', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU')
   await expect(page.getByText('Every day', { exact: true })).toBeVisible()
-  await expect(until).toBeHidden()
-  await tool(page, 'Until').click()
   await until.fill(inDays(1))
   await page.keyboard.press('Escape')
 
@@ -952,7 +971,6 @@ test('an end date before the line is a repeat day moves up to the first one', as
   await tool(page, 'Date').click()
   await tool(page, 'Today').click()
   await tool(page, 'Weekly').click()
-  await tool(page, 'Until').click()
   await page.getByLabel('End date', { exact: true }).fill(inDays(-3))
   await expect(line(page, 'Antibiotics')).toHaveAttribute('data-repeat', new RegExp(`UNTIL=${inDays(0).replace(/-/g, '')}$`))
   await expect(line(page, 'Antibiotics')).toHaveAttribute('data-due', inDays(0))
@@ -965,7 +983,6 @@ test('ticking a repeating line on its final occurrence in Due checks it off', as
   await tool(page, 'Date').click()
   await tool(page, 'Today').click()
   await tool(page, 'Daily').click()
-  await tool(page, 'Until').click()
   await page.getByLabel('End date', { exact: true }).fill(inDays(0))
   await page.keyboard.press('Escape')
 
