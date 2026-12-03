@@ -96,7 +96,8 @@ test('a link to one of our notes opens it in place, from /n/ or /?n= and with it
     await page.keyboard.press('Enter')
     await body(page).locator('a', { hasText: word }).click()
     const popup = page.waitForEvent('popup', { timeout: 1000 }).catch(() => null)
-    await open.click()
+    // A slow tap, which the box outlasts.
+    await open.click({ delay: 300 })
     await expect(page.getByPlaceholder('Title')).toHaveValue('Target')
     expect(await popup).toBeNull()
   }

@@ -215,6 +215,8 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
           target="_blank"
           rel="noopener noreferrer"
           title="Open link"
+          // The box shows only while the editor has focus.
+          onMouseDown={(e) => e.preventDefault()}
           // A link to one of our notes opens it in place, over the list like any note.
           onClick={(e) => {
             const note = notePath(link!)
