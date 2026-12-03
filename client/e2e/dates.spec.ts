@@ -66,7 +66,7 @@ test('a checkbox line takes a date from the Date box and shows it at its end', a
   await expect(line(page, 'Rent')).not.toHaveAttribute('data-duration')
 })
 
-test('a change to one part of the Day saves the whole date', async ({ browser }) => {
+test('a change to one part of the Day or the Time saves the whole date', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Chores', 'Rent')
   await tool(page, 'Task list').click()
@@ -76,6 +76,13 @@ test('a change to one part of the Day saves the whole date', async ({ browser })
   await page.keyboard.type('12')
   const december = `${new Date().getFullYear()}-12-${inDays(0).slice(8)}`
   await expect(line(page, 'Rent')).toHaveAttribute('data-due', december)
+
+  // Focusing an empty Time saves 12:30, and typing only the hour keeps its minutes.
+  await page.getByLabel('Time', { exact: true }).click({ position: { x: 12, y: 15 } })
+  await expect(line(page, 'Rent')).toHaveAttribute('data-due', `${december}T12:30`)
+  await page.keyboard.type('8')
+  await page.locator('.editor-body').click()
+  await expect(line(page, 'Rent')).toHaveAttribute('data-due', `${december}T20:30`)
 })
 
 test('an unset Time or End date shows only its name, until focused, and the cross takes it off again', async ({

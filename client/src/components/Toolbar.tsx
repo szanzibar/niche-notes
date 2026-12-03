@@ -340,6 +340,8 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                       aria-label="Time"
                       value={time}
                       onChange={(e) => setDue(e.target.value ? `${day || inDays(0)}T${e.target.value}` : day || null)}
+                      // A real time to edit, so changing only the hour saves the whole.
+                      onFocus={() => time || setDue(`${day || inDays(0)}T12:30`)}
                       className={`${UNSET} ${time ? '' : 'opacity-0'}`}
                     />
                     {!time && <AddField>Time</AddField>}
