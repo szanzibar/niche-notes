@@ -1,46 +1,28 @@
 ---
 name: validate-android
 description: >-
-  Compile-validates Android Kotlin and Java changes for Niche Notes inside the
-  nichenotes-tauri-android Docker image without installing Java or the Android
-  SDK on the host. Use whenever files under tauri/gen/android/ are modified.
+  Builds and tests Android changes for Niche Notes with tauri/android.sh --dev,
+  which compiles inside Docker, so the host needs no Java or Android SDK. Use
+  whenever files under tauri/gen/android/ change, and to try a change on
+  Steven's phone over adb.
 ---
 
-# Validate Android in Docker
+# Validate Android
 
-The host machine does not install Java or the Android SDK. Use the repository's
-Docker toolchain image (`nichenotes-tauri-android`) and its cached volumes to
-compile-check Android Kotlin and Java changes quickly without rebuilding Rust.
-
-## Steps
-
-1. Confirm the `nichenotes-tauri-android` image exists (if missing, build it
-   from `tauri/android.Dockerfile`):
+1. Build Niche Notes Dev, which compiles the Kotlin, Java and Rust in the
+   toolchain image. A warm build takes about 20 seconds.
    ```bash
-   docker image ls nichenotes-tauri-android
-   # If absent:
-   docker build --platform linux/amd64 -t nichenotes-tauri-android -f tauri/android.Dockerfile tauri
+   ./tauri/android.sh --dev
    ```
+   It has to finish with `Finished 1 APK`, and `git status --short` should
+   show only your own changes.
 
-2. Run Gradle's Kotlin and Java compile tasks inside the container, mounting
-   the Cargo registry volume (required for `:tauri-android`), the Gradle cache
-   volume, and the Android keys volume, with `.env` loaded for `ANDROID_APP_ID`
-   and `PHX_HOST`:
-   ```bash
-   docker run --rm --platform linux/amd64 \
-     --env-file "$PWD/.env" \
-     -v "$PWD/tauri:/project" \
-     -w /project/gen/android \
-     -v nichenotes-cargo-registry:/root/.cargo/registry \
-     -v nichenotes-gradle:/root/.gradle \
-     -v nichenotes-android-keys:/root/.android \
-     nichenotes-tauri-android \
-     ./gradlew compileArm64DebugKotlin compileArm64DebugJavaWithJavac
-   ```
+2. To try the change on the phone, run `./dev.sh` and check that `adb devices`
+   lists the phone. With the phone attached, `android.sh --dev` installs the
+   app and runs `adb reverse tcp:5173 tcp:5173`, so Niche Notes Dev loads the
+   local Vite. It installs beside the real app and never touches what that app
+   stored. Ask Steven before tapping or typing on his phone over adb.
 
-3. Verify `BUILD SUCCESSFUL` with zero errors and no new compiler warnings in
-   the modified files, then check `git status --short` to ensure no untracked
-   build artifacts were left behind.
-
-4. For a full APK build (when Rust or Tauri config changed too), use
-   `./tauri/android.sh --debug`.
+3. `./tauri/android.sh` without `--dev` builds the real app. Run it only to
+   check something that the Dev app doesn't have, such as the real app's
+   links. CI builds the releases.

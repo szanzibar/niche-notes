@@ -28,6 +28,7 @@ cd server && mix test        # also mix compile --warnings-as-errors, mix format
 cd client && npm run build   # tsc then vite, writes to server/priv/static
 cd client && npm run e2e     # Playwright against its own Phoenix on a free port, serving a production build of the client that it rebuilds when the source changes
 cd client && npm run e2e:app # the same Phoenix with the desktop app over WebDriver, in Docker
+tauri/android.sh --dev       # Niche Notes Dev's APK in Docker, installed on a phone that adb sees; run it after any change in tauri/gen/android
 ```
 
 The browsers in `client/e2e` never load the apps' shell, so `client/e2e-app` covers what the shell does to the page and runs before an app release.
