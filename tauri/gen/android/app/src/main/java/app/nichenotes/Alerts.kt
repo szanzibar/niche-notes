@@ -27,7 +27,7 @@ class Alerts : FirebaseMessagingService() {
   override fun onMessageReceived(message: RemoteMessage) {
     val alert = message.data
     if (alert.containsKey("widgets")) return NoteWidget.refreshAll(this)
-    if (alert.containsKey("dismiss")) return dismiss(this, alert["note"], alert["text"])
+    if (alert.containsKey("dismiss")) return dismiss(alert.getValue("note"), alert.getValue("text"))
     val manager = getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(
       NotificationChannel(CHANNEL, getString(R.string.alerts), NotificationManager.IMPORTANCE_HIGH)
@@ -60,27 +60,19 @@ class Alerts : FirebaseMessagingService() {
     manager.notify(alert["tag"], 0, notification.build())
   }
 
+  // Cancels every standing alert for this task, including earlier days of a repeating one or its assignment.
+  private fun dismiss(note: String, text: String) {
+    val manager = getSystemService(NotificationManager::class.java)
+    for (shown in manager.activeNotifications) {
+      val extras = shown.notification.extras
+      if (extras.getString("note") == note && extras.getString("text") == text) manager.cancel(shown.tag, shown.id)
+    }
+  }
+
   companion object {
     private const val CHANNEL = "alerts"
     const val DONE = "app.nichenotes.DONE"
     const val SNOOZE = "app.nichenotes.SNOOZE"
-
-    // Cancels every standing alert for this task, including earlier days of a repeating one or its assignment.
-    fun dismiss(context: Context, note: String?, text: String?) {
-      if (note == null || text == null) return
-      val manager = context.getSystemService(NotificationManager::class.java)
-      for (shown in manager.activeNotifications) {
-        val extras = shown.notification.extras
-        val same =
-          if (extras.containsKey("note")) {
-            extras.getString("note") == note && extras.getString("text") == text
-          } else {
-            val tag = shown.tag ?: ""
-            tag == "assigned $note $text" || (tag.startsWith("$note ") && tag.endsWith(" $text"))
-          }
-        if (same) manager.cancel(shown.tag, shown.id)
-      }
-    }
 
     fun register(context: Context, token: String) {
       val body = JSONObject()
@@ -126,7 +118,6 @@ class AlertAction : BroadcastReceiver() {
       val status = Alerts.send(context, "PATCH", "/api/docs/${alert.getString("note")}/line", change)
       if (status in 200..299 || status == 404) {
         context.getSystemService(NotificationManager::class.java).cancel(alert.getString("tag"), 0)
-        Alerts.dismiss(context, alert.getString("note"), alert.getString("text"))
         NoteWidget.refreshAll(context)
       }
       finished.finish()

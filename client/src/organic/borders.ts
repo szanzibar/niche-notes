@@ -81,7 +81,7 @@ function drawing(el: HTMLElement, spec: Spec, key: string, w: number, h: number)
   const y = spec.kind === 'under' ? h - 3 : 3
   return {
     ink: url(svg(w, h, `<path d="${linePath(w, key, { amp: amp * 0.8, width: 2.2 })}" transform="translate(0 ${y})"/>`)),
-    deco: el.matches('[data-toolbar]') ? url(svg(w, h + TWIG, `<g transform="translate(0 ${y + TWIG})">${twigs(w, key, amp * 0.8, ink)}</g>`)) : undefined,
+    deco: el.matches('[data-toolbar]') ? url(svg(w, h + 2 * TWIG, `<g transform="translate(0 ${y + TWIG})">${twigs(w, key, amp * 0.8, ink)}</g>`)) : undefined,
   }
 }
 
@@ -113,7 +113,7 @@ function draw(el: HTMLElement) {
 }
 
 // Shapes every line shares, which the stylesheet colors: a tick, the pen's straight rules stretched to any length and
-// the leaf on a checked line. Links paint their own wave as an inline background so wrapped links underline every row.
+// the leaf on a checked line.
 const WAVE = `M0 3${Array.from({ length: 42 }, (_, i) => `L${(i + 1) * 2} ${fx1(3 + (1.1 + 0.7 * Math.sin((i + 1) * 0.37)) * Math.sin(((i + 1) / 42) * Math.PI * 8))}`).join('')}`
 const wave = (color: string) => svg(84, 6, `<path d="${WAVE}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round"/>`)
 const SHAPES = {

@@ -128,7 +128,8 @@ defmodule NicheNotes.Reminders do
     %{state | notes: notes, seen: seen}
   end
 
-  # Any line that had already come due and is now ticked, moved or gone has its standing alert dismissed.
+  # Any line that had already come due and is now ticked, moved or gone has its standing alert dismissed. An edit to
+  # its text counts too, since Done can't find the line anymore. Known and accepted: typing on it re-sends the dismiss.
   defp dismiss_gone(_id, [], _current, _now), do: :ok
 
   defp dismiss_gone(id, previous, current, now) do

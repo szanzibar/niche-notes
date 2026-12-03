@@ -48,5 +48,4 @@ export function dismissAlerts(note: string, text: string) {
         if (data?.note === note && data?.text === match) n.close()
       }
     })
-    .catch(() => {})
 }

@@ -468,7 +468,7 @@ test("Organic's note header matches the tree header's height and never scrolls o
       .toEqual({ diff: 0, bottomInset: 1, mainScroll: 0 })
   }
 
-  // On a phone with the keyboard up, reopening the note keeps its header pinned at top: 0.
+  // Nothing can scroll the note's pane, so the keyboard opening never pushes its header off the top.
   await page.evaluate(() => document.documentElement.setAttribute('data-density', 'default'))
   await page.setViewportSize({ width: 412, height: 915 })
   await page.getByRole('button', { name: 'Back' }).click()
@@ -477,10 +477,11 @@ test("Organic's note header matches the tree header's height and never scrolls o
   await page.setViewportSize({ width: 412, height: 480 })
   await expect
     .poll(() =>
-      page.evaluate(() => ({
-        top: document.querySelector('.note-header')!.getBoundingClientRect().top,
-        mainScroll: document.querySelector('main')!.scrollTop,
-      })),
+      page.evaluate(() => {
+        const main = document.querySelector('main')!
+        main.scrollTop = 100
+        return { top: document.querySelector('.note-header')!.getBoundingClientRect().top, mainScroll: main.scrollTop }
+      }),
     )
     .toEqual({ top: 0, mainScroll: 0 })
 })

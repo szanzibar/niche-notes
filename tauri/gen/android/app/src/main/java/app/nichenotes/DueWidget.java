@@ -138,11 +138,7 @@ public class DueWidget extends NoteWidget {
                     Alerts.Companion.send(context, "PATCH", "/api/widget/due", change);
                 } else {
                     int status = Alerts.Companion.send(context, "PATCH", "/api/docs/" + intent.getStringExtra("note") + "/line", change);
-                    if (status >= 200 && status <= 299 || status == 404) {
-                        Alerts.Companion.dismiss(context, intent.getStringExtra("note"), intent.getStringExtra("text"));
-                    } else {
-                        mark(context, widgets, intent, false);
-                    }
+                    if (status < 200 || (status > 299 && status != 404)) mark(context, widgets, intent, false);
                     Thread.sleep(Math.max(0, tapped + STILL_MS - System.currentTimeMillis()));
                 }
                 if (section != null || lastTick == tapped) refreshAll(context);
