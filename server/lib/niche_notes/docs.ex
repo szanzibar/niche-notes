@@ -707,6 +707,7 @@ defmodule NicheNotes.Docs do
     for user_id <- member_ids(doc_id),
         do: NicheNotesWeb.Endpoint.broadcast("user:#{user_id}", "changed", %{doc: doc_id})
 
+    Reminders.changed()
     stored
   end
 

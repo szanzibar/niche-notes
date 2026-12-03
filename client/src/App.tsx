@@ -127,7 +127,7 @@ function Shell() {
   if (s.me!.guest) {
     const guestNote = noteId ?? s.shares.find((share) => share.user_id === s.me!.id)?.doc_id
     return (
-      <main className="flex h-dvh flex-col overflow-hidden">
+      <main className="flex h-dvh min-h-0 min-w-0 flex-col overflow-clip">
         {guestNote ? (
           <Note id={guestNote} />
         ) : (
@@ -141,7 +141,7 @@ function Shell() {
       <aside
         data-win="tree"
         data-idle={noteId ? '' : undefined}
-        className={`${noteId ? 'hidden md:flex' : 'flex'} h-full flex-col overflow-hidden border-border bg-tint md:border-r-2`}
+        className={`${noteId ? 'hidden md:flex' : 'flex'} h-full min-h-0 min-w-0 flex-col overflow-clip border-border bg-tint md:border-r-2`}
       >
         {look === 'retro' && (
           <div data-titlebar>
@@ -152,7 +152,7 @@ function Shell() {
         )}
         <Tree open={noteId} />
       </aside>
-      <main data-win="note" data-empty={!noteId || undefined} className={`${noteId ? 'flex' : 'hidden md:flex'} h-full flex-col overflow-hidden`}>
+      <main data-win="note" data-empty={!noteId || undefined} className={`${noteId ? 'flex' : 'hidden md:flex'} h-full min-h-0 min-w-0 flex-col overflow-clip`}>
         <Note id={noteId} />
       </main>
     </div>

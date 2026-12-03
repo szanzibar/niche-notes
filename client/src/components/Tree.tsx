@@ -795,7 +795,7 @@ function RootDropZone({ active, children }: { active: boolean; children: React.R
     <header
       ref={setNodeRef}
       data-drop-into={active || undefined}
-      className={`flex items-center gap-2 border-b-2 border-border px-4 py-2 ${active ? 'bg-accent text-on-accent' : ''}`}
+      className={`flex shrink-0 items-center gap-2 border-b-2 border-border px-4 py-2 ${active ? 'bg-accent text-on-accent' : ''}`}
     >
       {children}
     </header>

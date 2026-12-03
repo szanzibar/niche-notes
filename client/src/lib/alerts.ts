@@ -34,3 +34,19 @@ export async function registerAlerts() {
     (await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: (await api.pushKey()).key }))
   await api.subscribe(subscription.toJSON(), Intl.DateTimeFormat().resolvedOptions().timeZone)
 }
+
+// Closes any standing web notifications for a task that was just marked off in this browser.
+export function dismissAlerts(note: string, text: string) {
+  if (!('serviceWorker' in navigator)) return
+  const match = text.slice(0, 200)
+  void navigator.serviceWorker
+    .getRegistration()
+    .then((reg) => reg?.getNotifications())
+    .then((list) => {
+      for (const n of list ?? []) {
+        const data = n.data as { note?: string; text?: string } | null
+        if (data?.note === note && data?.text === match) n.close()
+      }
+    })
+    .catch(() => {})
+}

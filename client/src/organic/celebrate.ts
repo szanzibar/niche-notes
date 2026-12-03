@@ -6,7 +6,7 @@ const PETALS = [['#d94b3b', '#f2b33d'], ['#FF8AD0', '#C3A3FF', '#8B3DFF'], ['#FF
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // A short label that rises from a point and fades.
-export function floatLabel(text: string, x: number, y: number) {
+function floatLabel(text: string, x: number, y: number) {
   if (still()) return
   const label = Object.assign(document.createElement('span'), { className: 'plant-float', textContent: text })
   Object.assign(label.style, { left: `${x}px`, top: `${y}px` })

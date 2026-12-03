@@ -6,6 +6,8 @@ interface Spec {
   r?: number
   // How far the fill reaches past the element on each side.
   out?: number
+  // Distance from the element's bottom edge when it shouldn't bleed below, as for the note's header.
+  bottom?: number
   amp?: number
 }
 
@@ -15,7 +17,7 @@ const TARGETS: [string, (el: HTMLElement) => Spec][] = [
   ['[data-field]', () => ({ kind: 'card', r: 10 })],
   ['[data-row], [data-ghost]', (el) => ({ kind: el.hasAttribute('data-active') || el.getAttribute('aria-selected') === 'true' ? 'card' : 'blob', r: 12 })],
   ['[data-tabs] [aria-pressed="true"]', () => ({ kind: 'ring', r: 16 })],
-  ['.note-header', () => ({ kind: 'blob', r: 4, out: 6, amp: 2.4 })],
+  ['.note-header', () => ({ kind: 'blob', r: 4, out: 6, bottom: 1, amp: 2.4 })],
   ['aside', () => ({ kind: 'side' })],
   ['aside > header', () => ({ kind: 'under' })],
   ['aside > footer, [data-toolbar]', () => ({ kind: 'over' })],
@@ -57,8 +59,9 @@ function twigs(len: number, key: string, amp: number, ink: string) {
 
 function drawing(el: HTMLElement, spec: Spec, key: string, w: number, h: number) {
   const out = spec.out ?? 0
+  const bottom = spec.bottom ?? -out
   const W = w + out * 2
-  const H = h + out * 2
+  const H = h + out - bottom
   const amp = spec.amp ?? 1.4 * (h < 34 ? 0.6 : 1)
   const r = spec.r ?? 10
   // An inset of 2 keeps the wobble inside the mask.
@@ -78,7 +81,7 @@ function drawing(el: HTMLElement, spec: Spec, key: string, w: number, h: number)
   const y = spec.kind === 'under' ? h - 3 : 3
   return {
     ink: url(svg(w, h, `<path d="${linePath(w, key, { amp: amp * 0.8, width: 2.2 })}" transform="translate(0 ${y})"/>`)),
-    deco: el.matches('[data-toolbar]') ? url(svg(w, h + 2 * TWIG, `<g transform="translate(0 ${y + TWIG})">${twigs(w, key, amp * 0.8, ink)}</g>`)) : undefined,
+    deco: el.matches('[data-toolbar]') ? url(svg(w, h + TWIG, `<g transform="translate(0 ${y + TWIG})">${twigs(w, key, amp * 0.8, ink)}</g>`)) : undefined,
   }
 }
 
@@ -92,12 +95,14 @@ function draw(el: HTMLElement) {
   if (!w || !h) return
   const spec = target[1](el)
   const key = el.dataset.id ?? el.getAttribute('aria-label') ?? el.textContent.slice(0, 40)
-  const cached = [spec.kind, key, w, h, spec.r, spec.out, isDark()].join('|')
+  const cached = [spec.kind, key, w, h, spec.r, spec.out, spec.bottom, isDark()].join('|')
   if (drawn.size > 4000) drawn.clear()
   if (!drawn.has(cached)) drawn.set(cached, drawing(el, spec, key, w, h))
   if (getComputedStyle(el).position === 'static') el.style.position = 'relative'
   el.dataset.sk = spec.kind
   el.style.setProperty('--sk-out', `${spec.out ?? 0}px`)
+  if (spec.bottom != null) el.style.setProperty('--sk-bottom', `${spec.bottom}px`)
+  else el.style.removeProperty('--sk-bottom')
   el.style.setProperty('--sk-left', `${left}px`)
   el.style.setProperty('--sk-twig', `${TWIG}px`)
   const layers = drawn.get(cached)!
@@ -154,7 +159,7 @@ export function drawBorders() {
     document.documentElement.style.removeProperty('--sk-link-wave')
     document.querySelectorAll<HTMLElement>('[data-sk]').forEach((el) => {
       delete el.dataset.sk
-      for (const name of ['fill', 'ink', 'deco', 'card', 'out', 'twig', 'left']) el.style.removeProperty(`--sk-${name}`)
+      for (const name of ['fill', 'ink', 'deco', 'card', 'out', 'bottom', 'twig', 'left']) el.style.removeProperty(`--sk-${name}`)
     })
   }
 }

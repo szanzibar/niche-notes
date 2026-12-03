@@ -456,7 +456,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
     }
     return (
       <>
-        <header className="note-header flex items-center gap-2 border-b-2 border-border bg-accent px-3 py-2 text-on-accent">
+        <header className="note-header flex shrink-0 items-center gap-2 border-b-2 border-border bg-accent px-3 py-2 text-on-accent">
           {back}
           <TitleStripes icon={<NoteBitmap id={id} />}>{title}</TitleStripes>
           {!guest && <OfflineIcon />}
@@ -601,7 +601,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
 
   return (
     <>
-      <header className="note-header flex items-center gap-2 border-b-2 border-border bg-accent px-3 py-2 text-on-accent">
+      <header className="note-header flex shrink-0 items-center gap-2 border-b-2 border-border bg-accent px-3 py-2 text-on-accent">
         {back}
         <TitleStripes icon={<NoteBitmap id={id} />}>
           {guest || reading ? (
@@ -630,6 +630,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
           editor={editor}
           className="relative flex-1 overflow-y-auto bg-surface"
           data-body
+          data-note={id}
           data-planted={planted || undefined}
           data-hide-checked={(hiding && !clearing) || undefined}
           data-finding={panel === 'find' || undefined}

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useY } from '../sync/hooks'
 import { plantSteps, waterPlant } from './plant-steps'
 import { settings } from '../sync/tree'
-import { floatLabel } from './celebrate'
 import { blobPath } from './noise'
 import { plantSvg, STEPS_A_LIFE } from './plant'
 
@@ -38,6 +37,8 @@ export function Plant() {
   const pot = useRef<HTMLDivElement>(null)
   const shown = useRef(steps)
   const [rain, setRain] = useState(0)
+  const [plus, setPlus] = useState(0)
+  const plusTimer = useRef<number>(undefined)
 
   useEffect(() => {
     const draw = () => {
@@ -75,11 +76,16 @@ export function Plant() {
     return () => clearTimeout(done)
   }, [rain])
 
+  useEffect(() => () => clearTimeout(plusTimer.current), [])
+
   const water = () => {
     setRain((n) => n + 1)
-    if (!waterPlant()) return
-    const box = root.current!.getBoundingClientRect()
-    setTimeout(() => floatLabel('+1', box.left + box.width / 2, box.top + box.height * 0.35), 900)
+    if (!waterPlant() || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    clearTimeout(plusTimer.current)
+    plusTimer.current = window.setTimeout(() => {
+      setPlus((n) => n + 1)
+      plusTimer.current = window.setTimeout(() => setPlus(0), 950)
+    }, 900)
   }
 
   return (
@@ -94,6 +100,11 @@ export function Plant() {
       <div ref={pot} className="plant-pot" />
       <button type="button" aria-label="Water the plant" className="plant-water" onClick={water} />
       {rain > 0 && <div key={rain} className="plant-rain" dangerouslySetInnerHTML={{ __html: CLOUD + DROPS }} />}
+      {plus > 0 && (
+        <span key={plus} className="plant-float" aria-hidden>
+          +1
+        </span>
+      )}
     </div>
   )
 }

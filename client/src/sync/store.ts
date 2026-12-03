@@ -3,6 +3,7 @@ import { Socket, type Channel } from 'phoenix'
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness'
 import * as Y from 'yjs'
 import { nextDue, ruleOn } from '../components/dates'
+import { dismissAlerts } from '../lib/alerts'
 import { api } from '../lib/api'
 import type { Share, User } from '../lib/types'
 
@@ -146,15 +147,19 @@ export async function moveDue(id: string, items: string[], day: string) {
 
 // Ticks dated lines as the editor does, so a repeating one moves to its next date instead.
 export async function tickDue(id: string, items: string[]) {
+  const texts = new Map(textOf(id).dated.map((line) => [line.item, line.text]))
   const doc = await openDoc(id)
   doc.transact(() => {
     for (const line of doc.getXmlFragment('content').querySelectorAll('taskItem') as Y.XmlElement<{ [key: string]: string | boolean }>[]) {
       const due = line.getAttribute('due') as string | undefined
-      if (!due || line.getAttribute('checked') || !items.includes(itemOf(line))) continue
+      const item = itemOf(line)
+      if (!due || line.getAttribute('checked') || !items.includes(item)) continue
       const repeat = line.getAttribute('repeat') as string | undefined
       const next = repeat ? nextDue(due, repeat) : null
       if (next) line.setAttribute('due', next)
       else line.setAttribute('checked', true)
+      const text = texts.get(item)
+      if (text) dismissAlerts(id, text)
     }
   })
   notify()

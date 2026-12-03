@@ -441,3 +441,66 @@ test('wrapped links and links on checked tasks keep their wave on every row and 
   await page.getByRole('button', { name: 'Close' }).click()
   await expect.poll(async () => (await inspect()).every((l) => l.bg.includes('%239db8ff'))).toBe(true)
 })
+
+test("Organic's note header matches the tree header's height and never scrolls off the top when the keyboard opens", async ({
+  browser,
+}) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  const lines = Array.from({ length: 24 }, (_, i) => `Task ${i + 1}`)
+  await taskNote(page, 'Long list', lines)
+
+  for (const density of ['compact', 'default', 'large']) {
+    await page.evaluate((d) => document.documentElement.setAttribute('data-density', d), density)
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const tree = document.querySelector('aside > header')!
+          const note = document.querySelector('.note-header')!
+          const before = getComputedStyle(note, '::before')
+          return {
+            diff: tree.getBoundingClientRect().bottom - note.getBoundingClientRect().bottom,
+            bottomInset: parseFloat(before.bottom),
+            mainScroll: document.querySelector('main')!.scrollTop,
+          }
+        }),
+      )
+      .toEqual({ diff: 0, bottomInset: 1, mainScroll: 0 })
+  }
+
+  // On a phone with the keyboard up, reopening the note keeps its header pinned at top: 0.
+  await page.evaluate(() => document.documentElement.setAttribute('data-density', 'default'))
+  await page.setViewportSize({ width: 412, height: 915 })
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.locator('aside').getByRole('button', { name: 'Long list' }).click()
+  await expect(page.locator('.note-header')).toBeVisible()
+  await page.setViewportSize({ width: 412, height: 480 })
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        top: document.querySelector('.note-header')!.getBoundingClientRect().top,
+        mainScroll: document.querySelector('main')!.scrollTop,
+      })),
+    )
+    .toEqual({ top: 0, mainScroll: 0 })
+})
+
+test('watering the plant while the keyboard drops keeps the +1 over the plant', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await page.clock.install()
+  await page.setViewportSize({ width: 412, height: 480 })
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await expect(plant(page)).toBeVisible()
+
+  // Tapping the plant drops the keyboard (viewport grows back to full height) before +1 appears at 900ms.
+  await page.getByRole('button', { name: 'Water the plant' }).click()
+  await page.setViewportSize({ width: 412, height: 915 })
+  await page.clock.fastForward(950)
+
+  const plus = page.locator('[data-plant] .plant-float')
+  await expect(plus).toHaveText('+1')
+  const [plantBox, plusBox] = await Promise.all([plant(page).boundingBox(), plus.boundingBox()])
+  expect(plusBox!.y).toBeGreaterThanOrEqual(plantBox!.y)
+  expect(plusBox!.y).toBeLessThan(plantBox!.y + plantBox!.height)
+})

@@ -314,4 +314,139 @@ defmodule NicheNotes.RemindersTest do
     Reminders.pass(%{state | at: ~U[2026-11-18 07:00:00Z]}, ~U[2026-11-18 08:30:00Z])
     refute_received {:alert, _}
   end
+
+  test "ticking, moving or deleting a task that already came due dismisses its Android alert, not future ones or web push" do
+    me = user!("me")
+    other = user!("other")
+    note = Ecto.UUID.generate()
+    {:ok, _} = Docs.open(note, me.id)
+    {:ok, _} = Docs.share(note, me.id, other.id)
+
+    for {user, token} <- [{me, "mine"}, {other, "theirs"}],
+        do: {:ok, _} = Push.subscribe(user.id, %{"fcm" => token}, "Europe/Amsterdam")
+
+    {public, _} = :crypto.generate_key(:ecdh, :prime256v1)
+
+    keys = %{
+      "p256dh" => Base.url_encode64(public, padding: false),
+      "auth" => Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
+    }
+
+    {:ok, _} =
+      Push.subscribe(
+        me.id,
+        %{"endpoint" => "https://push.example/web", "keys" => keys},
+        "Europe/Amsterdam"
+      )
+
+    :ok = Push.listen(me.id, "Europe/Amsterdam")
+
+    key = :public_key.generate_key({:rsa, 2048, 65537})
+
+    account = %{
+      "project_id" => "niche",
+      "client_email" => "alerts@niche.iam.gserviceaccount.com",
+      "token_uri" => "https://oauth2.googleapis.com/token",
+      "private_key" =>
+        :public_key.pem_encode([:public_key.pem_entry_encode(:PrivateKeyInfo, key)])
+    }
+
+    Application.put_env(
+      :niche_notes,
+      :firebase_service_account,
+      account |> Jason.encode!() |> Base.encode64()
+    )
+
+    on_exit(fn -> Application.put_env(:niche_notes, :firebase_service_account, nil) end)
+    test = self()
+
+    Req.Test.stub(Push, fn
+      %{host: "oauth2.googleapis.com"} = conn ->
+        Req.Test.json(conn, %{"access_token" => "tok"})
+
+      %{host: "fcm.googleapis.com"} = conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(test, {:fcm, Jason.decode!(body)})
+        Req.Test.json(conn, %{})
+
+      conn ->
+        send(test, {:web, conn.request_path})
+        Plug.Conn.send_resp(conn, 201, "")
+    end)
+
+    item = fn text, attrs ->
+      paragraph = Yex.XmlElementPrelim.new("paragraph", [Yex.XmlTextPrelim.from(text)])
+      Yex.XmlElementPrelim.new("taskItem", [paragraph], attrs)
+    end
+
+    edit!(note, fn doc ->
+      Yex.XmlFragment.push(
+        Yex.Doc.get_xml_fragment(doc, "content"),
+        Yex.XmlElementPrelim.new("taskList", [
+          item.("Pay rent", %{"checked" => false, "due" => "2026-11-14T09:00"}),
+          item.("Vitamins", %{
+            "checked" => false,
+            "due" => "2026-11-14T09:00",
+            "repeat" => "FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH,FR,SA"
+          }),
+          item.("Call mom", %{
+            "checked" => false,
+            "due" => "2026-11-14T09:00",
+            "assignee" => other.id
+          }),
+          item.("Tomorrow task", %{"checked" => false, "due" => "2026-11-15T09:00"})
+        ])
+      )
+    end)
+
+    # First pass at 08:30 UTC (09:30 Amsterdam): the three 09:00 tasks have come due.
+    state =
+      Reminders.pass(
+        %{notes: %{}, seen: 0, at: ~U[2026-11-14 07:00:00Z]},
+        ~U[2026-11-14 08:30:00Z]
+      )
+
+    # Drain the initial due alerts.
+    for _ <- 1..5, do: assert_received({:fcm, _})
+    for _ <- 1..2, do: assert_received({:web, "/web"})
+    for _ <- 1..2, do: assert_received({:alert, _})
+
+    # Tick Pay rent (shared), advance Vitamins (shared repeating), tick Call mom (assigned to other),
+    # and tick Tomorrow task (future, never alerted).
+    {:ok, _, _} =
+      Docs.change_line(note, me.id, "2026-11-14T09:00", "Pay rent", [{"checked", true}])
+
+    {:ok, _, _} =
+      Docs.change_line(note, me.id, "2026-11-14T09:00", "Vitamins", [{"due", "2026-11-15T09:00"}])
+
+    {:ok, _, _} =
+      Docs.change_line(note, other.id, "2026-11-14T09:00", "Call mom", [{"checked", true}])
+
+    {:ok, _, _} =
+      Docs.change_line(note, me.id, "2026-11-15T09:00", "Tomorrow task", [{"checked", true}])
+
+    Reminders.pass(state, ~U[2026-11-14 08:31:00Z])
+
+    for {token, text} <- [
+          {"mine", "Pay rent"},
+          {"theirs", "Pay rent"},
+          {"mine", "Vitamins"},
+          {"theirs", "Vitamins"},
+          {"theirs", "Call mom"}
+        ] do
+      assert_received {:fcm,
+                       %{
+                         "message" => %{
+                           "token" => ^token,
+                           "data" => %{"dismiss" => "1", "note" => ^note, "text" => ^text},
+                           "android" => %{"priority" => "normal"}
+                         }
+                       }}
+    end
+
+    # Nothing for Tomorrow task, nothing for me on Call mom, and no silent web push or desktop alert.
+    refute_received {:fcm, _}
+    refute_received {:web, _}
+    refute_received {:alert, _}
+  end
 end

@@ -9,6 +9,7 @@ import { yUndoPluginKey, ySyncPluginKey } from '@tiptap/y-tiptap'
 import type * as Y from 'yjs'
 import { enableAlerts } from '../lib/alerts'
 import type { User } from '../lib/types'
+import { dismissAlerts } from '../lib/alerts'
 import { tickPlant } from '../organic/plant-steps'
 import { store } from '../sync/store'
 import { folds, settings } from '../sync/tree'
@@ -716,7 +717,11 @@ export const TaskItem = TipTapTaskItem.extend({
           e.stopPropagation()
           const line = editor.state.doc.nodeAt(pos)!
           const checked = (e.target as HTMLInputElement).checked
-          if (checked) tickPlant(e.target as Element)
+          if (checked) {
+            tickPlant(e.target as Element)
+            const note = editor.view.dom.closest('[data-note]')?.getAttribute('data-note')
+            if (note) dismissAlerts(note, line.firstChild!.textContent)
+          }
           const next = checked && line.attrs.due && parseRule(line.attrs.repeat) ? nextDue(line.attrs.due, line.attrs.repeat) : null
           editor
             .chain()

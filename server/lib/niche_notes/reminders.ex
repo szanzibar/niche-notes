@@ -15,6 +15,12 @@ defmodule NicheNotes.Reminders do
 
   def start_link(_), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
+  # Nudges a prompt reread after an edit, so checking off a task dismisses its alert within seconds instead of
+  # waiting for the next minute's pass. Coalesced, since typing sends one update per keystroke.
+  def changed do
+    if pid = Process.whereis(__MODULE__), do: send(pid, :changed)
+  end
+
   # %{doc_id => {title, lines}}: the notes this person can open that have lines of theirs. It waits out the first
   # read of every note at boot.
   def notes_for(user_id) do
@@ -35,7 +41,7 @@ defmodule NicheNotes.Reminders do
   @impl true
   def init(nil) do
     send(self(), :pass)
-    {:ok, %{notes: %{}, seen: 0, at: DateTime.add(DateTime.utc_now(), -5, :minute)}}
+    {:ok, %{notes: %{}, seen: 0, at: DateTime.add(DateTime.utc_now(), -5, :minute), reread: nil}}
   end
 
   @impl true
@@ -44,16 +50,28 @@ defmodule NicheNotes.Reminders do
     {:noreply, pass(state, DateTime.utc_now())}
   end
 
+  @impl true
+  def handle_info(:changed, %{reread: nil} = state) do
+    {:noreply, %{state | reread: Process.send_after(self(), :reread, :timer.seconds(2))}}
+  end
+
+  def handle_info(:changed, state), do: {:noreply, state}
+
+  @impl true
+  def handle_info(:reread, state) do
+    {:noreply, reread(%{state | reread: nil}, DateTime.utc_now())}
+  end
+
   # Google Calendar gets lines as they are now, not as of the last pass.
   @impl true
   def handle_call(:notes, _from, state) do
-    state = reread(state)
+    state = reread(state, DateTime.utc_now())
     {:reply, state.notes, state}
   end
 
   @doc false
   def pass(state, now) do
-    %{notes: notes, at: from} = state = reread(state)
+    %{notes: notes, at: from} = state = reread(state, now)
 
     # Every time zone's date is within a day of UTC's.
     today = DateTime.to_date(now)
@@ -85,20 +103,50 @@ defmodule NicheNotes.Reminders do
     %{state | at: now}
   end
 
-  defp reread(%{notes: notes, seen: seen} = state) do
+  defp reread(%{notes: notes, seen: seen} = state, now) do
     {changed, seen} = Docs.changed_since(seen)
 
     notes =
       Enum.reduce(changed, notes, fn id, notes ->
         for assignment <- Docs.take_assignments(id), do: tell_assignee(id, assignment)
 
-        case Docs.dated_lines(id) do
+        previous =
+          case Map.get(notes, id) do
+            {_title, lines} -> lines
+            nil -> []
+          end
+
+        {_title, current} = found = Docs.dated_lines(id)
+        dismiss_gone(id, previous, current, now)
+
+        case found do
           {_title, []} -> Map.delete(notes, id)
           found -> Map.put(notes, id, found)
         end
       end)
 
     %{state | notes: notes, seen: seen}
+  end
+
+  # Any line that had already come due and is now ticked, moved or gone has its standing alert dismissed.
+  defp dismiss_gone(_id, [], _current, _now), do: :ok
+
+  defp dismiss_gone(id, previous, current, now) do
+    gone =
+      Enum.reject(previous, fn old ->
+        Enum.any?(current, &(&1.text == old.text and &1.due == old.due))
+      end)
+
+    if gone != [] do
+      members = Docs.member_ids(id)
+
+      for line <- gone,
+          text = String.slice(line.text, 0, 200),
+          subscription <- Push.subscriptions(people(line, members)),
+          not DateTime.after?(due_at(line.date, line.time, subscription.time_zone), now) do
+        Push.dismiss(subscription, id, text)
+      end
+    end
   end
 
   # Like a share's alert, on every device of theirs with alerts on, and a tap opens the note at the line. Someone

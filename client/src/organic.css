@@ -56,6 +56,7 @@ html[data-look="organic"] [data-sk]::after {
   position: absolute;
   inset: calc(var(--sk-out, 0px) * -1);
   left: calc(var(--sk-left, 0px) - var(--sk-out, 0px));
+  bottom: var(--sk-bottom, calc(var(--sk-out, 0px) * -1));
   z-index: -1;
   pointer-events: none;
   mask-repeat: no-repeat;
@@ -74,15 +75,15 @@ html[data-look="organic"] [data-sk]::after {
   -webkit-mask-image: var(--sk-ink, linear-gradient(#0000, #0000));
 }
 /* Each kind draws only the layers it has, since an empty mask still leaves a hairline in Chrome. */
-html[data-look="organic"] :is([data-sk="side"], [data-sk="ring"])::before,
+html[data-look="organic"] :is([data-sk="side"], [data-sk="ring"], [data-sk="under"], aside > footer[data-sk="over"])::before,
 html[data-look="organic"] [data-sk="blob"]::after { display: none; }
 /* A window scrolls its content, so its card is a background that stays put. */
 html[data-look="organic"] [data-window][data-sk] { background: var(--sk-card) 0 0 / 100% 100% no-repeat; }
 html[data-look="organic"] [data-window][data-sk]::before,
 html[data-look="organic"] [data-window][data-sk]::after { display: none; }
-/* A bar's twigs and leaves are a plain picture reaching past the bar, behind its line. */
-html[data-look="organic"] :is([data-sk="under"], [data-sk="over"])::before {
-  inset: calc(var(--sk-twig) * -1) 0;
+/* The editor bar's twigs and leaves are a plain picture reaching up past the bar, behind its line. */
+html[data-look="organic"] [data-toolbar][data-sk="over"]::before {
+  inset: calc(var(--sk-twig) * -1) 0 0;
   background: var(--sk-deco) no-repeat 0 0 / 100% 100%;
   mask-image: none;
   -webkit-mask-image: none;
@@ -406,6 +407,13 @@ html[data-look="organic"] .plant-float {
   font: 800 20px var(--hand, system-ui);
   font-variation-settings: "INFM" 100;
   transform: translate(-50%, -20px);
+}
+/* Watering's +1 rides inside the plant so it moves with the plant and rain when the keyboard drops. */
+html[data-look="organic"] .plant .plant-float {
+  position: absolute;
+  left: 50%;
+  top: 35%;
+  z-index: 3;
 }
 
 @media (prefers-reduced-motion: no-preference) {

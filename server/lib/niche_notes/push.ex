@@ -78,6 +78,13 @@ defmodule NicheNotes.Push do
   def send(%Subscription{} = subscription, message),
     do: deliver(subscription, message, %{priority: "high", ttl: "86400s"})
 
+  # Silent cancel for Android's notifications once a task is checked off, moved or deleted. Web Push demands a
+  # visible alert on every push and desktop notifications can't be cancelled, so those are left alone.
+  def dismiss(%Subscription{endpoint: "fcm:" <> _} = subscription, note, text),
+    do: deliver(subscription, %{dismiss: "1", note: note, text: text}, %{priority: "normal"})
+
+  def dismiss(_subscription, _note, _text), do: :ok
+
   # Only the Android app has widgets. At normal priority, since Firebase holds back an app whose high priority
   # messages show nothing, and one waiting for a phone that is asleep replaces the one before.
   def refresh_widgets(user_ids) do
