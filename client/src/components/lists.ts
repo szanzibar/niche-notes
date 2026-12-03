@@ -174,7 +174,21 @@ export const ListKeys = (hiding: () => boolean) =>
         view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, start + $from.pos - from)).scrollIntoView())
         return true
       }
+      // WebKit's caret steps over a line that ends in a chip, so ArrowLeft at a line's start lands on the end of
+      // the line above itself when that line has one.
+      const left = () => {
+        const { state, view } = this.editor
+        const { $from, empty } = state.selection
+        if (!empty || $from.parentOffset > 0) return false
+        const above = Selection.findFrom(state.doc.resolve($from.before()), -1, true)
+        if (!above || above.$from.node(-1).type.name !== 'taskItem' || above.$from.index(-1) > 0) return false
+        const li = view.nodeDOM(above.$from.before(-1)) as HTMLElement
+        if (!li.querySelector(':scope > div > :is(.due-chip, .person-chip, .task-count)') || !li.getClientRects().length) return false
+        view.dispatch(state.tr.setSelection(above).scrollIntoView())
+        return true
+      }
       return {
+        ArrowLeft: left,
         Tab: () => indent(true),
         'Shift-Tab': () => indent(false),
         Enter: leaveMixed,

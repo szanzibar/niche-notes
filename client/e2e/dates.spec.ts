@@ -116,6 +116,28 @@ test('an unset Time or End date shows only its name, until focused, and the cros
   await expect(line(page, 'Antibiotics')).toHaveAttribute('data-repeat', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU')
 })
 
+test('ArrowLeft at the start of a line goes to the end of a dated line above it', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Chores', 'Plain')
+  await tool(page, 'Task list').click()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Rent')
+  await tool(page, 'Date').click()
+  await tool(page, 'Today').click()
+  await page.keyboard.press('Escape')
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.type('!')
+  await expect(line(page, 'Rent!')).toHaveAttribute('data-due', inDays(0))
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.type('?')
+  await expect(line(page, 'Rent!?')).toHaveAttribute('data-due', inDays(0))
+})
+
 test('on a phone, a tap right of a dated line puts the cursor at its end', async ({ browser }) => {
   phoneOnly()
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
