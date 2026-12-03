@@ -484,7 +484,6 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                         <input
                           type="date"
                           aria-label="End date"
-                          autoFocus={pickingUntil && !until}
                           min={day || inDays(0)}
                           value={until ?? ''}
                           onChange={(e) => {

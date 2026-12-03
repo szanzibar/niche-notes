@@ -61,10 +61,8 @@ export function toggleList(editor: Editor, type: ListType) {
   else editor.chain().focus().toggleList(type, ITEM[type]).run()
 }
 
-// Lifts the selected list item(s) out one level. ProseMirror's own liftListItem only recognizes an outer item of the
-// same type, so a bullet or numbered item under a task (or a task under a bullet) would drop its marker and turn into
-// a plain paragraph inside the parent. When the outer item is another list item type, we lift directly into the outer
-// list as that outer list's item type, keeping any trailing siblings nested under the last lifted item.
+// A line under another list's type, such as a bullet under a task, outdents into that list as its type and keeps the
+// lines after it nested under it. ProseMirror's own lift would leave it a bare paragraph in the line above.
 export function outdentListItem(editor: Editor): boolean {
   const { item } = listPosition(editor)
   if (!item) return false
@@ -138,8 +136,7 @@ export const ListKeys = (hiding: () => boolean) =>
         else outdentListItem(this.editor)
         return true
       }
-      // Pressing Enter on an empty item at the end of a mixed-type nested list lifts it into the outer list as that
-      // outer list's item type, matching TipTap's splitListItem behavior for same-type nested lists.
+      // Enter on the empty last line of a list under another list's type outdents it, as TipTap does when both are one type.
       const leaveMixed = () => {
         const { $from, $to, empty } = this.editor.state.selection
         if (!empty || !$from.sameParent($to) || $from.depth < 4 || $from.parent.content.size > 0) return false
