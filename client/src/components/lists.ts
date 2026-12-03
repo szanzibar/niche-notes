@@ -177,25 +177,19 @@ export const ListKeys = (hiding: () => boolean) =>
       // The browser's caret loses its way between lines around chips, grips and hidden lines, WebKit most, so an
       // arrow at either end of a line steps to the next line in view itself.
       const across = (dir: -1 | 1) => () => {
-        const { view } = this.editor
-        // The page's caret, since a key right after another can come before the editor hears where that one left it.
-        const caret = getSelection()
-        if (!caret?.isCollapsed || !caret.focusNode) return false
-        const { doc, selection } = view.state
-        const $head = doc.resolve(view.posAtDOM(caret.focusNode, caret.focusOffset))
-        if (!$head.parent.inlineContent || $head.parentOffset !== (dir < 0 ? 0 : $head.parent.content.size)) return false
+        const { state, view } = this.editor
+        const { $head, empty } = state.selection
+        if (!empty || $head.parentOffset !== (dir < 0 ? 0 : $head.parent.content.size)) return false
         const shown = (pos: number) => {
           const { node } = view.domAtPos(pos)
           return (node instanceof Element ? node : node.parentElement!).getClientRects().length > 0
         }
-        let next: Selection | null = TextSelection.create(doc, $head.pos)
-        // Caught up first, or a step back to where the editor last heard the caret was wouldn't redraw it.
-        if (!next.eq(selection)) view.dispatch(view.state.tr.setSelection(next))
-        do next = Selection.findFrom(doc.resolve(dir < 0 ? next.$head.before() : next.$head.after()), dir)
+        let next: Selection | null = state.selection
+        do next = Selection.findFrom(state.doc.resolve(dir < 0 ? next.$head.before() : next.$head.after()), dir)
         while (next instanceof TextSelection && !shown(next.head))
         // A divider or an image between is left to ProseMirror, which selects it.
         if (!(next instanceof TextSelection)) return false
-        view.dispatch(view.state.tr.setSelection(next).scrollIntoView())
+        view.dispatch(state.tr.setSelection(next).scrollIntoView())
         return true
       }
       return {

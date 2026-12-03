@@ -1,7 +1,7 @@
 import Collaboration from '@tiptap/extension-collaboration'
 import DragHandle from '@tiptap/extension-drag-handle-react'
 import { Placeholder } from '@tiptap/extensions'
-import { Plugin } from '@tiptap/pm/state'
+import { Plugin, TextSelection } from '@tiptap/pm/state'
 import { EditorContent, Extension, type Editor as TipTapEditor, useEditor, useEditorState } from '@tiptap/react'
 import {
   absolutePositionToRelativePosition,
@@ -232,7 +232,24 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         }),
       ],
       // Android's WebView checks spelling only where the page asks for it.
-      editorProps: { attributes: { class: 'editor-body', spellcheck: 'true' } },
+      editorProps: {
+        attributes: { class: 'editor-body', spellcheck: 'true' },
+        // A key right after one that moved the caret can come before the editor hears where it went, so the editor
+        // takes the page's caret before any key acts on it.
+        handleKeyDown: (view, event) => {
+          const caret = getSelection()
+          const { anchorNode, focusNode } = caret ?? {}
+          if (view.composing || event.keyCode === 229 || !(view.state.selection instanceof TextSelection)) return false
+          if (!anchorNode || !focusNode || !view.dom.contains(anchorNode) || !view.dom.contains(focusNode)) return false
+          const { doc, selection } = view.state
+          const $anchor = doc.resolve(view.posAtDOM(anchorNode, caret!.anchorOffset))
+          const $head = doc.resolve(view.posAtDOM(focusNode, caret!.focusOffset))
+          if (!$anchor.parent.inlineContent || !$head.parent.inlineContent) return false
+          if ($anchor.pos !== selection.anchor || $head.pos !== selection.head)
+            view.dispatch(view.state.tr.setSelection(new TextSelection($anchor, $head)))
+          return false
+        },
+      },
     },
     [doc],
   )
