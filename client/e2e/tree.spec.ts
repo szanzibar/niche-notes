@@ -423,6 +423,7 @@ test('a drop on a device that is behind leaves a move made on another device alo
   expect(await depth(desk, 'X')).toBe(1)
   await drag(phone, row(phone, 'Y'), row(phone, 'P'), 'bottom')
   expect(await rowTitles(phone)).toEqual(['X', 'P', 'Y'])
+  expect(await depth(phone, 'Y')).toBe(0)
   await phone.context().setOffline(false)
 
   for (const page of [desk, phone]) {
