@@ -1054,7 +1054,8 @@ export const Assignees = (people: () => User[]) =>
               const typed = /(?:^|\s)@([\p{L}\p{N}]*)$/u.exec(before)
               if (!typed) return { at: null, kept: null }
               const from = $from.pos - typed[1].length - 1
-              if (from === kept) return { at: null, kept }
+              // Someone else's edit redraws the whole note, and the cursor stays after the same `@`.
+              if (from === kept || (kept != null && tr.getMeta(ySyncPluginKey))) return { at: null, kept: from }
               const all = people()
               const query = typed[1].toLowerCase()
               const matches = all.length > 1 ? all.filter((u) => u.name.toLowerCase().startsWith(query)) : []

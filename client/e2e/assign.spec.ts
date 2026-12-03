@@ -1,20 +1,23 @@
 import { expect, type Page } from '@playwright/test'
-import { display, newNote, shareWith, signIn, test, uid } from './helpers'
+import { display, lineEnd, newNote, row, shareWith, signIn, test, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const line = (page: Page, text: string) =>
   page.locator('.editor-body li').filter({ has: page.locator('p').getByText(text, { exact: true }) })
 const person = (page: Page, text: string) => line(page, text).locator('> div > .person-chip')
 const due = (page: Page) => page.getByRole('button', { name: /^Due \(/ })
-// Who the server tells about each line's person, from the editor's own copy of the note.
-const assignedBy = (page: Page) =>
+// Who the server is to tell about each line's person, from every change the editor makes, since the server takes it off
+// again within seconds of telling them.
+const watchAssignedBy = (page: Page) =>
   page.evaluate(() => {
-    const found: Record<string, string | null> = {}
+    const seen: Record<string, string> = {}
+    Object.assign(window, { assignedBy: seen })
     const editor = (document.querySelector('.editor-body') as HTMLElement & { editor: import('@tiptap/react').Editor }).editor
-    editor.state.doc.descendants((node) => {
-      if (node.type.name === 'taskItem') found[node.firstChild!.textContent] = node.attrs.assignedBy
-    })
-    return found
+    editor.on('transaction', () =>
+      editor.state.doc.descendants((node) => {
+        if (node.type.name === 'taskItem' && node.attrs.assignedBy) seen[node.firstChild!.textContent] = node.attrs.assignedBy
+      }),
+    )
   })
 
 test('Assign gives a task to one person on the note, whose Due alone lists it, and Nobody gives it back', async ({
@@ -53,11 +56,13 @@ test('Assign gives a task to one person on the note, whose Due alone lists it, a
 test('@ and a name assign the line and leave the text, and Escape keeps the words', async ({ browser }) => {
   const a = `alice-${uid()}`
   const b = `bob-${uid()}`
-  const [, alice] = await Promise.all([signIn(browser, b), signIn(browser, a)])
+  const [bob, alice] = await Promise.all([signIn(browser, b), signIn(browser, a)])
   await newNote(alice, 'Party')
   await shareWith(alice, b)
+  await row(bob, 'Party').click()
   await alice.locator('.editor-body').click()
   await tool(alice, 'Task list').click()
+  await watchAssignedBy(alice)
 
   await alice.keyboard.type('Chips @')
   await expect(tool(alice, display(a))).toBeVisible()
@@ -72,6 +77,12 @@ test('@ and a name assign the line and leave the text, and Escape keeps the word
   await alice.keyboard.type('Dip @bo')
   await alice.keyboard.press('Escape')
   await expect(tool(alice, display(b))).toHaveCount(0)
+  // Someone else's edit redraws the note, and the words stay words.
+  await bob.locator('.editor-body p').getByText('Chips', { exact: true }).click()
+  await bob.keyboard.press(lineEnd)
+  await bob.keyboard.press('Enter')
+  await expect(alice.locator('.editor-body li')).toHaveCount(3)
+  await expect(tool(alice, display(b))).toHaveCount(0)
   await alice.keyboard.press('Enter')
   await expect(line(alice, 'Dip @bo')).not.toHaveAttribute('data-assignee')
 
@@ -80,7 +91,7 @@ test('@ and a name assign the line and leave the text, and Escape keeps the word
   await expect(person(alice, 'Ice')).toHaveAttribute('data-label', display(a))
   // Bob hears who assigned him Chips. Assigning herself tells nobody.
   const { user } = await (await alice.request.get('/api/me')).json()
-  expect(await assignedBy(alice)).toEqual({ Chips: user.id, 'Dip @bo': null, Ice: null })
+  expect(await alice.evaluate(() => (window as unknown as { assignedBy: object }).assignedBy)).toEqual({ Chips: user.id })
 })
 
 test("a guest sees a task's person only when it is the owner, and can't assign", async ({ browser }) => {
