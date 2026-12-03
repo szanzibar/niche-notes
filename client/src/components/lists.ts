@@ -174,21 +174,33 @@ export const ListKeys = (hiding: () => boolean) =>
         view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, start + $from.pos - from)).scrollIntoView())
         return true
       }
-      // WebKit's caret steps over a line that ends in a chip, so ArrowLeft at a line's start lands on the end of
-      // the line above itself when that line has one.
-      const left = () => {
-        const { state, view } = this.editor
-        const { $from, empty } = state.selection
-        if (!empty || $from.parentOffset > 0) return false
-        const above = Selection.findFrom(state.doc.resolve($from.before()), -1, true)
-        if (!above || above.$from.node(-1).type.name !== 'taskItem' || above.$from.index(-1) > 0) return false
-        const li = view.nodeDOM(above.$from.before(-1)) as HTMLElement
-        if (!li.querySelector(':scope > div > :is(.due-chip, .person-chip, .task-count)') || !li.getClientRects().length) return false
-        view.dispatch(state.tr.setSelection(above).scrollIntoView())
+      // The browser's caret loses its way between lines around chips, grips and hidden lines, WebKit most, so an
+      // arrow at either end of a line steps to the next line in view itself.
+      const across = (dir: -1 | 1) => () => {
+        const { view } = this.editor
+        // The page's caret, since a key right after another can come before the editor hears where that one left it.
+        const caret = getSelection()
+        if (!caret?.isCollapsed || !caret.focusNode) return false
+        const { doc, selection } = view.state
+        const $head = doc.resolve(view.posAtDOM(caret.focusNode, caret.focusOffset))
+        if (!$head.parent.inlineContent || $head.parentOffset !== (dir < 0 ? 0 : $head.parent.content.size)) return false
+        const shown = (pos: number) => {
+          const { node } = view.domAtPos(pos)
+          return (node instanceof Element ? node : node.parentElement!).getClientRects().length > 0
+        }
+        let next: Selection | null = TextSelection.create(doc, $head.pos)
+        // Caught up first, or a step back to where the editor last heard the caret was wouldn't redraw it.
+        if (!next.eq(selection)) view.dispatch(view.state.tr.setSelection(next))
+        do next = Selection.findFrom(doc.resolve(dir < 0 ? next.$head.before() : next.$head.after()), dir)
+        while (next instanceof TextSelection && !shown(next.head))
+        // A divider or an image between is left to ProseMirror, which selects it.
+        if (!(next instanceof TextSelection)) return false
+        view.dispatch(view.state.tr.setSelection(next).scrollIntoView())
         return true
       }
       return {
-        ArrowLeft: left,
+        ArrowLeft: across(-1),
+        ArrowRight: across(1),
         Tab: () => indent(true),
         'Shift-Tab': () => indent(false),
         Enter: leaveMixed,
@@ -1380,22 +1392,14 @@ export const FoldLines = (note: string) =>
         return true
       }
       return {
-        // At the end of a folded line, Enter starts the next line below what it hides and ArrowRight steps over it
-        // (WebKit otherwise steps into the hidden nested list and snaps back). A heading's new line would join its
-        // section, so Enter there is left to unfold it.
+        // At the end of a folded line, Enter starts the next line below what it hides. A heading's new line would join
+        // its section, so Enter there is left to unfold it.
         Enter: () => {
           if (!editor.isEditable) return false
           const hit = atFoldedEnd()
           if (!hit || !isLine(hit.block)) return false
           const tr = hit.state.tr.insert(hit.to, hit.block.type.create(null, hit.state.schema.nodes.paragraph.create()))
           editor.view.dispatch(tr.setSelection(Selection.findFrom(tr.doc.resolve(hit.to), 1, true)!).scrollIntoView())
-          return true
-        },
-        ArrowRight: () => {
-          const hit = atFoldedEnd()
-          if (!hit) return false
-          const next = Selection.findFrom(hit.state.doc.resolve(hit.to), 1, true)
-          if (next) editor.view.dispatch(hit.state.tr.setSelection(next).scrollIntoView())
           return true
         },
         'Mod-Shift-[': fold(true),

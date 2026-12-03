@@ -240,6 +240,10 @@ for (const [width, height] of [
     await expect.poll(() => caret(page)).toBe('Hardware@0')
     await page.keyboard.press('ArrowLeft')
     await expect.poll(() => caret(page)).toBe('Groceries@9')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press(lineStart)
+    await page.keyboard.press('ArrowLeft')
+    await expect.poll(() => caret(page)).toBe('Groceries@9')
 
     // The first Backspace takes Hardware out of the list, and the second joins it to Eggs, which unfolds Groceries.
     await page.keyboard.press('ArrowDown')
