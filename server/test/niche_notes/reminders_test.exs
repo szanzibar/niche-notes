@@ -438,7 +438,12 @@ defmodule NicheNotes.RemindersTest do
                        %{
                          "message" => %{
                            "token" => ^token,
-                           "data" => %{"dismiss" => "1", "note" => ^note, "text" => ^text},
+                           "data" => %{
+                             "dismiss" => "1",
+                             "widgets" => "refresh",
+                             "note" => ^note,
+                             "text" => ^text
+                           },
                            "android" => %{"priority" => "normal"}
                          }
                        }}

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { describeRule, formatRule, nextDue, onRule, parseDay, parseRule, ruleOn, typedDates, withTyped } from '../src/components/dates'
-import { lineEnd, newNote, phoneOnly, row, settle, signIn, test, uid } from './helpers'
+import { lineEnd, lineStart, newNote, phoneOnly, row, settle, signIn, test, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const line = (page: Page, text: string) =>
@@ -888,20 +888,26 @@ test('a repeating line can have an end date, and ticking its last occurrence che
   await tool(page, 'Today').click()
   await tool(page, 'Daily').click()
 
-  const until = page.getByLabel('Until', { exact: true })
-  await expect(tool(page, 'Clear until')).toBeHidden()
+  await expect(tool(page, 'Forever')).toHaveAttribute('aria-pressed', 'true')
+  await expect(tool(page, 'Until')).toHaveAttribute('aria-pressed', 'false')
+  const until = page.getByLabel('End date', { exact: true })
+  await expect(until).toBeHidden()
+  await tool(page, 'Until').click()
+  await expect(tool(page, 'Until')).toHaveAttribute('aria-pressed', 'true')
+  await expect(tool(page, 'Forever')).toHaveAttribute('aria-pressed', 'false')
   await until.fill(inDays(1))
   await expect(line(page, 'Antibiotics')).toHaveAttribute(
     'data-repeat',
     `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=${inDays(1).replace(/-/g, '')}`,
   )
   await expect(page.getByText(/^Every day, until /)).toBeVisible()
-  await expect(tool(page, 'Clear until')).toBeVisible()
 
-  // Clearing Until removes the end date, then setting it again restores it.
-  await tool(page, 'Clear until').click()
+  // Switching back to Forever removes the end date, then setting Until again restores it.
+  await tool(page, 'Forever').click()
   await expect(line(page, 'Antibiotics')).toHaveAttribute('data-repeat', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU')
   await expect(page.getByText('Every day', { exact: true })).toBeVisible()
+  await expect(until).toBeHidden()
+  await tool(page, 'Until').click()
   await until.fill(inDays(1))
   await page.keyboard.press('Escape')
 
@@ -946,7 +952,8 @@ test('an end date before the line is a repeat day moves up to the first one', as
   await tool(page, 'Date').click()
   await tool(page, 'Today').click()
   await tool(page, 'Weekly').click()
-  await page.getByLabel('Until', { exact: true }).fill(inDays(-3))
+  await tool(page, 'Until').click()
+  await page.getByLabel('End date', { exact: true }).fill(inDays(-3))
   await expect(line(page, 'Antibiotics')).toHaveAttribute('data-repeat', new RegExp(`UNTIL=${inDays(0).replace(/-/g, '')}$`))
   await expect(line(page, 'Antibiotics')).toHaveAttribute('data-due', inDays(0))
 })
@@ -958,7 +965,8 @@ test('ticking a repeating line on its final occurrence in Due checks it off', as
   await tool(page, 'Date').click()
   await tool(page, 'Today').click()
   await tool(page, 'Daily').click()
-  await page.getByLabel('Until', { exact: true }).fill(inDays(0))
+  await tool(page, 'Until').click()
+  await page.getByLabel('End date', { exact: true }).fill(inDays(0))
   await page.keyboard.press('Escape')
 
   await page.getByRole('button', { name: /^Due \(/ }).click()
@@ -991,4 +999,33 @@ test('a dated line keeps its date beside its own text when a longer line is nest
   const date = (await chip(page, 'Clean office').boundingBox())!
   expect(date.x - end.right).toBeLessThan(20)
   expect(Math.abs(date.y - end.y)).toBeLessThan(10)
+})
+
+test('composing a date keyword mid-line waits for composition to end before wrapping it inline', async ({ browser }) => {
+  phoneOnly()
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Chores', 'Top')
+  await tool(page, 'Task list').click()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('create task every day')
+  await page.keyboard.press('Enter')
+  const p = page.locator('.editor-body li p').nth(1)
+  await expect(p).toHaveText('create task')
+
+  await p.click()
+  await page.keyboard.press(lineStart)
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight')
+  await page.keyboard.type(' ')
+
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Input.imeSetComposition', { text: 'tomorrow', selectionStart: 8, selectionEnd: 8 })
+  await expect(chip(page, 'create tomorrow task')).toHaveAttribute('data-label', '↻ Tomorrow ✕')
+  // No inline span splits the paragraph while the keyboard is still composing.
+  await expect(p.locator('.typed-words')).toHaveCount(0)
+
+  await cdp.send('Input.imeSetComposition', { text: "tomorrow's", selectionStart: 10, selectionEnd: 10 })
+  await cdp.send('Input.insertText', { text: "tomorrow's" })
+  await expect(p).toHaveText("create tomorrow's task")
+  await expect(p.locator('.typed-words')).toHaveCount(0)
+  await expect(chip(page, "create tomorrow's task")).toHaveAttribute('data-label', '↻ Today')
 })

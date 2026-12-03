@@ -1,6 +1,6 @@
 import { TaskItem as TipTapTaskItem } from '@tiptap/extension-list'
 import { NodeRangeSelection } from '@tiptap/extension-node-range'
-import type { Node, ResolvedPos } from '@tiptap/pm/model'
+import { Fragment, type Node, type ResolvedPos } from '@tiptap/pm/model'
 import { type EditorState, NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
@@ -61,6 +61,68 @@ export function toggleList(editor: Editor, type: ListType) {
   else editor.chain().focus().toggleList(type, ITEM[type]).run()
 }
 
+// Lifts the selected list item(s) out one level. ProseMirror's own liftListItem only recognizes an outer item of the
+// same type, so a bullet or numbered item under a task (or a task under a bullet) would drop its marker and turn into
+// a plain paragraph inside the parent. When the outer item is another list item type, we lift directly into the outer
+// list as that outer list's item type, keeping any trailing siblings nested under the last lifted item.
+export function outdentListItem(editor: Editor): boolean {
+  const { item } = listPosition(editor)
+  if (!item) return false
+  const { state, view } = editor
+  const { $from, $to } = state.selection
+  const itemType = state.schema.nodes[item]
+  const range = $from.blockRange($to, (node) => node.childCount > 0 && node.firstChild!.type === itemType)
+  if (!range || range.depth < 2) return editor.commands.liftListItem(item)
+  const outerItemDepth = range.depth - 1
+  const outerItem = $from.node(outerItemDepth)
+  if (!isLine(outerItem) || outerItem.type === itemType) return editor.commands.liftListItem(item)
+
+  const innerList = range.parent
+  const innerListPos = $from.before(range.depth)
+  const innerListAfter = $from.after(range.depth)
+  const outerItemAfter = $from.after(outerItemDepth)
+  const outerItemType = outerItem.type
+
+  const lifted: Node[] = []
+  for (let i = range.startIndex; i < range.endIndex; i++) lifted.push(innerList.child(i))
+  const trailingItems: Node[] = []
+  for (let i = range.endIndex; i < innerList.childCount; i++) trailingItems.push(innerList.child(i))
+  const trailingOuterBlocks: Node[] = []
+  for (let i = $from.index(outerItemDepth) + 1; i < outerItem.childCount; i++) trailingOuterBlocks.push(outerItem.child(i))
+
+  const appendBlock = (content: Fragment, block: Node) => {
+    const last = content.lastChild
+    if (block.type.name in ITEM && last?.type === block.type) {
+      return content.replaceChild(content.childCount - 1, last.copy(last.content.append(block.content)))
+    }
+    return content.append(Fragment.from(block))
+  }
+
+  const converted = lifted.map((node, index) => {
+    let content = node.content
+    if (index === lifted.length - 1) {
+      if (trailingItems.length) content = appendBlock(content, innerList.type.create(null, trailingItems))
+      for (const block of trailingOuterBlocks) content = appendBlock(content, block)
+    }
+    return outerItemType.create(node.attrs.id ? { id: node.attrs.id } : null, content)
+  })
+
+  const fromOffset = state.selection.from - range.start
+  const toOffset = state.selection.to - range.start
+  const tr = state.tr
+  if (range.startIndex === 0) {
+    tr.delete(innerListPos, outerItemAfter - 1)
+  } else {
+    if (trailingOuterBlocks.length) tr.delete(innerListAfter, outerItemAfter - 1)
+    tr.delete(range.start, innerListAfter - 1)
+  }
+  const insertPos = tr.mapping.map(outerItemAfter)
+  tr.insert(insertPos, Fragment.from(converted))
+  tr.setSelection(TextSelection.create(tr.doc, insertPos + fromOffset, insertPos + toOffset)).scrollIntoView()
+  view.dispatch(tr)
+  return true
+}
+
 // TipTap's own Tab handlers each indent their own item type, which grabs the parent line when a
 // bullet sits inside a checkbox. Ours runs first and indents the line the cursor is on. Ctrl or ⌘ and Enter tick
 // the task the cursor is on, and Alt+Shift and an arrow move its line past the next line in view.
@@ -73,8 +135,19 @@ export const ListKeys = (hiding: () => boolean) =>
         const { item } = listPosition(this.editor)
         if (!item) return false
         if (sink) this.editor.commands.sinkListItem(item)
-        else this.editor.commands.liftListItem(item)
+        else outdentListItem(this.editor)
         return true
+      }
+      // Pressing Enter on an empty item at the end of a mixed-type nested list lifts it into the outer list as that
+      // outer list's item type, matching TipTap's splitListItem behavior for same-type nested lists.
+      const leaveMixed = () => {
+        const { $from, $to, empty } = this.editor.state.selection
+        if (!empty || !$from.sameParent($to) || $from.depth < 4 || $from.parent.content.size > 0) return false
+        const inner = $from.node(-1)
+        const outer = $from.node(-3)
+        if (!isLine(inner) || !isLine(outer) || inner.type === outer.type) return false
+        if ($from.indexAfter(-1) !== inner.childCount || $from.index(-2) !== $from.node(-2).childCount - 1) return false
+        return outdentListItem(this.editor)
       }
       const tick = () => {
         if (!this.editor.isEditable) return false
@@ -107,6 +180,7 @@ export const ListKeys = (hiding: () => boolean) =>
       return {
         Tab: () => indent(true),
         'Shift-Tab': () => indent(false),
+        Enter: leaveMixed,
         'Mod-Enter': tick,
         'Alt-Shift-ArrowUp': () => move(-1),
         'Alt-Shift-ArrowDown': () => move(1),
@@ -518,7 +592,12 @@ interface TypedWords extends Typed {
   text: string
   alone: boolean
 }
-const typedWords = new PluginKey<TypedWords | null>('typedWords')
+interface TypedState {
+  words: TypedWords | null
+  // Inline highlight stays frozen while an IME is composing so we never split or unwrap the text node mid-word.
+  inline: DecorationSet
+}
+const typedWords = new PluginKey<TypedState>('typedWords')
 
 // What a transaction changed, if it only changed the text of `$from`'s line, as typing does. A tick, an indent or a
 // new date isn't typing.
@@ -755,29 +834,39 @@ export const TaskItem = TipTapTaskItem.extend({
   // its date. Until then Escape or a tap on the chip keeps them as words, and afterwards Undo brings them back.
   // Only words this person just typed count, so a line that already says Sunday roast stays as it is.
   addProseMirrorPlugins() {
+    let composing = false
+    const inlineFor = (doc: Node, words: TypedWords | null) =>
+      words ? DecorationSet.create(doc, [Decoration.inline(words.from, words.to, { class: 'typed-words' })]) : DecorationSet.empty
     return [
-      new Plugin<TypedWords | null>({
+      new Plugin<TypedState>({
         key: typedWords,
         state: {
-          init: () => null,
+          init: () => ({ words: null, inline: DecorationSet.empty }),
           apply: (tr, was, _old, state) => {
-            if (tr.getMeta(typedWords)) return null
+            const meta = tr.getMeta(typedWords)
+            if (meta === 'keep' || meta === 'leave') return { words: null, inline: DecorationSet.empty }
+            if (meta === 'sync') return { words: was.words, inline: inlineFor(state.doc, was.words) }
             const { $from } = state.selection
             const found = typedIn($from)
+            let words: TypedWords | null
             // Someone else's edit redraws the whole note, so the words are found again by what they say.
-            if (tr.getMeta(ySyncPluginKey)) return found.find((words) => words.text === was?.text) ?? null
-            const changed = typedOn(tr, $from)
-            const typed =
-              changed &&
-              found.find((words) =>
-                changed.some(([from, to]) => (from === to ? from >= words.from && from <= words.to : from < words.to && to > words.from)),
-              )
-            const at = was && tr.mapping.mapResult(was.from)
-            return typed || (at && !at.deleted && found.find((words) => words.from === at.pos)) || null
+            if (tr.getMeta(ySyncPluginKey)) words = found.find((w) => w.text === was.words?.text) ?? null
+            else {
+              const changed = typedOn(tr, $from)
+              const typed =
+                changed &&
+                found.find((w) =>
+                  changed.some(([from, to]) => (from === to ? from >= w.from && from <= w.to : from < w.to && to > w.from)),
+                )
+              const at = was.words && tr.mapping.mapResult(was.words.from)
+              words = typed || (at && !at.deleted && found.find((w) => w.from === at.pos)) || null
+            }
+            const inline = composing ? was.inline.map(tr.mapping, state.doc) : inlineFor(state.doc, words)
+            return { words, inline }
           },
         },
         appendTransaction: (trs, oldState, state) => {
-          const was = typedWords.getState(oldState)
+          const was = typedWords.getState(oldState)!.words
           if (!was || trs.some((tr) => tr.getMeta(ySyncPluginKey) || tr.getMeta(typedWords) === 'keep')) return null
           const at = new Mapping(trs.flatMap((tr) => tr.mapping.maps)).mapResult(was.from)
           if (at.deleted) return null
@@ -803,25 +892,39 @@ export const TaskItem = TipTapTaskItem.extend({
         },
         props: {
           handleKeyDown: (view, e) => {
-            const words = typedWords.getState(view.state)
+            const words = typedWords.getState(view.state)!.words
             if (e.key !== 'Escape' || !words) return false
             view.dispatch(view.state.tr.setMeta(typedWords, 'keep'))
             return true
           },
+          handleDOMEvents: {
+            compositionstart: () => {
+              composing = true
+              return false
+            },
+            compositionend: (view) => {
+              composing = false
+              setTimeout(() => {
+                if (view.isDestroyed || view.composing) return
+                const { words, inline } = typedWords.getState(view.state)!
+                const shown = inline.find()
+                const matches = words ? shown.length === 1 && shown[0].from === words.from && shown[0].to === words.to : shown.length === 0
+                if (!matches) view.dispatch(view.state.tr.setMeta(typedWords, 'sync'))
+              }, 0)
+              return false
+            },
+          },
           decorations: (state) => {
-            const words = typedWords.getState(state)
-            if (!words) return null
+            const { words, inline } = typedWords.getState(state)!
+            if (!words) return inline === DecorationSet.empty ? null : inline
             const $from = state.doc.resolve(words.from)
-            return DecorationSet.create(state.doc, [
-              Decoration.inline(words.from, words.to, { class: 'typed-words' }),
-              Decoration.node($from.before(-1), $from.after(-1), { 'data-typed': '' }),
-            ])
+            return inline.add(state.doc, [Decoration.node($from.before(-1), $from.after(-1), { 'data-typed': '' })])
           },
         },
         // The line may never be left, since the app or the note can close first.
         view: (view) => {
           const leave = () => {
-            const words = typedWords.getState(view.state)
+            const words = typedWords.getState(view.state)!.words
             if (words && !words.alone) view.dispatch(view.state.tr.setMeta(typedWords, 'leave'))
           }
           const hidden = () => {
@@ -846,7 +949,7 @@ export const TaskItem = TipTapTaskItem.extend({
       new Plugin({
         props: {
           decorations: (state) => {
-            const words = typedWords.getState(state)
+            const words = typedWords.getState(state)!.words
             const typedLine = words && state.doc.resolve(words.from).before(-1)
             const chips: Decoration[] = []
             state.doc.descendants((node, pos) => {

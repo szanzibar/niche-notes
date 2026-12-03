@@ -80,8 +80,14 @@ defmodule NicheNotes.Push do
 
   # Silent cancel for Android's notifications once a task is checked off, moved or deleted. Web Push demands a
   # visible alert on every push and desktop notifications can't be cancelled, so those are left alone.
+  # Includes `widgets` so an older APK that predates `dismiss` refreshes widgets instead of showing a blank alert.
   def dismiss(%Subscription{endpoint: "fcm:" <> _} = subscription, note, text),
-    do: deliver(subscription, %{dismiss: "1", note: note, text: text}, %{priority: "normal"})
+    do:
+      deliver(
+        subscription,
+        %{dismiss: "1", widgets: "refresh", note: note, text: text},
+        %{priority: "normal"}
+      )
 
   def dismiss(_subscription, _note, _text), do: :ok
 

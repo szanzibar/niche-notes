@@ -71,6 +71,62 @@ test('Tab indents the bullet the cursor is on, not the checkbox above it', async
   await expect(body(page).locator('input[type="checkbox"]')).toHaveCount(2)
 })
 
+test('Shift+Tab, Outdent and Enter on an empty mixed-type sub-item lift it into the outer list as that list type', async ({
+  browser,
+}) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await checklist(page, 'Parent task', 'First step')
+  await tool(page, 'Indent').click()
+  await tool(page, 'Numbered list').click()
+  await page.keyboard.press('Enter')
+  // Shift+Tab on a new numbered line under a task turns that single line into a new task in the outer list.
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.type('Second task')
+  await expect(body(page).locator('> ul[data-type="taskList"] > li > div > p')).toHaveText(['Parent task', 'Second task'])
+  await expect(body(page).locator('ul[data-type="taskList"] ol > li > p')).toHaveText(['First step'])
+  expect(await pressed(page)).toEqual(['Task list'])
+
+  // Pressing Enter on an empty numbered sub-item also lifts straight back to a new outer task.
+  await body(page).locator('ol > li > p').getByText('First step', { exact: true }).click({ position: { x: 200, y: 10 } })
+  await expect(tool(page, 'Numbered list')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Middle task')
+  await expect(body(page).locator('> ul[data-type="taskList"] > li > div > p')).toHaveText([
+    'Parent task',
+    'Middle task',
+    'Second task',
+  ])
+
+  // Lifting a middle numbered item keeps trailing numbered items nested under the lifted task.
+  await body(page).locator('ol > li > p').getByText('First step', { exact: true }).click({ position: { x: 200, y: 10 } })
+  await expect(tool(page, 'Numbered list')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Step two')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Step three')
+  await body(page).locator('ol > li > p').getByText('Step two', { exact: true }).click({ position: { x: 200, y: 10 } })
+  await tool(page, 'Outdent').click()
+  await expect(body(page).locator('> ul[data-type="taskList"] > li > div > p')).toHaveText([
+    'Parent task',
+    'Step two',
+    'Middle task',
+    'Second task',
+  ])
+  await expect(body(page).locator('> ul[data-type="taskList"] > li:nth-child(2) ol > li > p')).toHaveText(['Step three'])
+
+  // Works in reverse too: lifting a task nested under a bullet turns it into a sibling bullet.
+  await newNote(page, 'Reverse', 'Bullet parent')
+  await tool(page, 'Bullet list').click()
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('Sub task')
+  await tool(page, 'Indent').click()
+  await tool(page, 'Task list').click()
+  await page.keyboard.press('Shift+Tab')
+  await expect(body(page).locator('> ul:not([data-type]) > li > p')).toHaveText(['Bullet parent', 'Sub task'])
+  await expect(body(page).locator('input[type="checkbox"]')).toHaveCount(0)
+})
+
 test('a note set to hide checked lines hides each one a moment after it is checked, on every device', async ({
   browser,
 }) => {

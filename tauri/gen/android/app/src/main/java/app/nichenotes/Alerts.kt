@@ -26,8 +26,9 @@ class Alerts : FirebaseMessagingService() {
 
   override fun onMessageReceived(message: RemoteMessage) {
     val alert = message.data
-    if (alert.containsKey("widgets")) return NoteWidget.refreshAll(this)
     if (alert.containsKey("dismiss")) return dismiss(alert.getValue("note"), alert.getValue("text"))
+    if (alert.containsKey("widgets")) return NoteWidget.refreshAll(this)
+    if (alert["title"] == null) return
     val manager = getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(
       NotificationChannel(CHANNEL, getString(R.string.alerts), NotificationManager.IMPORTANCE_HIGH)

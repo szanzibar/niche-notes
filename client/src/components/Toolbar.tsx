@@ -15,7 +15,6 @@ import {
   BulletListIcon,
   CalendarIcon,
   CheckIcon,
-  CloseIcon,
   CodeBlockIcon,
   ChecklistIcon,
   CodeIcon,
@@ -40,7 +39,7 @@ import {
   UndoIcon,
   UnlinkIcon,
 } from './icons'
-import { assign, listPosition, pickSuggestion, suggestions, toggleList, typedPerson } from './lists'
+import { assign, listPosition, outdentListItem, pickSuggestion, suggestions, toggleList, typedPerson } from './lists'
 import { Popover } from './Popover'
 import { ScrollRow } from './ScrollRow'
 
@@ -79,7 +78,12 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   const [href, setHref] = useState('')
   // Daily is Weekly on all seven days, so the date box remembers which was tapped until it closes.
   const [weekly, setWeekly] = useState(false)
-  useEffect(() => setWeekly(false), [row])
+  // Until reveals its date field once tapped, before a day is picked.
+  const [pickingUntil, setPickingUntil] = useState(false)
+  useEffect(() => {
+    setWeekly(false)
+    setPickingUntil(false)
+  }, [row])
   const navigate = useNavigate()
   const dueTool = useRef<HTMLButtonElement>(null)
   const personTool = useRef<HTMLButtonElement>(null)
@@ -175,7 +179,10 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   const pick = (next: string) => setDue(time ? `${next}T${time}` : next)
   // A new rule moves the date to the rule's first day.
   const setRule = (next: Rule | null) => {
-    if (!next) return due && setDue(due, null)
+    if (!next) {
+      setPickingUntil(false)
+      return due && setDue(due, null)
+    }
     const repeat = formatRule(next)
     const first = onRule(due ?? inDays(0), repeat)
     setDue(first, ruleOn(repeat, first))
@@ -448,24 +455,46 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                       )}
                       <span className="min-w-0 flex-1 text-sm font-bold">{describeRule(rule, start)}</span>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <label data-field className={`${FIELD} flex flex-1 items-center gap-2 focus-within:border-accent-ink`}>
-                        <span className="shrink-0 text-sm font-bold">Until</span>
+                    <Group className="[&>*]:flex-1">
+                      <Tool
+                        label="Forever"
+                        active={!until && !pickingUntil}
+                        onClick={() => {
+                          setPickingUntil(false)
+                          if (until) setRule({ ...rule, until: null })
+                        }}
+                      >
+                        Forever
+                      </Tool>
+                      <Tool
+                        label="Until"
+                        active={Boolean(until) || pickingUntil}
+                        onClick={() => {
+                          if (!until) setPickingUntil(true)
+                        }}
+                      >
+                        Until
+                      </Tool>
+                    </Group>
+                    {(until || pickingUntil) && (
+                      <label data-field className={`${FIELD} flex items-center gap-1 focus-within:border-accent-ink`}>
+                        {until && (
+                          <span className="shrink-0">{parseDay(until).toLocaleDateString(undefined, { weekday: 'short' })}</span>
+                        )}
                         <input
                           type="date"
-                          aria-label="Until"
+                          aria-label="End date"
+                          autoFocus={pickingUntil && !until}
                           min={day || inDays(0)}
-                          value={rule.until ?? ''}
-                          onChange={(e) => setRule({ ...rule, until: e.target.value || null })}
-                          className={`min-w-0 flex-1 bg-transparent outline-none ${rule.until ? '' : 'text-ink-muted'}`}
+                          value={until ?? ''}
+                          onChange={(e) => {
+                            setRule({ ...rule, until: e.target.value || null })
+                            if (!e.target.value) setPickingUntil(false)
+                          }}
+                          className={`min-w-0 flex-1 bg-transparent outline-none ${until ? '' : 'text-ink-muted'}`}
                         />
                       </label>
-                      {rule.until && (
-                        <Tool label="Clear until" onClick={() => setRule({ ...rule, until: null })}>
-                          <CloseIcon className={ICON} />
-                        </Tool>
-                      )}
-                    </div>
+                    )}
                   </>
                 )}
                 {due && (
@@ -511,7 +540,14 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
             )}
           </Group>
           <Group>
-            <Tool label="Outdent" disabled={inTable} onClick={() => chain().liftListItem(listItem).run()}>
+            <Tool
+              label="Outdent"
+              disabled={inTable}
+              onClick={() => {
+                editor.view.focus()
+                outdentListItem(editor)
+              }}
+            >
               <OutdentIcon className={ICON} />
             </Tool>
             <Tool label="Indent" disabled={inTable} onClick={() => chain().sinkListItem(listItem).run()}>
