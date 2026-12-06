@@ -41,7 +41,7 @@ import {
   UndoIcon,
   UnlinkIcon,
 } from './icons'
-import { assign, listPosition, outdentListItem, pickSuggestion, suggestions, toggleList, typedPerson } from './lists'
+import { assign, indentListItem, listPosition, outdentListItem, pickSuggestion, suggestions, toggleList, typedPerson } from './lists'
 import { Popover } from './Popover'
 import { ScrollRow } from './ScrollRow'
 
@@ -138,7 +138,6 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   if (!editor) return null
 
   const { item, list, depth } = listPosition(editor)
-  const listItem = item ?? 'listItem'
   const chain = () => editor.chain().focus()
   // The link box's input and the date box's fields hold focus, and TipTap only takes it back on the next frame, so
   // the editor takes it before the box goes.
@@ -552,7 +551,11 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
             >
               <OutdentIcon className={ICON} />
             </Tool>
-            <Tool label="Indent" disabled={inTable} onClick={() => chain().sinkListItem(listItem).run()}>
+            <Tool label="Indent" disabled={inTable} onClick={() => {
+                editor.view.focus()
+                indentListItem(editor)
+              }}
+            >
               <IndentIcon className={ICON} />
             </Tool>
           </Group>

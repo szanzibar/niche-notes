@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { lineStart, newNote, row, signIn, test, uid } from './helpers'
+import { lineEnd, lineStart, newNote, row, signIn, test, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const body = (page: Page) => page.locator('.editor-body')
@@ -232,6 +232,57 @@ test('a checked line hides only once every line under it is checked, and only th
   await expect(shown).toHaveText(['Trip', 'Charger'])
   await page.clock.fastForward(5000)
   await expect(shown).toHaveCount(0)
+})
+
+test('Enter, Tab and Shift+Tab act on the lines in view, so a hidden checked line stays under its own line', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await checklist(page, 'Parent', 'One', 'Two', 'Three')
+  for (const line of ['One', 'Two', 'Three']) {
+    await body(page).getByText(line, { exact: true }).click()
+    await page.keyboard.press('Tab')
+  }
+  const under = (text: string) =>
+    body(page)
+      .locator('li')
+      .filter({ has: page.locator(':scope > div > p', { hasText: new RegExp(`^${text}$`) }) })
+      .locator(':scope > div > ul > li > div > p')
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('checkbox', { name: 'Task item checkbox for Three' }).check()
+  await expect(body(page).getByText('Three', { exact: true })).toBeHidden()
+
+  // Enter twice after the last line in view leaves the list, as it does after the last line.
+  await body(page).getByText('Two', { exact: true }).click()
+  await page.keyboard.press(lineEnd)
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('New')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('Out')
+  await expect(under('Parent')).toHaveText(['One', 'Two', 'New', 'Three'])
+  await expect(body(page).locator(':scope > ul > li > div > p')).toHaveText(['Parent', 'Out'])
+
+  // Tab nests under the line in view above, and Shift+Tab takes it back out alone.
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await expect(under('New')).toHaveText(['Out'])
+  await expect(under('Parent')).toHaveText(['One', 'Two', 'New', 'Three'])
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(under('Parent')).toHaveText(['One', 'Two', 'New', 'Three'])
+  await expect(body(page).locator(':scope > ul > li > div > p')).toHaveText(['Parent', 'Out'])
+})
+
+test('Enter at the end of a line with lines under it starts a line above them', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await checklist(page, 'Parent', 'Child')
+  await page.keyboard.press('Tab')
+  await body(page).getByText('Parent', { exact: true }).click()
+  await page.keyboard.press(lineEnd)
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('First')
+  await expect(body(page).locator(':scope > ul > li > div > ul > li > div > p')).toHaveText(['First', 'Child'])
 })
 
 test('a task with tasks under it counts the checked ones, hidden ones included', async ({ browser }) => {

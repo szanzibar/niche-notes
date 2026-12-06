@@ -61,11 +61,48 @@ export function toggleList(editor: Editor, type: ListType) {
   else editor.chain().focus().toggleList(type, ITEM[type]).run()
 }
 
+// Hidden lines beside the cursor's line move past it in one step, so a change to the line acts on the lines in view.
+// With `below`, every hidden line after it goes above it, so it leaves its list without taking them along. Otherwise
+// the hidden lines right above it go below it, so it nests under the line in view, when there is one.
+function passHidden(view: EditorView, depth: number, below: boolean) {
+  const { state } = view
+  const { $from, $to } = state.selection
+  if (!$from.sameParent($to)) return
+  const list = $from.node(depth - 1)
+  const index = $from.index(depth - 1)
+  const tr = state.tr
+  if (below) {
+    const lines: Node[] = []
+    for (let i = list.childCount - 1, pos = $from.end(depth - 1); i > index; pos -= list.child(i--).nodeSize) {
+      if (!hidden(state, list.child(i))) continue
+      lines.unshift(list.child(i))
+      tr.delete(pos - list.child(i).nodeSize, pos)
+    }
+    if (!lines.length) return
+    tr.insert($from.before(depth), Fragment.from(lines))
+  } else {
+    let first = index
+    while (first > 0 && hidden(state, list.child(first - 1))) first--
+    if (first === index || first === 0) return
+    const from = $from.posAtIndex(first, depth - 1)
+    tr.insert($from.after(depth), state.doc.slice(from, $from.before(depth)).content).delete(from, $from.before(depth))
+  }
+  view.dispatch(tr)
+}
+
+export function indentListItem(editor: Editor) {
+  const { item, depth } = listPosition(editor)
+  if (!item) return false
+  passHidden(editor.view, depth!, false)
+  return editor.commands.sinkListItem(item)
+}
+
 // A line under another list's type, such as a bullet under a task, outdents into that list as its type and keeps the
 // lines after it nested under it. ProseMirror's own lift would leave it a bare paragraph in the line above.
 export function outdentListItem(editor: Editor): boolean {
-  const { item } = listPosition(editor)
+  const { item, depth } = listPosition(editor)
   if (!item) return false
+  passHidden(editor.view, depth!, true)
   const { state, view } = editor
   const { $from, $to } = state.selection
   const itemType = state.schema.nodes[item]
@@ -124,15 +161,13 @@ export function outdentListItem(editor: Editor): boolean {
 // TipTap's own Tab handlers each indent their own item type, which grabs the parent line when a
 // bullet sits inside a checkbox. Ours runs first and indents the line the cursor is on. Ctrl or ⌘ and Enter tick
 // the task the cursor is on, and Alt+Shift and an arrow move its line past the next line in view.
-export const ListKeys = (hiding: () => boolean) =>
-  Extension.create({
+export const ListKeys = Extension.create({
     name: 'listKeys',
     priority: 1000,
     addKeyboardShortcuts() {
       const indent = (sink: boolean) => {
-        const { item } = listPosition(this.editor)
-        if (!item) return false
-        if (sink) this.editor.commands.sinkListItem(item)
+        if (!listPosition(this.editor).item) return false
+        if (sink) indentListItem(this.editor)
         else outdentListItem(this.editor)
         return true
       }
@@ -145,6 +180,34 @@ export const ListKeys = (hiding: () => boolean) =>
         if (!isLine(inner) || !isLine(outer) || inner.type === outer.type) return false
         if ($from.indexAfter(-1) !== inner.childCount || $from.index(-2) !== $from.node(-2).childCount - 1) return false
         return outdentListItem(this.editor)
+      }
+      // Enter makes the line that comes next in view. At the end of a line with lines under it, that is a new first
+      // line under it, or a line after them all when none of them shows. An empty line leaves its list once only hidden
+      // lines follow it, as the last line does.
+      const enter = () => {
+        const { state, view } = this.editor
+        const { $from, empty } = state.selection
+        if (!empty || $from.depth < 2 || !isLine($from.node(-1)) || $from.index(-1) !== 0 || typedPerson.getState(state)?.at) {
+          return leaveMixed()
+        }
+        const line = $from.node(-1)
+        if ($from.parentOffset === $from.parent.content.size && hasNested(line)) {
+          const folded = foldedLines.getState(state)?.has(line.attrs.id)
+          let at = $from.after(-1)
+          let type = line.type
+          line.forEach((list, offset) => {
+            if (folded || at !== $from.after(-1) || !(list.type.name in ITEM) || list.content.content.every((l) => hidden(state, l))) return
+            at = $from.before(-1) + 1 + offset + 1
+            type = state.schema.nodes[ITEM[list.type.name as ListType]]
+          })
+          const tr = state.tr.insert(at, type.create(null, state.schema.nodes.paragraph.create()))
+          view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView())
+          return true
+        }
+        const list = $from.node(-2)
+        const after = list.content.content.slice($from.index(-2) + 1)
+        if (!$from.parent.content.size && after.length && after.every((l) => hidden(state, l))) passHidden(view, $from.depth - 1, true)
+        return leaveMixed()
       }
       const tick = () => {
         if (!this.editor.isEditable) return false
@@ -163,7 +226,7 @@ export const ListKeys = (hiding: () => boolean) =>
         const from = $from.before(depth)
         const list = $from.node(depth! - 1)
         let at = $from.index(depth! - 1) + dir
-        while (list.maybeChild(at) && hiding() && done(list.child(at))) at += dir
+        while (list.maybeChild(at) && hidden(state, list.child(at))) at += dir
         const beside = list.maybeChild(at)
         if (!beside) return true
         // A step of its own, so Undo takes back the move and not the typing before it.
@@ -197,7 +260,7 @@ export const ListKeys = (hiding: () => boolean) =>
         ArrowRight: across(1),
         Tab: () => indent(true),
         'Shift-Tab': () => indent(false),
-        Enter: leaveMixed,
+        Enter: enter,
         'Mod-Enter': tick,
         'Alt-Shift-ArrowUp': () => move(-1),
         'Alt-Shift-ArrowDown': () => move(1),
@@ -1220,6 +1283,11 @@ function visibleFrom(state: EditorState, pos: number, dir: -1 | 1) {
   return null
 }
 
+const hideChecked = new PluginKey('hideChecked')
+
+// Whether the line is out of sight: done, in a note that hides checked lines. One that lingers counts already.
+const hidden = (state: EditorState, line: Node) => done(line) && hideChecked.get(state)?.spec.hiding() === true
+
 // In a note that hides checked lines, the cursor leaves a line as soon as it is done, for the end of the line
 // above or the start of the line below, so typing never lands in a hidden line.
 export const HideChecked = (hiding: () => boolean) =>
@@ -1227,6 +1295,8 @@ export const HideChecked = (hiding: () => boolean) =>
     name: 'hideChecked',
     addProseMirrorPlugins: () => [
       new Plugin({
+        key: hideChecked,
+        hiding,
         appendTransaction: (_transactions, _old, state) => {
           const { $from } = state.selection
           const depth = hiding() ? doneDepth($from) : 0
@@ -1365,16 +1435,6 @@ export const FoldLines = (note: string) =>
     name: 'foldLines',
     addKeyboardShortcuts() {
       const { editor } = this
-      // The cursor at the end of a folded line or heading, with the end of what it hides.
-      const atFoldedEnd = () => {
-        const { state } = editor
-        const { $from, empty } = state.selection
-        const depth = $from.depth === 1 ? 1 : $from.depth > 1 && $from.index(-1) === 0 ? $from.depth - 1 : 0
-        if (!empty || !depth || $from.parentOffset < $from.parent.content.size) return null
-        const block = $from.node(depth)
-        const range = foldedLines.getState(state)!.has(block.attrs.id) && hides(state.doc, $from.before(depth))
-        return range ? { state, block, to: range.to } : null
-      }
       // Collapse folds the innermost thing at the cursor that isn't folded yet, and Expand the one that is.
       const fold = (collapse: boolean) => () => {
         const folded = foldedLines.getState(editor.state)!
@@ -1387,16 +1447,6 @@ export const FoldLines = (note: string) =>
         return true
       }
       return {
-        // At the end of a folded line, Enter starts the next line below what it hides. A heading's new line would join
-        // its section, so Enter there is left to unfold it.
-        Enter: () => {
-          if (!editor.isEditable) return false
-          const hit = atFoldedEnd()
-          if (!hit || !isLine(hit.block)) return false
-          const tr = hit.state.tr.insert(hit.to, hit.block.type.create(null, hit.state.schema.nodes.paragraph.create()))
-          editor.view.dispatch(tr.setSelection(Selection.findFrom(tr.doc.resolve(hit.to), 1, true)!).scrollIntoView())
-          return true
-        },
         'Mod-Shift-[': fold(true),
         'Mod-Shift-]': fold(false),
       }

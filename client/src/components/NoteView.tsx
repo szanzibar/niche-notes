@@ -208,7 +208,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
     {
       extensions: [
         ...contentExtensions,
-        ListKeys(hidingChecked),
+        ListKeys,
         TableEnter,
         JoinLists,
         LineGrips,
