@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { newNote, phoneOnly, signIn, test, uid } from './helpers'
+import { lineEnd, newNote, phoneOnly, signIn, test, uid } from './helpers'
 
 const plant = (page: Page) => page.locator('[data-plant]')
 
@@ -302,6 +302,39 @@ test("a parent task's count follows its text on its own line, above the tasks un
   expect(box.x).toBeGreaterThan(parent.x + parent.width - 1)
   expect(box.y + box.height / 2).toBeGreaterThan(parent.y)
   expect(box.y + box.height / 2).toBeLessThan(child.y)
+})
+
+test("the caret on a parent task's line shows over the plant", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', [...Array(30).fill('Oat milk'), 'Produce and the big bag of groceries', 'Bananas'])
+  await page.keyboard.press('Tab')
+  await page.setViewportSize({ width: 412, height: 800 })
+  const text = page.locator('.editor-body li > div > p').filter({ hasText: 'Produce' })
+  await text.click()
+  await page.keyboard.press(lineEnd)
+  const pot = (await plant(page).boundingBox())!
+  await text.evaluate((p, y) => p.closest('[data-body]')!.scrollBy(0, p.getBoundingClientRect().top - y), pot.y + pot.height - 30)
+  const box = (await text.boundingBox())!
+  expect(box.x + box.width).toBeGreaterThan(pot.x)
+  // A color nothing else on the page wears. The caret blinks, so one of a few shots holds it.
+  await page.addStyleTag({ content: '.editor-body { caret-color: #ff00ff !important }' })
+  await expect
+    .poll(async () => {
+      const shot = await page.screenshot({ caret: 'initial', clip: { x: box.x + box.width - 4, y: box.y, width: 10, height: box.height } })
+      return page.evaluate(
+        async (png) => {
+          const img = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]))
+          const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d')!
+          ctx.drawImage(img, 0, 0)
+          const px = ctx.getImageData(0, 0, img.width, img.height).data
+          for (let i = 0; i < px.length; i += 4) if (Math.hypot(px[i] - 255, px[i + 1], px[i + 2] - 255) < 30) return true
+          return false
+        },
+        shot.toString('base64'),
+      )
+    })
+    .toBe(true)
 })
 
 test('the pressed search filter choice keeps its colors under the pointer and after a reopen', async ({ browser }) => {

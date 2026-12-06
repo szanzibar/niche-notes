@@ -331,8 +331,9 @@ html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checke
   }
 }
 
-/* A line's date, person and count follow its text inline instead of in grid columns, so the text keeps its width
-   beside the plant and the chips wrap with it. Nested lines go below, as blocks. */
+/* A line's date, person and count follow its text instead of sitting in grid columns, so the text keeps its width.
+   The text is an inline block because inline text leaves its caret to the li, under the blur the text raises over
+   the plant. Nested lines go below, as blocks. */
 html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) {
   display: block;
   padding-left: calc(1.35rem + 0.6rem);
@@ -343,7 +344,7 @@ html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-du
   top: 0;
   left: 0;
 }
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > p:first-of-type { display: inline; }
+html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > p:first-of-type { display: inline-block; }
 html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > :is(.due-chip, .person-chip, .task-count) {
   display: inline-block;
   margin: 0 0 0 0.6rem;
