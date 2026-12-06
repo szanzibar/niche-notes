@@ -140,6 +140,85 @@ defmodule NicheNotes.RemindersTest do
     refute_received :push
   end
 
+  test "Snooze alerts a repeating line again once, and its other days keep their time, while it moves a one-off line" do
+    me = user!("me")
+    note = Ecto.UUID.generate()
+    {:ok, _} = Docs.open(note, me.id)
+
+    edit!(note, fn doc ->
+      items =
+        for {text, repeat} <- [
+              {"Vitamins", "FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH,FR,SA"},
+              {"Call", nil}
+            ] do
+          paragraph = Yex.XmlElementPrelim.new("paragraph", [Yex.XmlTextPrelim.from(text)])
+          attrs = %{"checked" => false, "due" => "2026-11-16T09:00"}
+
+          Yex.XmlElementPrelim.new(
+            "taskItem",
+            [paragraph],
+            if(repeat, do: Map.put(attrs, "repeat", repeat), else: attrs)
+          )
+        end
+
+      Yex.XmlFragment.push(
+        Yex.Doc.get_xml_fragment(doc, "content"),
+        Yex.XmlElementPrelim.new("taskList", items)
+      )
+    end)
+
+    :ok = Push.listen(me.id, "Europe/Amsterdam")
+
+    # Monday at 9:00 in Amsterdam, 8:00 UTC, both come due, and both are snoozed to 10:30.
+    state =
+      Reminders.pass(
+        %{notes: %{}, seen: 0, at: ~U[2026-11-16 07:00:00Z]},
+        ~U[2026-11-16 08:30:00Z]
+      )
+
+    assert_received {:alert, %{text: "Vitamins"}}
+    assert_received {:alert, %{text: "Call"}}
+
+    for text <- ["Vitamins", "Call"],
+        do:
+          {:ok, _, _} =
+            Docs.change_line(note, me.id, "2026-11-16T09:00", text, [
+              {"snooze", "2026-11-16T10:30"}
+            ])
+
+    assert {_title,
+            [
+              %{text: "Vitamins", due: "2026-11-16T09:00"},
+              %{text: "Call", due: "2026-11-16T10:30"}
+            ]} =
+             Docs.dated_lines(note)
+
+    state = Reminders.pass(state, ~U[2026-11-16 09:45:00Z])
+
+    assert_received {:alert,
+                     %{text: "Vitamins", due: "2026-11-16T09:00", next: "2026-11-17T09:00"}}
+
+    assert_received {:alert, %{text: "Call", due: "2026-11-16T10:30"}}
+    refute_received {:alert, _}
+
+    # Tuesday the repeating line comes round at 9:00 again.
+    state = Reminders.pass(%{state | at: ~U[2026-11-17 07:00:00Z]}, ~U[2026-11-17 08:30:00Z])
+    assert_received {:alert, %{text: "Vitamins"}}
+    refute_received {:alert, _}
+
+    # Done after a snooze moves the line past it, so the snooze stays quiet.
+    {:ok, _, _} =
+      Docs.change_line(note, me.id, "2026-11-16T09:00", "Vitamins", [
+        {"snooze", "2026-11-17T10:30"}
+      ])
+
+    {:ok, _, _} =
+      Docs.change_line(note, me.id, "2026-11-16T09:00", "Vitamins", [{"due", "2026-11-18T09:00"}])
+
+    Reminders.pass(state, ~U[2026-11-17 09:45:00Z])
+    refute_received {:alert, _}
+  end
+
   test "a line assigned to someone on its note alerts only them, and everyone again once they're off it" do
     me = user!("me")
     other = user!("other")

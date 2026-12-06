@@ -78,21 +78,18 @@ defmodule NicheNotes.Reminders do
 
     for {id, {title, lines}} <- notes,
         line <- lines,
-        date <- Date.range(Date.add(today, -1), Date.add(today, 1)),
-        date == line.date or
-          (line.repeat != nil and Date.after?(date, line.date) and
-             occurs?(line.repeat, line.date, date)),
+        {date, time} <- alerts(line, today),
         subscription <- Push.subscriptions(people(line, Docs.member_ids(id))),
-        at = due_at(date, line.time, subscription.time_zone),
+        at = due_at(date, time, subscription.time_zone),
         DateTime.after?(at, from) and not DateTime.after?(at, now) do
       text = String.slice(line.text, 0, 200)
 
-      # Each day gets its own tag, since one that matches yesterday's alert replaces it without a sound.
+      # Each day and snooze gets its own tag, since one that matches an earlier alert replaces it without a sound.
       Push.send(subscription, %{
         title: text,
         body: title,
         note: id,
-        tag: "#{id} #{date} #{line.time} #{text}",
+        tag: "#{id} #{date} #{time} #{text}",
         due: line.due,
         text: text,
         repeat: line.repeat,
@@ -101,6 +98,22 @@ defmodule NicheNotes.Reminders do
     end
 
     %{state | at: now}
+  end
+
+  # The days around `today` that `line` alerts on, with the time: its date, its rule's days after that, and its
+  # snooze, until Done moves the line past it.
+  defp alerts(line, today) do
+    days =
+      for date <- Date.range(Date.add(today, -1), Date.add(today, 1)),
+          date == line.date or
+            (line.repeat != nil and Date.after?(date, line.date) and
+               occurs?(line.repeat, line.date, date)),
+          do: {date, line.time}
+
+    case line.snooze do
+      {date, time} -> if Date.after?(line.date, date), do: days, else: [{date, time} | days]
+      nil -> days
+    end
   end
 
   defp reread(%{notes: notes, seen: seen} = state, now) do

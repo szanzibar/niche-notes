@@ -350,15 +350,21 @@ defmodule NicheNotes.Docs do
     end
   end
 
-  # Known and accepted: a late Snooze on a repeating task's last day can pass its Until, and Done then just ticks it.
-  # An alert's button changing its line while the app may be closed: `changes` sets `checked` or a new `due`. The
-  # line is the first unchecked one with that date and text, so one edited since the alert is left alone.
+  # An alert's button changing its line while the app may be closed: `changes` sets `checked`, a new `due` or a
+  # `snooze`. The line is the first unchecked one with that date and text, so one edited since the alert is left
+  # alone. A snooze moves a line that doesn't repeat, and only alerts again on one that does, so its other days keep
+  # their time.
   def change_line(doc_id, user_id, due, text, changes) do
     with true <- can_edit?(doc_id, user_id),
          {doc, _title, _meta, content} <- load(doc_id),
          %Yex.XmlElement{} = line <- Enum.find_value(content, &find_line(&1, due, text)),
          {:ok, before} <- Yex.encode_state_vector(doc) do
-      for {key, value} <- changes, do: Yex.XmlElement.insert_attribute(line, key, value)
+      repeats = Yex.XmlElement.get_attribute(line, "repeat") != nil
+
+      for {key, value} <- changes,
+          key = if(key == "snooze" and not repeats, do: "due", else: key),
+          do: Yex.XmlElement.insert_attribute(line, key, value)
+
       {:ok, update} = Yex.encode_state_as_update(doc, before)
       {:ok, append_update(doc_id, update), update}
     else
@@ -546,6 +552,12 @@ defmodule NicheNotes.Docs do
 
       assignee = if is_binary(attribute.("assignee")), do: attribute.("assignee")
 
+      snooze =
+        with at when is_binary(at) <- attribute.("snooze"),
+             {:ok, at} <- NaiveDateTime.from_iso8601("#{at}:00"),
+             do: {NaiveDateTime.to_date(at), NaiveDateTime.to_time(at)},
+             else: (_ -> nil)
+
       line = %{
         text: text(first),
         due: due,
@@ -553,7 +565,8 @@ defmodule NicheNotes.Docs do
         time: time,
         repeat: repeat,
         duration: duration,
-        assignee: assignee
+        assignee: assignee,
+        snooze: snooze
       }
 
       at = Map.get(counts, line.text, 0)

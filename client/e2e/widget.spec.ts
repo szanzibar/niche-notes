@@ -122,7 +122,7 @@ test('a Due widget reads the dated lines with the app\'s sign-in, its box ticks 
   // The box sends what the row says.
   for (const [text, change] of [
     ['pay rent', { checked: true }],
-    ['water plants', { move_to: day(1) }],
+    ['water plants', { move_to: day(1), done: true }],
   ] as const) {
     const done = await page.request.patch(`/api/docs/${chores}/line`, { data: { due: day(0), text, ...change } })
     expect(done.status()).toBe(204)

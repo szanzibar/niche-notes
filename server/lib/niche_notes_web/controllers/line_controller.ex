@@ -6,7 +6,7 @@ defmodule NicheNotesWeb.LineController do
   @due ~r/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/
 
   # An alert's buttons: Done ticks the line, or moves a repeating one to the date the device worked out, and
-  # Snooze moves it. Apps that have the note open get the change at once. A line done here grows the person's plant.
+  # Snooze alerts again later. Apps that have the note open get the change at once. A line done here grows the person's plant.
   def update(conn, %{"doc_id" => doc_id, "due" => due, "text" => text} = params) do
     with [_ | _] = changes <- changes(params),
          {:ok, stored, update} <-
@@ -34,8 +34,10 @@ defmodule NicheNotesWeb.LineController do
 
   defp changes(%{"checked" => true}), do: [{"checked", true}]
 
-  defp changes(%{"move_to" => to}) when is_binary(to),
-    do: if(to =~ @due, do: [{"due", to}], else: [])
+  defp changes(%{"move_to" => to} = params) when is_binary(to) do
+    key = if params["done"] == true, do: "due", else: "snooze"
+    if to =~ @due, do: [{key, to}], else: []
+  end
 
   defp changes(_params), do: []
 end

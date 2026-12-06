@@ -797,6 +797,13 @@ export const TaskItem = TipTapTaskItem.extend({
         parseHTML: () => null,
         renderHTML: () => ({}),
       },
+      // When an alert's Snooze alerts a repeating line again, set by the server.
+      snooze: {
+        default: null,
+        keepOnSplit: false,
+        parseHTML: () => null,
+        renderHTML: () => ({}),
+      },
     }
   },
   // The date, its repeat and the person follow the line's text, the way Obsidian's Tasks plugin writes them.

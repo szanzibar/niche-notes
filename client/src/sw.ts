@@ -44,7 +44,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(alert.title, options))
 })
 
-// Done ticks the line, or moves a repeating one to its next date, and Snooze moves it to an hour from now. The
+// Done ticks the line, or moves a repeating one to its next date, and Snooze alerts again an hour from now. The
 // server makes the change, since the app may be closed. When it can't, the note opens instead.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()

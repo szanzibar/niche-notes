@@ -95,10 +95,22 @@ defmodule NicheNotesWeb.LineControllerTest do
 
     NicheNotesWeb.Endpoint.subscribe("doc:#{me.id}")
 
-    # Snooze moves the line and counts nothing.
+    # Snooze moves the line and counts nothing, and on a repeating line it leaves the date for the next alert.
     patch(conn, line, %{due: "2026-11-14", text: "Call", move_to: "2026-11-15"}) |> response(204)
+
+    patch(conn, line, %{due: "2026-11-14", text: "Water plants", move_to: "2026-11-14T15:00"})
+    |> response(204)
+
     assert plant.() == nil
     refute_receive %Phoenix.Socket.Broadcast{}
+
+    assert {_title,
+            [
+              _,
+              %{text: "Water plants", due: "2026-11-14", snooze: {~D[2026-11-14], ~T[15:00:00]}},
+              _
+            ]} =
+             Docs.dated_lines(note)
 
     # Yex reads numbers back as floats.
     # A tick after a quiet time is 3 steps, and a second one within 10 minutes adds 1.
