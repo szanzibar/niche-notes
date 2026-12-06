@@ -918,6 +918,10 @@ test('typed words read as the dates they say', () => {
   expect(read('visa jan 7 2026 at 2025')).toEqual({ words: 'jan 7 2026 at 2025', due: '2026-01-07T20:25', repeat: null })
   expect(read('meet nov 20 1800')).toEqual({ words: 'nov 20', due: '2026-11-20', repeat: null })
   expect(read('dentist friday 1830')).toEqual({ words: 'friday', due: '2026-11-20', repeat: null })
+  expect(read('go shopping at 1400')).toEqual({ words: 'at 1400', due: '2026-11-16T14:00', repeat: null })
+  expect(read('lunch at noon')).toEqual({ words: 'at noon', due: '2026-11-17T12:00', repeat: null })
+  expect(read('call friday noon')).toEqual({ words: 'friday noon', due: '2026-11-20T12:00', repeat: null })
+  expect(read('lock up every day at midnight')).toEqual({ words: 'every day at midnight', due: '2026-11-17T00:00', repeat: daily })
 
   for (const text of [
     'sun cream',
@@ -928,6 +932,8 @@ test('typed words read as the dates they say', () => {
     'every other day',
     'ratio 16:9',
     'look at 1860',
+    'go shopping at 14',
+    'midnight snack',
     'every week on the 1st',
     'every month on the 5th monday',
     'take pills every day until feb 30',

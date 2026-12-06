@@ -157,9 +157,10 @@ const NEAR: Record<string, number> = { today: 0, tomorrow: 1, 'next week': 7 }
 const EACH: Record<string, string> = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }
 const NTH = ['first', 'second', 'third', 'fourth', 'last']
 const HOUR = '(?:[01]?\\d|2[0-3])'
-// "at 1830" is how a phone types 18:30, so a time without a colon needs its "at".
-const CLOCK = `(?:at ${HOUR}[0-5]\\d|(?:at )?(?:${HOUR}:[0-5]\\d(?: ?[ap]m)?|${HOUR} ?[ap]m))`
-const TIME = `${CLOCK}|at ${HOUR}`
+// "at 1830" is how a phone types 18:30, so a time without a colon needs its "at". So do noon and midnight, since
+// a midnight snack has no time.
+const CLOCK = `(?:at (?:${HOUR}[0-5]\\d|noon|midnight)|(?:at )?(?:${HOUR}:[0-5]\\d(?: ?[ap]m)?|${HOUR} ?[ap]m))`
+const TIME = `${CLOCK}|at ${HOUR}|noon|midnight`
 const DAY = [
   'today|tomorrow|next week',
   `(?:next )?(?:${WEEKDAY})`,
@@ -252,7 +253,9 @@ export function typedDates(text: string, now = new Date()): Typed[] {
 
     const words = g.dtime ?? g.rtime ?? g.rtime2 ?? g.alone ?? ''
     const clock = /^at (\d{1,2})(\d\d)$/.exec(words) ?? /(\d{1,2})(?::(\d\d))?(?: ?([ap])m)?$/.exec(words)
-    if (clock) {
+    if (words.endsWith('noon')) typed.time = '12:00'
+    else if (words.endsWith('midnight')) typed.time = '00:00'
+    else if (clock) {
       const hour = clock[3] ? (Number(clock[1]) % 12) + (clock[3] === 'p' ? 12 : 0) : Number(clock[1])
       typed.time = `${pad(hour)}:${clock[2] ?? '00'}`
     }
