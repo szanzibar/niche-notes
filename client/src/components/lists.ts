@@ -214,7 +214,7 @@ export const ListKeys = Extension.create({
         const { item, depth } = listPosition(this.editor)
         if (item !== 'taskItem') return false
         const li = this.editor.view.nodeDOM(this.editor.state.selection.$from.before(depth)) as HTMLElement
-        li.querySelector<HTMLInputElement>(':scope > label > input')!.click()
+        li.querySelector<HTMLElement>(':scope > label')!.click()
         return true
       }
       const move = (dir: -1 | 1) => {
@@ -565,7 +565,7 @@ export const LineGrips = Extension.create({
       dragByTouch(el, () => {
         const li = el.closest('li')!
         ;(
-          li.querySelector<HTMLInputElement>(':scope > label > input') ??
+          li.querySelector<HTMLElement>(':scope > label') ??
           li.querySelector<HTMLElement>(':scope > .line-fold')
         )?.click()
       })
@@ -759,9 +759,6 @@ const openBox = (event: string) => (view: EditorView, end: number) => {
   view.dom.dispatchEvent(new Event(event))
 }
 
-// TipTap puts a hidden label with the line's text beside each checkbox. Android keyboards read it as part
-// of the line, and it changes with every letter, so they lose their place and stop correcting words.
-// The checkbox keeps its aria-label.
 export const TaskItem = TipTapTaskItem.extend({
   // A new line split from a dated one starts without a date.
   addAttributes() {
@@ -824,7 +821,6 @@ export const TaskItem = TipTapTaskItem.extend({
     return (props) => {
       const view = render(props)
       const li = view.dom as HTMLElement
-      li.querySelector('label > span')?.remove()
       const { editor, getPos } = props
       // A look sizes what it draws on a line by how long its text is.
       const measure = (text: string) => {
@@ -859,54 +855,68 @@ export const TaskItem = TipTapTaskItem.extend({
         const was = li.dataset.checked === 'true'
         if (!update(node, decorations, inner)) return false
         measure(node.firstChild!.textContent)
+        describe(node)
         if (node.attrs.checked !== was) li.toggleAttribute('data-lingering', node.attrs.checked)
         return true
       }
-      // The editor would read these marks as edits to the line.
-      view.ignoreMutation = (m) => m.type === 'attributes' && (m.attributeName === 'data-lingering' || m.attributeName === 'data-length')
-      // A tick while typing moves the cursor to the end of the ticked line, so the note stays put, and a tick with
-      // the keyboard down leaves it down. TipTap's own tick would focus the editor at the old cursor instead.
+      // A drawn box, since Chrome hands Android keyboards a native one as text, and Gboard's space bar sliding
+      // onto it closes the keyboard.
       const label = li.querySelector('label')!
-      label.addEventListener(
-        'change',
-        (e) => {
-          const pos = getPos()
-          if (!editor.isEditable || pos == null) return
-          e.stopPropagation()
-          const line = editor.state.doc.nodeAt(pos)!
-          const checked = (e.target as HTMLInputElement).checked
-          if (checked) {
-            tickPlant(e.target as Element)
-            const note = editor.view.dom.closest('[data-note]')?.getAttribute('data-note')
-            if (note) dismissAlerts(note, line.firstChild!.textContent)
-          }
-          const next = checked && line.attrs.due && parseRule(line.attrs.repeat) ? nextDue(line.attrs.due, line.attrs.repeat) : null
+      const box = document.createElement('span')
+      box.className = 'task-box'
+      box.setAttribute('role', 'checkbox')
+      label.replaceChildren(box)
+      // A repeating line shows its tick for a moment, then moves to its next date, unticked.
+      let ticking = false
+      const describe = (node: Node) => {
+        box.setAttribute('aria-checked', String(node.attrs.checked || ticking))
+        box.setAttribute('aria-label', `Task item checkbox for ${node.firstChild!.textContent || 'empty task item'}`)
+      }
+      describe(props.node)
+      // The editor would read these marks and the box's state as edits to the line.
+      view.ignoreMutation = (m) =>
+        m.type === 'attributes' && (m.target === box || m.attributeName === 'data-lingering' || m.attributeName === 'data-length')
+      // A tick while typing moves the cursor to the end of the ticked line, so the note stays put, and a tick with
+      // the keyboard down leaves it down: neither a press nor a touch on the box reaches the editor.
+      label.addEventListener('mousedown', (e) => e.preventDefault())
+      label.addEventListener('click', () => {
+        const pos = getPos()
+        if (!editor.isEditable || pos == null) return
+        const line = editor.state.doc.nodeAt(pos)!
+        const checked = !line.attrs.checked
+        if (checked) {
+          tickPlant(box)
+          const note = editor.view.dom.closest('[data-note]')?.getAttribute('data-note')
+          if (note) dismissAlerts(note, line.firstChild!.textContent)
+        }
+        const next = checked && line.attrs.due && parseRule(line.attrs.repeat) ? nextDue(line.attrs.due, line.attrs.repeat) : null
+        editor
+          .chain()
+          .command(({ tr }) => {
+            if (editor.isFocused) tr.setSelection(TextSelection.create(tr.doc, pos + line.firstChild!.nodeSize))
+            if (!next) tr.setNodeMarkup(pos, undefined, { ...line.attrs, checked })
+            return true
+          })
+          .run()
+        if (!next) return
+        ticking = true
+        describe(line)
+        setTimeout(() => {
+          ticking = false
+          const at = getPos()
+          const current = at == null ? null : editor.state.doc.nodeAt(at)
+          if (!current?.attrs.due || !current.attrs.repeat) return
+          const after = nextDue(current.attrs.due, current.attrs.repeat)
           editor
             .chain()
             .command(({ tr }) => {
-              if (editor.isFocused) tr.setSelection(TextSelection.create(tr.doc, pos + line.firstChild!.nodeSize))
-              if (!next) tr.setNodeMarkup(pos, undefined, { ...line.attrs, checked })
+              tr.setNodeMarkup(at!, undefined, after ? { ...current.attrs, due: after } : { ...current.attrs, checked: true })
               return true
             })
             .run()
-          if (!next) return
-          // A repeating line shows its tick for a moment, then moves to its next date, unticked.
-          setTimeout(() => {
-            const at = getPos()
-            const current = at == null ? null : editor.state.doc.nodeAt(at)
-            if (!current?.attrs.due || !current.attrs.repeat) return
-            const after = nextDue(current.attrs.due, current.attrs.repeat)
-            editor
-              .chain()
-              .command(({ tr }) => {
-                tr.setNodeMarkup(at!, undefined, after ? { ...current.attrs, due: after } : { ...current.attrs, checked: true })
-                return true
-              })
-              .run()
-          }, 600)
-        },
-        true,
-      )
+        }, 600)
+      })
+      dragByTouch(label, () => label.click(), () => null)
       return view
     }
   },

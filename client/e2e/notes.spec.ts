@@ -80,7 +80,7 @@ test('checked items are crossed out, but not their children or the line typed af
   await page.keyboard.press('Enter')
   await page.keyboard.type('brown')
   await page.getByRole('button', { name: 'Indent' }).click()
-  await page.locator('.editor-body input[type="checkbox"]').first().click()
+  await page.locator('.editor-body [role=checkbox]').first().click()
 
   const struck = (text: string) =>
     page.locator('.editor-body p', { hasText: text }).evaluate((p) => getComputedStyle(p).textDecorationLine)

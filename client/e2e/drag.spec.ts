@@ -153,7 +153,7 @@ test('a checkbox line dropped among bullets becomes a bullet', async ({ browser 
 
   await drag(page, 'Task', 'Note', 0.85)
   await expect(body(page).locator('ul:not([data-type]) > li')).toHaveCount(2)
-  await expect(body(page).locator('input[type="checkbox"]')).toHaveCount(0)
+  await expect(body(page).locator('[role=checkbox]')).toHaveCount(0)
 })
 
 test('pointing at the margin beside a nested line shows the grip of that line, not of its parent', async ({ browser }) => {
@@ -373,7 +373,7 @@ test('a finger that moves off a grip at once scrolls the note, and a tap on the 
   await body(page).evaluate((el) => el.parentElement!.scrollTo(0, 0))
 
   // A tick there leaves the keyboard down, as a tick on the box does.
-  const box = body(page).locator('li', { has: page.locator('p:text-is("Line 8")') }).locator('input')
+  const box = body(page).locator('li', { has: page.locator('p:text-is("Line 8")') }).locator('[role=checkbox]')
   await expect(box).not.toBeChecked()
   const tap = (await grip(page, 'Line 8').boundingBox())!
   await page.touchscreen.tap(tap.x + tap.width / 2, tap.y + tap.height / 2)
@@ -383,7 +383,7 @@ test('a finger that moves off a grip at once scrolls the note, and a tap on the 
   // So does a tap between the box and the line's text.
   const words = (await line(page, 'Line 9').boundingBox())!
   await page.touchscreen.tap(words.x - 3, words.y + words.height / 2)
-  await expect(body(page).locator('li', { has: page.locator('p:text-is("Line 9")') }).locator('input')).toBeChecked()
+  await expect(body(page).locator('li', { has: page.locator('p:text-is("Line 9")') }).locator('[role=checkbox]')).toBeChecked()
   await expect(body(page)).not.toBeFocused()
 })
 

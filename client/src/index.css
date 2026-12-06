@@ -108,7 +108,11 @@ body {
 .editor-body li[data-checked="true"] > div > :is(.due-chip, .person-chip) { color: var(--ink-muted); border-color: var(--ink-muted); }
 /* Words typed as a date and the date they are about to become wear the same fill, so one reads as the other. */
 .editor-body .typed-words, .editor-body li > div > .due-chip[data-typed] { background: var(--accent); color: var(--on-accent); border-color: var(--border); }
-.editor-body input[type="checkbox"] { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
+/* The editor draws its own box, since Android keyboards trip over a native one, and the Due list's looks the same. */
+.task-box { display: inline-block; }
+html:not([data-look]) :is(.task-box, input[type="checkbox"]) { appearance: none; flex: none; width: 1.15rem; height: 1.15rem; margin: 0; border: 2px solid var(--border); background: var(--surface); }
+html:not([data-look]) :is(.task-box[aria-checked="true"], input[type="checkbox"]:checked) { background: var(--accent); }
+html:not([data-look]) :is(.task-box[aria-checked="true"], input[type="checkbox"]:checked)::before { content: ""; display: block; height: 100%; background: var(--on-accent); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='3 3 18 18'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='3'/%3E%3C/svg%3E") center / 100% no-repeat; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='3 3 18 18'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='3'/%3E%3C/svg%3E") center / 100% no-repeat; }
 /* Each list line's grip sits in the margin left of its checkbox or bullet. It is always there, so pointing at the
    margin beside a nested line finds that line, and it shows for the line under the pointer, or on a touch screen
    for the lines the selection is on. The floating handle covers everything else. */

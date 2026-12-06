@@ -37,13 +37,13 @@ test('a bullet under a checkbox shows its bullet, and the bar marks only the lin
   // Off again: a plain line under the parent. The parent keeps its checkbox.
   await tool(page, 'Bullet list').click()
   await expect(body(page).locator('li')).toHaveCount(1)
-  await expect(body(page).locator('input[type="checkbox"]')).toHaveCount(1)
+  await expect(body(page).locator('[role=checkbox]')).toHaveCount(1)
   expect(await pressed(page)).toEqual([])
 
   // And a checkbox of its own, nested under the parent, which still has its own.
   await tool(page, 'Task list').click()
   await expect(body(page).locator('ul[data-type="taskList"] ul[data-type="taskList"] > li p')).toHaveText('Child')
-  await expect(body(page).locator('input[type="checkbox"]')).toHaveCount(2)
+  await expect(body(page).locator('[role=checkbox]')).toHaveCount(2)
   expect(await pressed(page)).toEqual(['Task list'])
 })
 
@@ -55,7 +55,7 @@ test('switching list type converts the whole level and leaves nested lists alone
 
   await tool(page, 'Bullet list').click()
   await expect(body(page).locator('> ul:not([data-type]) > li')).toHaveCount(2)
-  await expect(body(page).locator('input[type="checkbox"]')).toHaveCount(1)
+  await expect(body(page).locator('[role=checkbox]')).toHaveCount(1)
   expect(await pressed(page)).toEqual(['Bullet list'])
 })
 
@@ -68,7 +68,7 @@ test('Tab indents the bullet the cursor is on, not the checkbox above it', async
   await page.keyboard.type('b2')
   await page.keyboard.press('Tab')
   await expect(body(page).locator('ul:not([data-type]) ul:not([data-type]) > li')).toHaveText('b2')
-  await expect(body(page).locator('input[type="checkbox"]')).toHaveCount(2)
+  await expect(body(page).locator('[role=checkbox]')).toHaveCount(2)
 })
 
 test('Shift+Tab, Outdent and Enter on an empty mixed-type sub-item lift it into the outer list as that list type', async ({
@@ -124,7 +124,7 @@ test('Shift+Tab, Outdent and Enter on an empty mixed-type sub-item lift it into 
   await tool(page, 'Task list').click()
   await page.keyboard.press('Shift+Tab')
   await expect(body(page).locator('> ul:not([data-type]) > li > p')).toHaveText(['Bullet parent', 'Sub task'])
-  await expect(body(page).locator('input[type="checkbox"]')).toHaveCount(0)
+  await expect(body(page).locator('[role=checkbox]')).toHaveCount(0)
 })
 
 test('a note set to hide checked lines hides each one a moment after it is checked, on every device', async ({
@@ -323,7 +323,7 @@ test('Uncheck all clears every box in one step that Undo takes back', async ({ b
   const page = await signIn(browser, `alice-${uid()}`)
   await checklist(page, 'Socks', 'Charger')
   for (const item of ['Socks', 'Charger']) await page.getByRole('checkbox', { name: `Task item checkbox for ${item}` }).check()
-  const checked = body(page).locator('input[type="checkbox"]:checked')
+  const checked = body(page).locator('[aria-checked="true"]')
   // Undo merges edits made within half a second of each other (lib0 caches Date.now at load time).
   await page.waitForTimeout(600)
 
@@ -404,9 +404,10 @@ test('deleting the blank line between two checklists makes them one list', async
   await expect(body(page).locator('li p')).toHaveText(['Milk', 'Eggs', 'Bread'])
 })
 
-test('a checkbox carries no hidden text, which Android keyboards would read into the line', async ({ browser }) => {
+test('a checkbox is drawn and carries no hidden text, since Android keyboards read either into the line', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await checklist(page, 'Milk')
   await expect(body(page).locator('li > label')).toHaveText('')
+  await expect(body(page).locator('input')).toHaveCount(0)
   await expect(page.getByRole('checkbox', { name: 'Task item checkbox for Milk' })).toBeVisible()
 })

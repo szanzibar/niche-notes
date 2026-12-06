@@ -43,7 +43,7 @@ test('a widget reads its note as lines with the token from the hand-off, without
   await page.keyboard.type('eggs')
   await page.getByRole('button', { name: 'Indent', exact: true }).click()
   await page.getByRole('button', { name: 'Bullet list', exact: true }).click()
-  await page.locator('.editor-body input[type="checkbox"]').click()
+  await page.locator('.editor-body [role=checkbox]').click()
 
   const color = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())
   const ink =

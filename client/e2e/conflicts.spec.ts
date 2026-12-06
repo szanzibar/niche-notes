@@ -2,7 +2,7 @@ import { expect, type Browser, type Page } from '@playwright/test'
 import { lineEnd, lineStart, newNote, row, settle, shareWith, signIn, test, uid } from './helpers'
 
 const item = (page: Page, text: string) => page.locator('.editor-body li', { hasText: text })
-const check = (page: Page, text: string) => item(page, text).locator('input[type="checkbox"]').click()
+const check = (page: Page, text: string) => item(page, text).locator('[role=checkbox]').click()
 // A row's text without the other person's caret label.
 const textOf = (page: Page, text: string) =>
   item(page, text)

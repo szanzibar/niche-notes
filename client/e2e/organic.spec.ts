@@ -23,7 +23,7 @@ async function taskNote(page: Page, title: string, tasks: string[]) {
 test('a tick grows the plant by how long since the last one, in any theme, and unticking takes nothing back', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await taskNote(page, 'Groceries', ['Oat milk', 'Eggs', 'Bananas'])
-  const boxes = page.locator('.editor-body input[type=checkbox]')
+  const boxes = page.locator('.editor-body [role=checkbox]')
 
   // The first tick after a quiet time is 3 steps, and the Confetti theme has no plant to show it on.
   await boxes.nth(0).click()
@@ -53,7 +53,7 @@ test('the same task grows the plant once every 10 minutes, and another task stil
   await taskNote(page, 'Groceries', ['Oat milk', 'Oat milk'])
   await chooseTheme(page, 'Organic')
   await page.clock.install()
-  const boxes = page.locator('.editor-body input[type=checkbox]')
+  const boxes = page.locator('.editor-body [role=checkbox]')
 
   await boxes.nth(0).click()
   await expect(plant(page)).toHaveAttribute('data-step', '3')
@@ -350,7 +350,7 @@ test("checked lines' leaves sit on the strike at different places, none on some 
   const lines = ['Oat milk and honey', 'Eggs from the farm', 'Bananas, pears, apples and plums from the stall', 'Bread from the baker', 'Tea']
   await taskNote(page, 'Groceries', lines)
   await chooseTheme(page, 'Organic')
-  const boxes = page.locator('.editor-body input[type=checkbox]')
+  const boxes = page.locator('.editor-body [role=checkbox]')
   for (let i = 0; i < lines.length; i++) await boxes.nth(i).click()
   await expect(page.locator('.editor-body li[data-checked="true"]')).toHaveCount(lines.length)
   const leaves = () =>
@@ -370,7 +370,7 @@ test('a checked line that wraps is struck under each row of its text alone', asy
   const page = await signIn(browser, `alice-${uid()}`)
   await taskNote(page, 'Errands', ['Pick up the photo prints from the pharmacy counter and the good sponges with the scrubby side '.repeat(3)])
   await chooseTheme(page, 'Organic')
-  await page.locator('.editor-body input[type=checkbox]').click()
+  await page.locator('.editor-body [role=checkbox]').click()
   const rows = await page.locator('.editor-body li > div > p').evaluate((p) => [...p.getClientRects()].map((row) => Math.round(row.width)))
   expect(rows.length).toBeGreaterThan(1)
   expect(rows.at(-1)).toBeLessThan(rows[0])
