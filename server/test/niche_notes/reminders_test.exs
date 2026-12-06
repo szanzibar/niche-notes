@@ -57,7 +57,7 @@ defmodule NicheNotes.RemindersTest do
     # 9:00 in Amsterdam is 8:00 UTC.
     state =
       Reminders.pass(
-        %{notes: %{}, seen: 0, at: ~U[2026-11-14 07:00:00Z]},
+        %{notes: %{}, seen: 0, nightly: %{}, people_seen: 0, at: ~U[2026-11-14 07:00:00Z]},
         ~U[2026-11-14 08:30:00Z]
       )
 
@@ -124,7 +124,7 @@ defmodule NicheNotes.RemindersTest do
     # Monday at 9:00 in Amsterdam, 8:00 UTC, both lines come due and nobody ticks them.
     state =
       Reminders.pass(
-        %{notes: %{}, seen: 0, at: ~U[2026-11-16 07:00:00Z]},
+        %{notes: %{}, seen: 0, nightly: %{}, people_seen: 0, at: ~U[2026-11-16 07:00:00Z]},
         ~U[2026-11-16 08:30:00Z]
       )
 
@@ -172,7 +172,7 @@ defmodule NicheNotes.RemindersTest do
     # Monday at 9:00 in Amsterdam, 8:00 UTC, both come due, and both are snoozed to 10:30.
     state =
       Reminders.pass(
-        %{notes: %{}, seen: 0, at: ~U[2026-11-16 07:00:00Z]},
+        %{notes: %{}, seen: 0, nightly: %{}, people_seen: 0, at: ~U[2026-11-16 07:00:00Z]},
         ~U[2026-11-16 08:30:00Z]
       )
 
@@ -219,6 +219,61 @@ defmodule NicheNotes.RemindersTest do
     refute_received {:alert, _}
   end
 
+  test "the nightly reminder opens the Due list while tasks are due or overdue, and turns off after three ignored nights" do
+    me = user!("me")
+    note = Ecto.UUID.generate()
+    {:ok, _} = Docs.open(note, me.id)
+
+    edit!(note, fn doc ->
+      items =
+        for {text, due} <- [{"Pay rent", "2026-11-16"}, {"Call mom", "2026-11-18T10:00"}] do
+          paragraph = Yex.XmlElementPrelim.new("paragraph", [Yex.XmlTextPrelim.from(text)])
+          Yex.XmlElementPrelim.new("taskItem", [paragraph], %{"checked" => false, "due" => due})
+        end
+
+      Yex.XmlFragment.push(
+        Yex.Doc.get_xml_fragment(doc, "content"),
+        Yex.XmlElementPrelim.new("taskList", items)
+      )
+    end)
+
+    Docs.put_setting(me.id, "nightly", %{"time" => "21:00"})
+    :ok = Push.listen(me.id, "Europe/Amsterdam")
+
+    # 21:00 in Amsterdam is 20:00 UTC.
+    night = fn state, day ->
+      {:ok, from} = DateTime.new(day, ~T[19:00:00])
+      {:ok, now} = DateTime.new(day, ~T[20:30:00])
+      Reminders.pass(%{state | at: from}, now)
+    end
+
+    state =
+      night.(%{notes: %{}, seen: 0, nightly: %{}, people_seen: 0, at: nil}, ~D[2026-11-16])
+
+    assert_received {:alert,
+                     %{title: "1 task to finish or move", body: "Pay rent", page: "/?due"}}
+
+    assert %{"missed" => +0.0} = Docs.setting(me.id, "nightly")
+
+    # Rent still overdue the next night counts as ignored, and paying it starts the count again.
+    state = night.(state, ~D[2026-11-17])
+    assert_received {:alert, %{body: "Pay rent"}}
+    assert %{"missed" => 1.0} = Docs.setting(me.id, "nightly")
+    Docs.change_line(note, me.id, "2026-11-16", "Pay rent", [{"checked", true}])
+
+    state = night.(state, ~D[2026-11-18])
+    assert_received {:alert, %{title: "1 task to finish or move", body: "Call mom"}}
+    assert %{"missed" => +0.0} = Docs.setting(me.id, "nightly")
+
+    state = night.(state, ~D[2026-11-19])
+    state = night.(state, ~D[2026-11-20])
+    assert_received {:alert, %{body: "Call mom"}}
+    assert_received {:alert, %{body: "Call mom"}}
+    night.(state, ~D[2026-11-21])
+    refute_received {:alert, _}
+    assert Docs.setting(me.id, "nightly") == nil
+  end
+
   test "a line assigned to someone on its note alerts only them, and everyone again once they're off it" do
     me = user!("me")
     other = user!("other")
@@ -262,7 +317,7 @@ defmodule NicheNotes.RemindersTest do
     end)
 
     # 9:00 in Amsterdam is 8:00 UTC.
-    state = %{notes: %{}, seen: 0, at: ~U[2026-11-14 07:00:00Z]}
+    state = %{notes: %{}, seen: 0, nightly: %{}, people_seen: 0, at: ~U[2026-11-14 07:00:00Z]}
     state = Reminders.pass(state, ~U[2026-11-14 08:30:00Z])
     assert_received {:push, "/theirs"}
     refute_received {:push, _}
@@ -305,7 +360,7 @@ defmodule NicheNotes.RemindersTest do
 
     state =
       Reminders.pass(
-        %{notes: %{}, seen: 0, at: ~U[2026-11-14 07:00:00Z]},
+        %{notes: %{}, seen: 0, nightly: %{}, people_seen: 0, at: ~U[2026-11-14 07:00:00Z]},
         ~U[2026-11-14 08:30:00Z]
       )
 
@@ -376,7 +431,7 @@ defmodule NicheNotes.RemindersTest do
     # Monday 9:00 in Amsterdam (8:00 UTC): Antibiotics has Tuesday left; Bad until's repeat was dropped.
     state =
       Reminders.pass(
-        %{notes: %{}, seen: 0, at: ~U[2026-11-16 07:00:00Z]},
+        %{notes: %{}, seen: 0, nightly: %{}, people_seen: 0, at: ~U[2026-11-16 07:00:00Z]},
         ~U[2026-11-16 08:30:00Z]
       )
 
@@ -481,7 +536,7 @@ defmodule NicheNotes.RemindersTest do
     # First pass at 08:30 UTC (09:30 Amsterdam): the three 09:00 tasks have come due.
     state =
       Reminders.pass(
-        %{notes: %{}, seen: 0, at: ~U[2026-11-14 07:00:00Z]},
+        %{notes: %{}, seen: 0, nightly: %{}, people_seen: 0, at: ~U[2026-11-14 07:00:00Z]},
         ~U[2026-11-14 08:30:00Z]
       )
 

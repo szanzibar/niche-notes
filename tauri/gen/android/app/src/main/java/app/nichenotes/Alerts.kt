@@ -20,7 +20,7 @@ import java.util.TimeZone
 import org.json.JSONObject
 
 // The server's alerts come through Firebase, since the app's webview has no Web Push. Each shows on its own, and a
-// tap opens the note at its line. A note changed elsewhere comes through here too, for the widgets.
+// tap opens the note at its line, or the page the alert names. A note changed elsewhere comes through here too, for the widgets.
 class Alerts : FirebaseMessagingService() {
   override fun onNewToken(token: String) = register(this, token)
 
@@ -37,7 +37,7 @@ class Alerts : FirebaseMessagingService() {
     // line rides in the link, since two alerts for one note would otherwise share the first one's.
     val note = Uri.Builder().appendQueryParameter("n", alert["note"])
     alert["text"]?.let { note.appendQueryParameter("line", it) }
-    val open = NoteWidget.inApp(this, "/?${note.build().encodedQuery}")
+    val open = NoteWidget.inApp(this, alert["page"] ?: "/?${note.build().encodedQuery}")
     val notification = Notification.Builder(this, CHANNEL)
       .setSmallIcon(R.drawable.ic_notification)
       .setContentTitle(alert["title"])

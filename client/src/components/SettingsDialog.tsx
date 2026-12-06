@@ -53,6 +53,7 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
   const theme = prefs.get('theme') as string | undefined
   const look = prefs.get('look') as string | undefined
   const plant = prefs.get('plantShows') as string | undefined
+  const nightly = prefs.get('nightly') as { time: string } | undefined
   // Density stays on this device, since a phone and a desktop want different sizes.
   const [density, setDensity] = useState(localStorage.getItem('density') ?? undefined)
   const chooseDensity = (value: string | undefined) => {
@@ -198,6 +199,33 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
               {alerts === 'denied' && <p className="text-sm text-ink-muted">Blocked on this device.</p>}
             </section>
           )}
+          <section data-group className="mt-5">
+            <div className="mb-2 flex items-center">
+              <p data-heading className="font-medium">Nightly reminder</p>
+              <Info label="About the nightly reminder">
+                An alert at this time while tasks are due that day or overdue, to finish or move them. It turns itself
+                off after three nights in a row that find tasks overdue.
+              </Info>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button aria-pressed={!nightly} onClick={() => prefs.delete('nightly')}>
+                Off
+              </Button>
+              <Button aria-pressed={Boolean(nightly)} onClick={() => nightly || prefs.set('nightly', { time: '21:00' })}>
+                On
+              </Button>
+              {nightly && (
+                <input
+                  type="time"
+                  data-field
+                  aria-label="Reminder time"
+                  value={nightly.time}
+                  onChange={(e) => e.target.value && prefs.set('nightly', { time: e.target.value })}
+                  className="h-9 border-2 border-border bg-bg px-2 outline-none focus:border-accent-ink"
+                />
+              )}
+            </div>
+          </section>
           <section data-group className="mt-5">
             <div className="mb-2 flex items-center">
               <p data-heading className="font-medium">Calendar</p>

@@ -428,6 +428,40 @@ defmodule NicheNotes.Docs do
 
   defp find_line(_text, _due, _line_text), do: nil
 
+  # The people whose own doc, which holds their tree and settings, has rows after `seen`, and the newest row's id.
+  def people_changed_since(seen) do
+    rows =
+      Repo.all(
+        from u in DocUpdate,
+          join: d in assoc(u, :doc),
+          where: u.id > ^seen and d.id == d.owner_id,
+          group_by: u.doc_id,
+          select: {u.doc_id, max(u.id)}
+      )
+
+    {Enum.map(rows, &elem(&1, 0)), rows |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> seen end)}
+  end
+
+  def setting(user_id, key) do
+    {doc, _meta} = read(user_id)
+    doc |> Yex.Doc.get_map("settings") |> Yex.Map.to_map() |> Map.get(key)
+  end
+
+  # Writes one of a person's settings for them, or takes it away with nil. Their open apps get it at once.
+  def put_setting(user_id, key, value) do
+    {doc, _meta} = read(user_id)
+    settings = Yex.Doc.get_map(doc, "settings")
+    {:ok, before} = Yex.encode_state_vector(doc)
+    if value, do: Yex.Map.set(settings, key, value), else: Yex.Map.delete(settings, key)
+    {:ok, update} = Yex.encode_state_as_update(doc, before)
+    stored = append_update(user_id, update)
+
+    NicheNotesWeb.Endpoint.broadcast!("doc:#{user_id}", "update", %{
+      seq: stored.id,
+      update: Base.encode64(update)
+    })
+  end
+
   # The notes with rows after `seen`, and the newest row's id.
   def changed_since(seen) do
     rows =

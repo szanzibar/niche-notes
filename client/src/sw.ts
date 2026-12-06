@@ -16,11 +16,12 @@ registerRoute(
 void self.skipWaiting()
 clientsClaim()
 
-// A dated line coming due, or, without a line, a note someone shared.
+// A dated line coming due, without a line a note someone shared, or the nightly reminder, which opens its `page`.
 interface Alert {
   title: string
   body: string
-  note: string
+  note?: string
+  page?: string
   tag: string
   due?: string
   text?: string
@@ -59,7 +60,7 @@ self.addEventListener('notificationclick', (event) => {
       : event.action === 'snooze'
         ? { move_to: `${dayOf(later)}T${later.toTimeString().slice(0, 5)}` }
         : null
-  const note = alert.text ? `/n/${alert.note}?${new URLSearchParams({ line: alert.text })}` : `/n/${alert.note}`
+  const note = alert.page ?? (alert.text ? `/n/${alert.note}?${new URLSearchParams({ line: alert.text })}` : `/n/${alert.note}`)
   // A running app opens the note itself, as it does for a tap.
   const open = () =>
     self.clients

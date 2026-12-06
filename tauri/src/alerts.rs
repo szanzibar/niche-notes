@@ -159,13 +159,11 @@ async fn receive(app: &AppHandle, cookie: &str) -> bool {
 
 // An alert the server sends again after its own restart shows twice, known and accepted.
 fn notify(app: &AppHandle, alert: &Value) {
-    let mut link = Url::parse(ORIGIN)
-        .unwrap()
-        .join(&format!(
-            "/n/{}",
-            alert["note"].as_str().unwrap_or_default()
-        ))
-        .unwrap();
+    let page = match alert["page"].as_str() {
+        Some(page) => page.to_string(),
+        None => format!("/n/{}", alert["note"].as_str().unwrap_or_default()),
+    };
+    let mut link = Url::parse(ORIGIN).unwrap().join(&page).unwrap();
     if let Some(line) = alert["text"].as_str() {
         link.query_pairs_mut().append_pair("line", line);
     }

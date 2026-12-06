@@ -23,9 +23,9 @@ defmodule NicheNotes.Reminders do
 
   # %{doc_id => {title, lines}}: the notes this person can open that have lines of theirs. It waits out the first
   # read of every note at boot.
-  def notes_for(user_id) do
-    notes = GenServer.call(__MODULE__, :notes, :infinity)
+  def notes_for(user_id), do: GenServer.call(__MODULE__, :notes, :infinity) |> lines_for(user_id)
 
+  defp lines_for(notes, user_id) do
     for {id, {title, lines}} <- Map.take(notes, Docs.note_ids(user_id)),
         members = Docs.member_ids(id),
         into: %{},
@@ -41,7 +41,16 @@ defmodule NicheNotes.Reminders do
   @impl true
   def init(nil) do
     send(self(), :pass)
-    {:ok, %{notes: %{}, seen: 0, at: DateTime.add(DateTime.utc_now(), -5, :minute), reread: nil}}
+
+    {:ok,
+     %{
+       notes: %{},
+       seen: 0,
+       nightly: %{},
+       people_seen: 0,
+       at: DateTime.add(DateTime.utc_now(), -5, :minute),
+       reread: nil
+     }}
   end
 
   @impl true
@@ -97,7 +106,77 @@ defmodule NicheNotes.Reminders do
       })
     end
 
-    %{state | at: now}
+    %{remind(state, from, now) | at: now}
+  end
+
+  # The nightly reminder: at the person's time, one alert that opens the Due list while they have tasks due that day
+  # or overdue. A night that finds a task overdue from an earlier day counts as ignored, and the third in a row turns
+  # the reminder off.
+  defp remind(state, from, now) do
+    Enum.reduce(state.nightly, state, fn {user_id, setting}, state ->
+      with {:ok, time} <- Time.from_iso8601("#{setting["time"]}:00"),
+           [{_, date} | _] = hits <-
+             for(
+               subscription <- Push.subscriptions([user_id]),
+               date = DateTime.to_date(DateTime.shift_zone!(now, subscription.time_zone)),
+               at = due_at(date, time, subscription.time_zone),
+               DateTime.after?(at, from) and not DateTime.after?(at, now),
+               do: {subscription, date}
+             ) do
+        lines =
+          for {_id, {_title, lines}} <- lines_for(state.notes, user_id),
+              line <- lines,
+              not Date.after?(line.date, date),
+              do: line
+
+        day = Date.to_iso8601(date)
+
+        missed =
+          if Enum.any?(lines, &Date.before?(&1.date, date)),
+            do: trunc(setting["missed"] || 0) + 1,
+            else: 0
+
+        # A second device in another time zone reaches the same night later, and only alerts.
+        setting =
+          cond do
+            setting["last"] == day -> setting
+            missed >= 3 -> nil
+            true -> Map.merge(setting, %{"missed" => missed, "last" => day})
+          end
+
+        if setting != state.nightly[user_id], do: Docs.put_setting(user_id, "nightly", setting)
+
+        if setting && lines != [] do
+          count = if length(lines) == 1, do: "1 task", else: "#{length(lines)} tasks"
+
+          texts =
+            lines
+            |> Enum.sort_by(& &1.due)
+            |> Enum.take(5)
+            |> Enum.map(&String.slice(&1.text, 0, 200))
+
+          for {subscription, _date} <- hits do
+            Push.send(subscription, %{
+              title: "#{count} to finish or move",
+              body: Enum.join(texts, ", "),
+              tag: "nightly #{day}",
+              page: "/?due"
+            })
+          end
+        end
+
+        %{
+          state
+          | nightly:
+              if(setting,
+                do: Map.put(state.nightly, user_id, setting),
+                else: Map.delete(state.nightly, user_id)
+              )
+        }
+      else
+        _ -> state
+      end
+    end)
   end
 
   # The days around `today` that `line` alerts on, with the time: its date, its rule's days after that, and its
@@ -118,6 +197,15 @@ defmodule NicheNotes.Reminders do
 
   defp reread(%{notes: notes, seen: seen} = state, now) do
     {changed, seen} = Docs.changed_since(seen)
+    {people, people_seen} = Docs.people_changed_since(state.people_seen)
+
+    nightly =
+      Enum.reduce(people, state.nightly, fn id, nightly ->
+        case Docs.setting(id, "nightly") do
+          %{"time" => _} = setting -> Map.put(nightly, id, setting)
+          _ -> Map.delete(nightly, id)
+        end
+      end)
 
     notes =
       Enum.reduce(changed, notes, fn id, notes ->
@@ -138,7 +226,7 @@ defmodule NicheNotes.Reminders do
         end
       end)
 
-    %{state | notes: notes, seen: seen}
+    %{state | notes: notes, seen: seen, nightly: nightly, people_seen: people_seen}
   end
 
   # Any line that had already come due and is now ticked, moved or gone has its standing alert dismissed. An edit to

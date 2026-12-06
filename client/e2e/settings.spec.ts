@@ -227,3 +227,22 @@ test("Retro 95 draws a list line's grip and the handle beside other lines at its
   expect((await handle.locator('svg').boundingBox())!.width).toBe(12)
   expect((await handle.boundingBox())!.width).toBeGreaterThanOrEqual(24)
 })
+
+test('the nightly reminder turns on at 21:00, takes another time and follows the person to every device', async ({ browser }) => {
+  const name = `alice-${uid()}`
+  const page = await signIn(browser, name)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const time = page.getByLabel('Reminder time')
+  await expect(page.getByRole('button', { name: 'Off', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(time).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'On', exact: true }).click()
+  await expect(time).toHaveValue('21:00')
+  await time.fill('22:30')
+
+  const other = await signIn(browser, name)
+  await other.getByRole('button', { name: 'Settings' }).click()
+  await expect(other.getByLabel('Reminder time')).toHaveValue('22:30')
+  await other.getByRole('button', { name: 'Off', exact: true }).click()
+  await expect(time).toHaveCount(0)
+})
