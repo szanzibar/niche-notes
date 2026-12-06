@@ -215,6 +215,20 @@ test("a nested note's row color starts at its indent", async ({ browser }) => {
   await expect.poll(() => left('Child')).toBe('16px')
 })
 
+test("in dark, a row that isn't open keeps its color solid, since a see-through one goes grey over the page", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Garden')
+  await newNote(page, 'Taxes')
+  await chooseTheme(page, 'Organic')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Dark', exact: true }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+
+  const fill = () =>
+    page.locator('[data-row][data-sk]', { hasText: 'Garden' }).evaluate((row) => getComputedStyle(row, '::before').backgroundColor)
+  await expect.poll(fill).toMatch(/^oklch\([^/]+\)$/)
+})
+
 test("the editor bar keeps no scrollbar under Organic's own scrollbars", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Bar', 'text')

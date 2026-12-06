@@ -119,14 +119,15 @@ html[data-look="organic"] [data-row] {
   background: none;
   color: var(--ink);
   margin-block: 1.5px;
-  --sk-fill-color: light-dark(color-mix(in oklab, var(--note) 34%, transparent), color-mix(in oklab, var(--note) 40%, transparent));
+  /* A see-through color goes grey over the dark page, so dark takes a deep shade of the color at its full strength. */
+  --sk-fill-color: light-dark(color-mix(in oklab, var(--note) 34%, transparent), oklch(from var(--note) 0.42 c h));
 }
 @media (hover: hover) {
-  html[data-look="organic"] [data-row]:hover:not([data-active]) { --sk-fill-color: color-mix(in oklab, var(--note) 50%, transparent); }
+  html[data-look="organic"] [data-row]:hover:not([data-active]) { --sk-fill-color: light-dark(color-mix(in oklab, var(--note) 50%, transparent), oklch(from var(--note) 0.5 c h)); }
 }
-html[data-look="organic"] [data-row]:active:not([data-active]) { --sk-fill-color: color-mix(in oklab, var(--note) 50%, transparent); }
+html[data-look="organic"] [data-row]:active:not([data-active]) { --sk-fill-color: light-dark(color-mix(in oklab, var(--note) 50%, transparent), oklch(from var(--note) 0.5 c h)); }
 html[data-look="organic"] [data-row][aria-selected="true"] { outline: 0; }
-html[data-look="organic"] [data-ghost] { border: 0; --sk-fill-color: color-mix(in oklab, var(--note) 45%, var(--paper)); }
+html[data-look="organic"] [data-ghost] { border: 0; --sk-fill-color: light-dark(color-mix(in oklab, var(--note) 45%, var(--paper)), oklch(from var(--note) 0.42 c h)); }
 html[data-look="organic"] [data-drop-into] { outline: 2px dashed var(--accent-ink); outline-offset: -2px; border-radius: 14px 9px 12px 8px / 9px 13px 8px 12px; }
 html[data-look="organic"] [data-row][data-active] {
   color: var(--on-accent);
