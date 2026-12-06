@@ -136,64 +136,29 @@ test('the plant is Organic only, and its setting shows only there', async ({ bro
   await expect(plant(page)).toHaveCount(0)
 })
 
-test('a dated line beside the plant keeps its text wide, with the date after it', async ({ browser }) => {
+test('text runs over the plant at its full width, and a tap beside the text waters the plant', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
-  const line = 'Pick up the photo prints from the pharmacy counter and the good sponges with the scrubby green side tomorrow'
-  await taskNote(page, 'Errands', Array(12).fill(line))
+  const line = 'Pick up the photo prints from the pharmacy counter and the good sponges with the scrubby green side'
+  await taskNote(page, 'Errands', [...Array(12).fill(line), 'Milk', 'Eggs'])
   await chooseTheme(page, 'Organic')
   await page.setViewportSize({ width: 390, height: 800 })
   await expect(plant(page)).toBeVisible()
-  const area = (await plant(page).boundingBox())!
-  await page.locator('[data-body]').evaluate((el) => (el.scrollTop = (el.scrollHeight - el.clientHeight) / 2))
-  await expect
-    .poll(async () => {
-      const beside = await page.locator('.editor-body > ul > li').evaluateAll(
-        (lis, plantArea) =>
-          lis
-            .filter((li) => {
-              const box = li.getBoundingClientRect()
-              return box.bottom > plantArea.y && box.top < plantArea.y + plantArea.height
-            })
-            .map((li) => li.querySelector('p')!.getBoundingClientRect().width),
-        area,
-      )
-      return beside.length > 0 && Math.min(...beside) > 120
-    })
-    .toBe(true)
-})
+  const lines = page.locator('.editor-body > ul > li')
+  const widths = await lines.evaluateAll((lis) => lis.slice(0, 12).map((li) => li.getBoundingClientRect().width))
+  expect(new Set(widths).size).toBe(1)
 
-test('a long task line beside the plant wraps narrower than the same line above it', async ({ browser }) => {
-  const page = await signIn(browser, `alice-${uid()}`)
-  await page.setViewportSize({ width: 1100, height: 700 })
-  const line = 'Pick up the photo prints from the pharmacy counter and the good sponges with the scrubby green side '.repeat(2)
-  await taskNote(page, 'Errands', Array(14).fill(line))
-  await chooseTheme(page, 'Organic')
-  await expect(plant(page)).toBeVisible()
+  // A long line scrolled over the plant is on top of it.
+  const water = (await page.getByRole('button', { name: 'Water the plant' }).boundingBox())!
+  const text = lines.nth(4).locator('p')
+  await text.evaluate((p, y) => p.closest('[data-body]')!.scrollBy(0, p.getBoundingClientRect().top - y), water.y + water.height / 2)
+  const box = (await text.boundingBox())!
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('p') != null, [water.x + water.width / 2, box.y + 4])).toBe(true)
+  await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/over-390.png` : undefined })
 
-  // The plant's drawing, which is smaller than its box while it is young.
-  const area = await page.evaluate(() => {
-    const svg = document.querySelector<SVGSVGElement>('.plant-pot > svg')!
-    const box = svg.getBBox()
-    const scale = svg.getScreenCTM()!
-    return { y: scale.d * box.y + scale.f, height: scale.d * box.height, width: scale.a * box.width }
-  })
-  // Scrolled to the middle, some lines sit beside the plant, and the rest above and below it do not.
-  await page.locator('[data-body]').evaluate((el) => (el.scrollTop = (el.scrollHeight - el.clientHeight) / 2))
-  await expect
-    .poll(async () => {
-      const lines = await page.locator('.editor-body > ul > li').evaluateAll(
-        (lis, plantArea) =>
-          lis.map((li) => {
-            const box = li.getBoundingClientRect()
-            return { width: box.width, beside: box.bottom > plantArea.y && box.top < plantArea.y + plantArea.height }
-          }),
-        area,
-      )
-      const beside = lines.filter((l) => l.beside).map((l) => l.width)
-      const clear = lines.filter((l) => !l.beside).map((l) => l.width)
-      return beside.length > 0 && clear.length > 0 && Math.min(...clear) - Math.max(...beside) > area.width / 2
-    })
-    .toBe(true)
+  // Short lines leave the plant to a tap.
+  await page.locator('[data-body]').evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await page.getByRole('button', { name: 'Water the plant' }).click()
+  await expect(plant(page)).toHaveAttribute('data-step', '1')
 })
 
 test('the plant sits under a dialog and its dimmer', async ({ browser }) => {
@@ -272,7 +237,6 @@ test('on a phone the plant stays up with the keyboard, near the edge, and the li
   // About where a phone's keyboard leaves the page.
   await page.setViewportSize({ width: 412, height: 480 })
   await expect(plant(page)).toHaveCSS('opacity', '1')
-  await expect(page.locator('.plant-gap')).toBeAttached()
   await page.keyboard.type(' and more')
   await expect
     .poll(() =>

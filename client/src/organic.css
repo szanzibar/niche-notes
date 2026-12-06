@@ -24,13 +24,11 @@ html[data-look="organic"] {
   --calm-axes: "INFM" 0, "BNCE" 0;
   --plant-w: 184px;
   --plant-h: 258px;
-  --plant-gap: 8px;
 }
 @media (max-width: 767px) {
   html[data-look="organic"] {
     --plant-w: 112px;
     --plant-h: 157px;
-    --plant-gap: 2px;
   }
 }
 
@@ -354,6 +352,24 @@ html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-du
 /* ---- The plant ---- */
 
 html[data-look="organic"] [data-planted] .editor-body { padding-bottom: calc(var(--plant-h) + 4px); }
+/* Text runs over the plant, which blurs under the words so they stay readable, and a tap beside them still
+   reaches the plant. */
+html[data-look="organic"] [data-planted] .editor-body :is(p, h1, h2, h3, pre, table, li > label, .due-chip, .person-chip, .task-count) {
+  position: relative;
+  z-index: 4;
+}
+html[data-look="organic"] [data-planted] .editor-body :is(pre, table, .due-chip, .person-chip, li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > p) { backdrop-filter: blur(6px); }
+html[data-look="organic"] [data-planted] .editor-body :is(p, h1, h2, h3) { width: fit-content; }
+/* A line's text with its date runs inline, where the feathered box would smear the date. */
+html[data-look="organic"] [data-planted] .editor-body :is(p, h1, h2, h3):not(li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > p)::after {
+  content: "";
+  position: absolute;
+  inset: 0 -8px;
+  z-index: -1;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  mask: linear-gradient(to right, transparent, #000 8px calc(100% - 8px), transparent);
+}
 
 html[data-look="organic"] .plant {
   position: absolute;
@@ -395,7 +411,6 @@ html[data-look="organic"] .plant:not(.leafy) .plant-flies, html[data-look="organ
 }
 html[data-look="organic"] .plant-fly { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: light-dark(transparent, #ffe58a); box-shadow: 0 0 8px 3px light-dark(transparent, rgb(255 214 90 / 0.55)); opacity: 0.25; }
 
-html[data-look="organic"] .plant-gap { float: right; clear: right; pointer-events: none; }
 html[data-look="organic"] .plant-burst { position: fixed; pointer-events: none; z-index: 60; }
 html[data-look="organic"] .plant-float {
   position: fixed;

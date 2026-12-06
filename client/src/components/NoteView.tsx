@@ -16,7 +16,6 @@ import type { Awareness } from 'y-protocols/awareness'
 import * as Y from 'yjs'
 import { useDoc, useStore, useY } from '../sync/hooks'
 import { Plant } from '../organic/Plant'
-import { PlantWrap } from '../organic/wrap'
 import { getAwareness, getDoc } from '../sync/store'
 import {
   children,
@@ -213,7 +212,6 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         JoinLists,
         LineGrips,
         Placeholder.configure({ placeholder: 'Write…' }),
-        PlantWrap,
         HideChecked(hidingChecked),
         Assignees(() => people(id)),
         Suggestions,
