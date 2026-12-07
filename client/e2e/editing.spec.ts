@@ -1,0 +1,339 @@
+import { expect, type Browser, type Page } from '@playwright/test'
+import { newNote, settle, shareWith, signIn, test, uid } from './helpers'
+
+// The basic editing that must always work, in task lists, on a phone with touch and at desktop width.
+// A test marked test.fail() fails on today's code. Fix the editor, then remove its mark.
+
+const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const body = (page: Page) => page.locator('.editor-body')
+const mod = 'ControlOrMeta'
+const widths = [390, 1280]
+
+// The caret is found by typing this and reading where it landed.
+const mark = '§'
+
+async function open(browser: Browser, width: number, ...lines: string[]) {
+  const context = await browser.newContext(
+    width < 600
+      ? { hasTouch: true, isMobile: true, viewport: { width, height: 844 } }
+      : { viewport: { width, height: 800 } },
+  )
+  const page = await context.newPage()
+  await page.goto(`/auth/login?as=alice-${uid()}`)
+  await expect(page.getByPlaceholder('Search notes')).toBeVisible()
+  await newNote(page, 'Edit', lines[0])
+  await tool(page, 'Task list').click()
+  for (const line of lines.slice(1)) {
+    await page.keyboard.press('Enter')
+    await page.keyboard.insertText(line)
+  }
+  return page
+}
+
+// The note as indented lines: a checked task starts with [x], and a line outside any list with ¶. Hidden lines are left out.
+const outline = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = []
+    const list = (ul: Element, depth: number) => {
+      for (const li of ul.children) {
+        if (li.getClientRects().length === 0) continue
+        const check = li.getAttribute('data-checked') === 'true' ? '[x] ' : ''
+        out.push('  '.repeat(depth) + check + (li.querySelector(':scope > div > p')?.textContent ?? ''))
+        const sub = li.querySelector(':scope > div > ul')
+        if (sub) list(sub, depth + 1)
+      }
+    }
+    for (const block of document.querySelector('.editor-body')!.children) {
+      if (block.tagName === 'UL') list(block, 0)
+      else out.push('¶ ' + (block.textContent ?? ''))
+    }
+    // The editor always keeps an empty line after the last list.
+    if (out[out.length - 1] === '¶ ') out.pop()
+    return out
+  })
+
+// Where the caret is, as the text of each line in view with the marker in place. Takes the marker out again.
+async function caret(page: Page) {
+  await settle(page)
+  await page.keyboard.insertText(mark)
+  const lines = (await outline(page)).map((l) => l.trim().replace(/^\[x\] /, ''))
+  await page.keyboard.press('Backspace')
+  return lines
+}
+
+async function tap(page: Page, x: number, y: number) {
+  if (page.viewportSize()!.width < 600) await page.touchscreen.tap(x, y)
+  else await page.mouse.click(x, y)
+  await settle(page)
+}
+
+// A tap at the start of a line's text.
+async function tapLine(page: Page, text: string) {
+  const box = (await body(page).locator('li p').getByText(text, { exact: true }).boundingBox())!
+  await tap(page, box.x + 2, box.y + box.height / 2)
+}
+
+// Home and End do nothing in a phone's emulation, so the caret goes to the end of a line by arrow keys.
+async function tapLineEnd(page: Page, text: string) {
+  await tapLine(page, text)
+  for (let i = 0; i < text.length; i++) await page.keyboard.press('ArrowRight')
+  await settle(page)
+}
+
+async function tick(page: Page, text: string) {
+  const box = (await page.getByRole('checkbox', { name: `Task item checkbox for ${text}` }).boundingBox())!
+  await tap(page, box.x + box.width / 2, box.y + box.height / 2)
+}
+
+for (const width of widths) {
+  test.describe(`${width} wide`, () => {
+    test('a tap at the end of a task that wraps puts the caret at the end of its text', async ({ browser }) => {
+      const long = 'lorem ipsum dolor sit amet '.repeat(width < 600 ? 7 : 20) + 'end'
+      const page = await open(browser, width, 'Above', long)
+      await page.keyboard.press('Enter')
+      await page.keyboard.insertText('Below')
+      const last = await page.evaluate((text) => {
+        const p = [...document.querySelectorAll('.editor-body li p')].find((el) => el.textContent === text)!
+        const range = document.createRange()
+        range.selectNodeContents(p)
+        const rects = [...range.getClientRects()]
+        const end = rects[rects.length - 1]
+        return {
+          rows: new Set(rects.map((r) => Math.round(r.top))).size,
+          right: end.right,
+          y: end.top + end.height / 2,
+          room: p.getBoundingClientRect().right,
+        }
+      }, long)
+      expect(last.rows).toBeGreaterThan(1)
+      expect(last.room).toBeGreaterThan(last.right + 20)
+      await tap(page, last.right + 12, last.y)
+      expect(await caret(page)).toEqual(['Above', long + mark, 'Below'])
+    })
+
+    test('Enter in the middle of a task splits it there', async ({ browser }) => {
+      const page = await open(browser, width, 'AlphaBeta')
+      await tapLine(page, 'AlphaBeta')
+      for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('Enter')
+      expect(await outline(page)).toEqual(['Alpha', 'Beta'])
+      expect(await caret(page)).toEqual(['Alpha', mark + 'Beta'])
+    })
+
+    test('Enter at the end of a task makes an empty task below it with the caret in it', async ({ browser }) => {
+      const page = await open(browser, width, 'Alpha', 'Beta')
+      await page.keyboard.press('Enter')
+      expect(await outline(page)).toEqual(['Alpha', 'Beta', ''])
+      expect(await caret(page)).toEqual(['Alpha', 'Beta', mark])
+    })
+
+    test('Enter on an empty last task leaves the list', async ({ browser }) => {
+      const page = await open(browser, width, 'Alpha', 'Beta')
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Enter')
+      expect(await outline(page)).toEqual(['Alpha', 'Beta', '¶ '])
+      expect(await caret(page)).toEqual(['Alpha', 'Beta', '¶ ' + mark])
+    })
+
+    test('Backspace at the start of a task joins it to the end of the task above', async ({ browser }) => {
+      // Backspace lifts the task out of the list as a plain line instead of joining it.
+      test.fail()
+      const page = await open(browser, width, 'One', 'Two')
+      await tapLine(page, 'Two')
+      await page.keyboard.press('Backspace')
+      expect(await outline(page)).toEqual(['OneTwo'])
+      expect(await caret(page)).toEqual(['One' + mark + 'Two'])
+    })
+
+    test('Tab nests a task under the one above and Shift+Tab brings it back', async ({ browser }) => {
+      const page = await open(browser, width, 'One', 'Two', 'Three')
+      await tapLine(page, 'Two')
+      await page.keyboard.press('Tab')
+      expect(await outline(page)).toEqual(['One', '  Two', 'Three'])
+      await tapLine(page, 'Three')
+      await page.keyboard.press('Tab')
+      expect(await outline(page)).toEqual(['One', '  Two', '  Three'])
+      await page.keyboard.press('Shift+Tab')
+      expect(await outline(page)).toEqual(['One', '  Two', 'Three'])
+      await tapLine(page, 'Two')
+      await page.keyboard.press('Shift+Tab')
+      expect(await outline(page)).toEqual(['One', 'Two', 'Three'])
+    })
+
+    test('ticking a task changes no text, and typing right after still types into the note', async ({ browser }) => {
+      const page = await open(browser, width, 'Alpha', 'Beta')
+      await tapLineEnd(page, 'Alpha')
+      await tick(page, 'Alpha')
+      expect(await outline(page)).toEqual(['[x] Alpha', 'Beta'])
+      await page.keyboard.insertText('!')
+      const lines = await outline(page)
+      expect(lines).toHaveLength(2)
+      expect(lines.join('').replace('!', '')).toBe('[x] AlphaBeta')
+    })
+
+    test('the arrow keys move across task lines, past a date, a person and a count', async ({ browser }) => {
+      const page = await open(browser, width, 'aaaa', 'bbbb', 'cccc', 'dddd', 'eeee', 'ffff', 'gggg')
+      await tapLine(page, 'bbbb')
+      await tool(page, 'Date').click()
+      await tool(page, 'Tomorrow').click()
+      await page.keyboard.press('Escape')
+      const bob = `bob-${uid()}`
+      await signIn(browser, bob)
+      await shareWith(page, bob)
+      await tapLine(page, 'cccc')
+      await tool(page, 'Assign').click()
+      await tool(page, bob[0].toUpperCase() + bob.slice(1).toLowerCase()).click()
+      await page.keyboard.press('Escape')
+      await tapLine(page, 'ffff')
+      await page.keyboard.press('Tab')
+      await tapLine(page, 'ffff')
+      await tick(page, 'ffff')
+      await tapLine(page, 'gggg')
+      await page.keyboard.press('Tab')
+      await expect(body(page).locator('.task-count')).toHaveAttribute('data-label', '1/2')
+
+      const all = ['aaaa', 'bbbb', 'cccc', 'dddd', 'eeee', 'ffff', 'gggg']
+      const at = (i: number, col: number) => all.map((t, j) => (j === i ? t.slice(0, col) + mark + t.slice(col) : t))
+      // A nested line starts further right, so the column only carries over between lines at the same indent.
+      const flat = (i: number) => i < 5
+      await tapLine(page, 'aaaa')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('ArrowRight')
+      for (let i = 1; i < all.length; i++) {
+        await page.keyboard.press('ArrowDown')
+        const lines = await caret(page)
+        expect(lines.findIndex((l) => l.includes(mark)), `ArrowDown into ${all[i]}`).toBe(i)
+        if (flat(i)) expect(lines).toEqual(at(i, 2))
+      }
+      for (let i = all.length - 2; i >= 0; i--) {
+        await page.keyboard.press('ArrowUp')
+        const lines = await caret(page)
+        expect(lines.findIndex((l) => l.includes(mark)), `ArrowUp into ${all[i]}`).toBe(i)
+      }
+      for (let i = 0; i < all.length - 1; i++) {
+        await tapLineEnd(page, all[i])
+        await page.keyboard.press('ArrowRight')
+        expect(await caret(page), `ArrowRight out of ${all[i]}`).toEqual(at(i + 1, 0))
+        await page.keyboard.press('ArrowLeft')
+        expect(await caret(page), `ArrowLeft back to ${all[i]}`).toEqual(at(i, 4))
+      }
+    })
+
+    test('pasting three lines of plain text into a task list makes three tasks', async ({ browser }) => {
+      // Only the first line lands, as one task.
+      test.fail()
+      const page = await open(browser, width, 'x')
+      await page.keyboard.press('Backspace')
+      await page.evaluate(() => {
+        const data = new DataTransfer()
+        data.setData('text/plain', 'one\ntwo\nthree')
+        const paste = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+        document.querySelector('.editor-body')!.dispatchEvent(paste)
+      })
+      await expect.poll(() => outline(page)).toEqual(['one', 'two', 'three'])
+      await expect(body(page).locator('[role=checkbox]')).toHaveCount(3)
+    })
+
+    test('Undo takes typing back and Redo brings it back', async ({ browser }) => {
+      const page = await open(browser, width, 'Alpha')
+      // A typing pause, so Undo takes back only what comes next.
+      await page.waitForTimeout(600)
+      await page.keyboard.type(' beta')
+      expect(await outline(page)).toEqual(['Alpha beta'])
+      await page.keyboard.press(`${mod}+z`)
+      expect(await outline(page)).toEqual(['Alpha'])
+      await page.keyboard.press(`${mod}+Shift+z`)
+      expect(await outline(page)).toEqual(['Alpha beta'])
+    })
+
+    test('typing over a selection across two lines replaces it', async ({ browser }) => {
+      const page = await open(browser, width, 'xxxx', 'xxxx')
+      await body(page).locator('li p').first().click()
+      await page.keyboard.press('ArrowUp')
+      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('Shift+ArrowDown')
+      await page.keyboard.insertText('Y')
+      expect(await outline(page)).toEqual(['xxYxx'])
+    })
+
+    test('a date word typed on a task is marked, then becomes its date when the line is left', async ({ browser }) => {
+      const page = await open(browser, width, 'Milk')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('buy coffee tomorrow')
+      await expect(page.locator('.typed-words')).toHaveText('tomorrow')
+      expect(await caret(page)).toEqual(['Milk', 'buy coffee tomorrow' + mark])
+      const day = new Date()
+      day.setDate(day.getDate() + 1)
+      const month = String(day.getMonth() + 1).padStart(2, '0')
+      const due = `${day.getFullYear()}-${month}-${String(day.getDate()).padStart(2, '0')}`
+      await page.keyboard.press('ArrowUp')
+      await expect(page.locator('.typed-words')).toHaveCount(0)
+      expect(await outline(page)).toEqual(['Milk', 'buy coffee'])
+      await expect(body(page).locator('li[data-due]')).toHaveAttribute('data-due', due)
+    })
+  })
+}
+
+// The list from a reported bug, with Three checked and hidden, and the caret in "with new child", at its end or its start.
+async function hiding(browser: Browser, width: number, caretAt: 'start' | 'end') {
+  const page = await open(browser, width, 'Testing parent')
+  const type = async (text: string, ...keys: string[]) => {
+    for (const key of keys) await page.keyboard.press(key)
+    await page.keyboard.insertText(text)
+  }
+  await type('One', 'Enter', 'Tab')
+  await type('Two', 'Enter')
+  await type('New child', 'Enter')
+  await type('new parent 1.5', 'Enter', 'Shift+Tab')
+  await type('with new child', 'Enter')
+  await type('Three', 'Enter')
+  await type('Second parent', 'Enter')
+  await type('One', 'Enter', 'Tab')
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
+  await page.keyboard.press('Escape')
+  await page.clock.install({ time: Date.now() })
+  await tick(page, 'Three')
+  await page.clock.fastForward(5000)
+  await expect(body(page).getByText('Three', { exact: true })).toBeHidden()
+  if (caretAt === 'end') await tapLineEnd(page, 'with new child')
+  else await tapLine(page, 'with new child')
+  return page
+}
+
+const shown = ['Testing parent', '  One', '  Two', '  New child', 'new parent 1.5', 'with new child', 'Second parent', '  One']
+
+for (const width of widths) {
+  test.describe(`${width} wide, checked tasks hidden`, () => {
+    test('Enter at the end of a task makes an empty task below it with the caret in it', async ({ browser }) => {
+      const page = await hiding(browser, width, 'end')
+      await page.keyboard.press('Enter')
+      const lines = ['Testing parent', '  One', '  Two', '  New child', 'new parent 1.5', 'with new child', '', 'Second parent', '  One']
+      expect(await outline(page)).toEqual(lines)
+      expect(await caret(page)).toEqual(lines.map((l) => l.trim() || mark))
+    })
+
+    test('Tab and Shift+Tab act as if the checked task were not there', async ({ browser }) => {
+      const page = await hiding(browser, width, 'end')
+      await page.keyboard.press('Tab')
+      const nested = [...shown]
+      nested[5] = '  with new child'
+      expect(await outline(page)).toEqual(nested)
+      await page.keyboard.press('Shift+Tab')
+      expect(await outline(page)).toEqual(shown)
+    })
+
+    test('ArrowDown goes from a task to the next one in view', async ({ browser }) => {
+      const page = await hiding(browser, width, 'start')
+      await page.keyboard.press('ArrowDown')
+      const lines = shown.map((l) => l.trim())
+      lines[6] = mark + lines[6]
+      expect(await caret(page)).toEqual(lines)
+    })
+  })
+}
