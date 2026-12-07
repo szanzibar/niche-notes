@@ -97,7 +97,7 @@ test('a code block has no box around each of its lines, and inline code keeps it
   expect(await border('.editor-body p code')).not.toBe('0px')
 })
 
-test("a parent task's count follows its text on its own line, above the tasks under it", async ({ browser }) => {
+test("a parent task's count sits above its text, over the tasks under it", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
   await taskNote(page, 'Groceries', ['Produce', 'Bananas'])
@@ -107,24 +107,27 @@ test("a parent task's count follows its text on its own line, above the tasks un
 
   const text = (line: string) => page.locator('.editor-body li > div > p').filter({ hasText: line }).boundingBox()
   const parent = (await text('Produce'))!
-  const child = (await text('Bananas'))!
   const box = (await count.boundingBox())!
-  expect(box.x).toBeGreaterThan(parent.x + parent.width - 1)
-  expect(box.y + box.height / 2).toBeGreaterThan(parent.y)
-  expect(box.y + box.height / 2).toBeLessThan(child.y)
+  expect(box.y + box.height).toBeLessThanOrEqual(parent.y + 1)
+  expect(Math.abs(box.x - parent.x)).toBeLessThan(2)
 })
 
 test("the caret on a parent task's line shows", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
-  await taskNote(page, 'Groceries', [...Array(30).fill('Oat milk'), 'Produce and the big bag', 'Bananas'])
+  await taskNote(page, 'Groceries', [...Array(30).fill('Oat milk'), 'Produce and the big bag of groceries', 'Bananas'])
   await page.keyboard.press('Tab')
   await page.setViewportSize({ width: 412, height: 800 })
   const text = page.locator('.editor-body li > div > p').filter({ hasText: 'Produce' })
   await text.click()
   await page.keyboard.press(lineEnd)
   await settle(page)
-  const box = (await text.boundingBox())!
+  // The paragraph spans the line, so the caret is looked for at the end of its last row of text.
+  const box = await text.evaluate((p) => {
+    const words = document.createRange()
+    words.selectNodeContents(p)
+    return [...words.getClientRects()].at(-1)!.toJSON()
+  })
   // A color nothing else on the page wears. The caret blinks, so one of a few shots holds it.
   await page.addStyleTag({ content: '.editor-body { caret-color: #ff00ff !important }' })
   await expect
@@ -185,8 +188,7 @@ test("checked lines' leaves sit on the strike at different places, none on some 
   expect(first.at).not.toBe(second.at)
 })
 
-// The text is a grid item now, so it can't run inline until the Organic theme step.
-test.fixme('a checked line that wraps is struck under each row of its text alone', async ({ browser }) => {
+test('a checked line that wraps is struck under each row of its text alone', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await taskNote(page, 'Errands', ['Pick up the photo prints from the pharmacy counter and the good sponges with the scrubby side '.repeat(3)])
   await chooseTheme(page, 'Organic')

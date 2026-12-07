@@ -783,13 +783,13 @@ export const TaskItem = TipTapTaskItem.extend({
         else delete li.dataset.length
       }
       measure(props.node.firstChild!.textContent)
-      // The date, person and count sit after the line, outside its editable content. Their words come from CSS, since
+      // The date, person and count sit above the line's text, outside its editable content. Their words come from CSS, since
       // Android keyboards read real text near the line. A tap on the date or the person opens its box, and the cursor
       // and the keyboard stay where they were.
       const meta = document.createElement('span')
       meta.className = 'line-meta'
       meta.contentEditable = 'false'
-      li.append(meta)
+      view.contentDOM!.before(meta)
       let shown = ''
       const drawMeta = (decorations: readonly Decoration[]) => {
         const spec = Object.assign({}, ...decorations.map((d) => d.spec))
