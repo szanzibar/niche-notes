@@ -234,27 +234,7 @@ export const ListKeys = Extension.create({
         view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, start + $from.pos - from)).scrollIntoView())
         return true
       }
-      // The browser's caret loses its way between lines around chips, grips and hidden lines, WebKit most, so an
-      // arrow at either end of a line steps to the next line in view itself.
-      const across = (dir: -1 | 1) => () => {
-        const { state, view } = this.editor
-        const { $head, empty } = state.selection
-        if (!empty || $head.parentOffset !== (dir < 0 ? 0 : $head.parent.content.size)) return false
-        const shown = (pos: number) => {
-          const { node } = view.domAtPos(pos)
-          return (node instanceof Element ? node : node.parentElement!).getClientRects().length > 0
-        }
-        let next: Selection | null = state.selection
-        do next = Selection.findFrom(state.doc.resolve(dir < 0 ? next.$head.before() : next.$head.after()), dir)
-        while (next instanceof TextSelection && !shown(next.head))
-        // A divider or an image between is left to ProseMirror, which selects it.
-        if (!(next instanceof TextSelection)) return false
-        view.dispatch(state.tr.setSelection(next).scrollIntoView())
-        return true
-      }
       return {
-        ArrowLeft: across(-1),
-        ArrowRight: across(1),
         Tab: () => indent(true),
         'Shift-Tab': () => indent(false),
         Enter: enter,
