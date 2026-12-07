@@ -38,7 +38,9 @@ html[data-look="retro"] {
   --bar: 30px;
   --box: 13px;
   --tick: 7px;
-  --tick-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 1 7 6' shape-rendering='crispEdges'%3E%3Cpath d='M6 1h1v1h-1zM5 2h2v1h-2zM0 3h1v1h-1zM4 3h2v1h-2zM0 4h2v1h-2zM3 4h2v1h-2zM1 5h3v1h-3zM2 6h1v1h-1z'/%3E%3C/svg%3E") calc(50% + 1px) calc(50% + 0.5px) / var(--tick) calc(var(--tick) * 6 / 7) no-repeat;
+  --tick-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 1 7 6' shape-rendering='crispEdges'%3E%3Cpath d='M6 1h1v1h-1zM5 2h2v1h-2zM0 3h1v1h-1zM4 3h2v1h-2zM0 4h2v1h-2zM3 4h2v1h-2zM1 5h3v1h-3zM2 6h1v1h-1z'/%3E%3C/svg%3E");
+  --tick-mask: var(--tick-url) calc(50% + 1px) calc(50% + 0.5px) / var(--tick) calc(var(--tick) * 6 / 7) no-repeat;
+  --task-tick: var(--tick-url) center / 14px 12px no-repeat;
 
   /* The app's own tokens, so what the app already paints with them lands on the face and the field. */
   --ink: light-dark(#000000, #ecebe4);
@@ -48,6 +50,42 @@ html[data-look="retro"] {
   --surface: var(--field);
   --sunken: var(--face);
   --border: var(--ring);
+
+  --editor-size: calc(var(--fs) + 1px);
+  --editor-leading: 1.5;
+  --h1-size: calc(var(--fs) + 9px);
+  --h2-size: calc(var(--fs) + 6px);
+  --h3-size: calc(var(--fs) + 4px);
+  --mark-bg: var(--mark);
+  --mark-ink: var(--on-mark);
+  --find-bg: var(--sel);
+  --find-ink: var(--on-sel);
+  --find-outline: 1px dotted var(--ink);
+  --selection-bg: var(--sel);
+  --caret: var(--ink);
+  --bullet: square;
+  --quote-width: 2px;
+  --quote-ink: var(--ring);
+  --rule-style: groove;
+  --rule-ink: var(--line);
+  --code-bg: var(--face);
+  --code-border: 1px solid var(--line);
+  --pre-border: 1px solid var(--line);
+  --code-shadow: inset 1px 1px var(--hi);
+  --cell-border: 1px solid var(--line);
+  --box-border: 0;
+  --box-radius: 2px;
+  --box-shadow: inset 0 0 0 1px var(--ring), inset 2px 2px var(--sh);
+  --box-checked: transparent;
+  --tick-ink: var(--ink);
+  --grip-stroke: 4;
+  --grip-cap: square;
+  --chip-border: 1px solid var(--line);
+  --chip-shadow: inset 1px 1px var(--hi);
+  --overdue-ink: var(--red);
+  --typed-bg: var(--sel);
+  --typed-ink: var(--on-sel);
+  --typed-border: var(--sh);
 }
 
 /* A touch screen gets the phone's sizes. */
@@ -258,7 +296,7 @@ html[data-look="retro"] [data-field] input { font-weight: 400; }
 html[data-look="retro"] [data-field][type="time"] { width: 8.5em; }
 html[data-look="retro"] :is(input, textarea)::selection { background: var(--sel); color: var(--on-sel); }
 
-html[data-look="retro"] :is(input[type="checkbox"], .task-box) {
+html[data-look="retro"] input[type="checkbox"] {
   appearance: none;
   display: grid;
   place-items: center;
@@ -270,7 +308,7 @@ html[data-look="retro"] :is(input[type="checkbox"], .task-box) {
   border-radius: 2px;
   box-shadow: inset 0 0 0 1px var(--ring), inset 2px 2px var(--sh);
 }
-html[data-look="retro"] :is(input[type="checkbox"]:checked, .task-box[aria-checked="true"])::before {
+html[data-look="retro"] input[type="checkbox"]:checked::before {
   content: "";
   width: 100%;
   height: 100%;
@@ -349,30 +387,18 @@ html[data-look="retro"] [data-row] > button[data-add] {
   html[data-look="retro"] [data-row]:is(:hover, :focus-within) > button[data-add] { opacity: 1; }
 }
 
-/* A line's grip is the same six squares as the handle beside other lines, both at the text's size. */
 html[data-look="retro"] .drag-handle svg.px { width: 12px; height: 12px; }
-html[data-look="retro"] .editor-body .line-grip > svg { display: none; }
-html[data-look="retro"] .editor-body .line-grip::before {
-  content: "";
-  flex-shrink: 0;
-  width: 12px;
-  height: 12px;
-  background: currentColor;
-  --grip: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 2h4v4H4zm12 0h4v4h-4zM4 8h4v4H4zm12 0h4v4h-4zM4 14h4v4H4zm12 0h4v4h-4z'/></svg>");
-  mask: var(--grip);
-  -webkit-mask: var(--grip);
-}
 
-/* A fold is a 9px box with a minus in it, or a plus when shut. */
-html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded], .editor-body .line-fold) {
+/* A tree fold is a 9px box with a minus in it, or a plus when shut. */
+html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded]) {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
 }
 html[data-look="retro"] [data-row] > button[aria-expanded] { width: var(--icon); height: var(--row); flex-shrink: 0; padding: 0; }
-html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded], .editor-body .line-fold) > svg { display: none; }
-html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded], .editor-body .line-fold)::before {
+html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded]) > svg { display: none; }
+html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded])::before {
   content: "";
   flex-shrink: 0;
   width: 9px;
@@ -383,21 +409,21 @@ html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-he
     linear-gradient(var(--ink), var(--ink)) center / 5px 1px no-repeat,
     var(--field);
 }
-html[data-look="retro"] :is([data-row] > button[aria-expanded="false"], [data-section-head] > button[aria-expanded="false"], .editor-body .line-fold[aria-expanded="false"])::before {
+html[data-look="retro"] :is([data-row] > button[aria-expanded="false"], [data-section-head] > button[aria-expanded="false"])::before {
   background:
     linear-gradient(var(--ink), var(--ink)) center / 5px 1px no-repeat,
     linear-gradient(var(--ink), var(--ink)) center / 1px 5px no-repeat,
     var(--field);
 }
 @media (pointer: coarse) {
-  html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded], .editor-body .line-fold)::before {
+  html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded])::before {
     width: 15px;
     height: 15px;
     background:
       linear-gradient(var(--ink), var(--ink)) center / 7px 2px no-repeat,
       var(--field);
   }
-  html[data-look="retro"] :is([data-row] > button[aria-expanded="false"], [data-section-head] > button[aria-expanded="false"], .editor-body .line-fold[aria-expanded="false"])::before {
+  html[data-look="retro"] :is([data-row] > button[aria-expanded="false"], [data-section-head] > button[aria-expanded="false"])::before {
     background:
       linear-gradient(var(--ink), var(--ink)) center / 7px 2px no-repeat,
       linear-gradient(var(--ink), var(--ink)) center / 2px 7px no-repeat,
@@ -472,36 +498,12 @@ html[data-look="retro"] [data-tools] > * + * {
   background: linear-gradient(to right, var(--sh) 1px, var(--hi) 1px) 2px center / 2px 70% no-repeat;
 }
 
-html[data-look="retro"] .editor-body {
-  font-size: calc(var(--fs) + 1px);
-  line-height: 1.5;
-}
-html[data-look="retro"] .editor-body h1 { font-size: calc(var(--fs) + 9px); }
-html[data-look="retro"] .editor-body h2 { font-size: calc(var(--fs) + 6px); }
-html[data-look="retro"] .editor-body h3 { font-size: calc(var(--fs) + 4px); }
-html[data-look="retro"] .editor-body a { color: var(--link); }
-html[data-look="retro"] .editor-body :is(mark, .find-match) { background: var(--mark); color: var(--on-mark); }
-html[data-look="retro"] .editor-body .find-current { background: var(--sel); color: var(--on-sel); outline: 1px dotted var(--ink); }
-html[data-look="retro"] .editor-body ::selection { background: var(--sel); color: var(--on-sel); }
-html[data-look="retro"] .editor-body, html[data-look="retro"] input { caret-color: var(--ink); }
-html[data-look="retro"] .editor-body ul:not([data-type="taskList"]) { list-style: square; }
-html[data-look="retro"] .editor-body blockquote { border-left: 2px solid var(--ring); }
-html[data-look="retro"] .editor-body hr { height: 0; border: 0; border-top: 1px solid var(--sh); border-bottom: 1px solid var(--hi); }
-html[data-look="retro"] .editor-body :is(pre, code) { background: var(--face); border: 1px solid var(--line); box-shadow: inset 1px 1px var(--hi); }
-html[data-look="retro"] .editor-body pre code { border: 0; box-shadow: none; background: none; }
-html[data-look="retro"] .editor-body :is(td, th) { border-width: 1px; border-color: var(--line); }
-html[data-look="retro"] .editor-body .task-box { margin-top: 0.15rem; }
-
-/* A date or a person on a line is an etched label. */
-html[data-look="retro"] :is(.due-chip, .person-chip, .key-chip) {
+html[data-look="retro"] .key-chip {
   border: 1px solid var(--line);
   box-shadow: inset 1px 1px var(--hi);
   font-size: 0.8em;
   font-weight: 700;
 }
-html[data-look="retro"] .editor-body .due-chip[data-overdue] { color: var(--red); border-color: var(--red); }
-html[data-look="retro"] ::highlight(typed-words) { background-color: var(--sel); color: var(--on-sel); }
-html[data-look="retro"] .editor-body .line-meta > .due-chip[data-typed] { background: var(--sel); color: var(--on-sel); border-color: var(--sh); }
 
 /* ---- Menus and boxes ---- */
 

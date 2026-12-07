@@ -22,6 +22,28 @@ html[data-look="organic"] {
   --hand: "Shantell Sans Variable", system-ui, sans-serif;
   --hand-axes: "INFM" 100, "BNCE" 45;
   --calm-axes: "INFM" 0, "BNCE" 0;
+
+  --editor-leading: 1.55;
+  --link-underline: wavy;
+  --mark-bg: color-mix(in oklab, var(--note) 55%, var(--paper));
+  --mark-radius: 12px 7px 11px 8px / 8px 11px 7px 12px;
+  --selection-bg: color-mix(in oklab, var(--note) 40%, transparent);
+  --bullet-ink: var(--accent-ink);
+  --rule-style: dashed;
+  --code-bg: color-mix(in oklab, var(--note) 12%, var(--paper));
+  --code-border: 1.5px dashed var(--ink-muted);
+  --pre-border: 1.5px dashed var(--ink-muted);
+  --code-radius: 10px 7px 11px 8px;
+  --cell-border: 1.5px dashed var(--border);
+  --box-radius: 42% 58% 46% 54% / 55% 45% 55% 45%;
+  --box-checked: transparent;
+  --tick-ink: var(--accent-ink);
+  --tick-mask: var(--sk-tick) center / 100% 100% no-repeat;
+  --chip-radius: 58% 42% 55% 45% / 62% 55% 45% 38%;
+  --typed-bg: color-mix(in oklab, var(--note) 40%, transparent);
+  --typed-ink: var(--ink);
+  --strike-ink: var(--leaf);
+  --strike-width: 1.6px;
 }
 
 html[data-look="organic"] body {
@@ -30,10 +52,10 @@ html[data-look="organic"] body {
   font-family: var(--hand);
   font-variation-settings: var(--calm-axes);
 }
-html[data-look="organic"] ::selection { background: color-mix(in oklab, var(--note) 40%, transparent); }
+html[data-look="organic"] ::selection { background: var(--selection-bg); }
 
 /* Titles, headings and bars take the hand axes, and the text of a note stays calm. */
-html[data-look="organic"] :is(.note-header, aside > header, aside > footer, [data-toolbar], [data-push], [data-menu-item], [data-popover] p, [data-window] [data-heading], [data-section-head], [data-row] [data-name], .due-chip, .person-chip, .editor-body :is(h1, h2, h3)) {
+html[data-look="organic"] :is(.note-header, aside > header, aside > footer, [data-toolbar], [data-push], [data-menu-item], [data-popover] p, [data-window] [data-heading], [data-section-head], [data-row] [data-name]) {
   font-variation-settings: var(--hand-axes);
 }
 
@@ -218,58 +240,8 @@ html[data-look="organic"] .note-header :is(input, [data-title]) { font-size: 1.5
 html[data-look="organic"] [data-window] [data-titlebar] { font-variation-settings: var(--hand-axes); }
 html[data-look="organic"] [data-window] [data-titlebar] [role="heading"], html[data-look="organic"] [data-window] [data-titlebar] h2 { font-size: 1.5rem; }
 html[data-look="organic"] [data-body] { background: transparent; color: var(--ink); }
-html[data-look="organic"] .editor-body { font-variation-settings: var(--calm-axes); line-height: 1.55; }
-html[data-look="organic"] .editor-body :is(h1, h2, h3) { font-weight: 700; }
-/* Links paint their wave as an inline background so wrapped links underline every row, including on checked tasks. */
-html[data-look="organic"] .editor-body a {
-  color: var(--link);
-  text-decoration: none;
-  padding-bottom: 4px;
-  background: var(--sk-link-wave) repeat-x 0 100% / 84px 6px;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-html[data-look="organic"] .editor-body mark {
-  background: color-mix(in oklab, var(--note) 55%, var(--paper));
-  border-radius: 12px 7px 11px 8px / 8px 11px 7px 12px;
-  padding: 0 0.3em;
-}
-html[data-look="organic"] .editor-body ::selection { background: color-mix(in oklab, var(--note) 40%, transparent); }
-html[data-look="organic"] .editor-body :is(pre, :not(pre) > code) { background: color-mix(in oklab, var(--note) 12%, var(--paper)); border: 1.5px dashed var(--ink-muted); border-radius: 10px 7px 11px 8px; }
-html[data-look="organic"] .editor-body blockquote { position: relative; border-left: 0; }
-html[data-look="organic"] .editor-body blockquote::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 6px;
-  background: var(--accent-ink);
-  mask: var(--sk-vline) 0 0 / 100% 100% no-repeat;
-  -webkit-mask: var(--sk-vline) 0 0 / 100% 100% no-repeat;
-}
-html[data-look="organic"] .editor-body hr {
-  height: 6px;
-  border: 0;
-  background: var(--ink);
-  mask: var(--sk-hline) 0 0 / 100% 100% no-repeat;
-  -webkit-mask: var(--sk-hline) 0 0 / 100% 100% no-repeat;
-}
-html[data-look="organic"] .editor-body hr.ProseMirror-selectednode { background: var(--accent-ink); }
-html[data-look="organic"] .editor-body :is(td, th) { border-width: 1.5px; border-style: dashed; }
-html[data-look="organic"] .editor-body ul:not([data-type="taskList"]) > li::marker { color: var(--accent-ink); }
-
-/* A date or a person is circled by hand. These sit inside the editor, which redraws a line when anything in it
-   changes, so their circle is an uneven border and not a drawing. */
-html[data-look="organic"] :is(.due-chip, .person-chip) {
-  border: 2px solid var(--ink);
-  border-radius: 58% 42% 55% 45% / 62% 55% 45% 38%;
-  padding-inline: 0.65rem;
-}
-html[data-look="organic"] .editor-body .due-chip[data-overdue] { border-color: var(--accent-ink); }
-html[data-look="organic"] ::highlight(typed-words) { background-color: color-mix(in oklab, var(--note) 40%, transparent); color: var(--ink); }
-html[data-look="organic"] .editor-body .line-meta > .due-chip[data-typed] { background: color-mix(in oklab, var(--note) 40%, transparent); color: var(--ink); border-radius: 12px 8px 14px 9px; }
-
-/* A tick is drawn in the note's color, and a ticked task grows a leaf. */
-html[data-look="organic"] :is(input[type="checkbox"], .task-box) {
+/* A tick is drawn in the note's color. */
+html[data-look="organic"] input[type="checkbox"] {
   appearance: none;
   position: relative;
   flex-shrink: 0;
@@ -280,47 +252,13 @@ html[data-look="organic"] :is(input[type="checkbox"], .task-box) {
   background: transparent;
   color: var(--accent-ink);
 }
-html[data-look="organic"] :is(input[type="checkbox"]:checked, .task-box[aria-checked="true"])::before {
+html[data-look="organic"] input[type="checkbox"]:checked::before {
   content: "";
   position: absolute;
   inset: -3px;
   background: currentColor;
   mask: var(--sk-tick) center / 100% 100% no-repeat;
   -webkit-mask: var(--sk-tick) center / 100% 100% no-repeat;
-}
-/* The strike follows each row of the text, with a leaf growing from it. The text runs inline, so its leaf can sit
-   on any row. */
-@property --leaf-k { syntax: "<number>"; inherits: false; initial-value: 1; }
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-of-type {
-  display: inline;
-  /* Room above the row for the leaf. */
-  padding-block: 0.3em;
-  color: var(--ink-muted);
-  text-decoration: line-through 1.6px var(--leaf);
-  text-decoration-skip-ink: none;
-  /* The leaf's stem sits on the strike. */
-  --leaf-y: calc(50% - 4.5px);
-  --leaf-size: calc(16px * var(--leaf-k)) calc(13px * var(--leaf-k));
-  background: var(--sk-sleaf) var(--leaf-x, 70%) var(--leaf-y) / var(--leaf-size) no-repeat;
-}
-/* Each line's place among its siblings picks where its leaf sits, so a line keeps its leaf as it is edited. A short
-   line has none, since the leaf would cover its text, and only a long one has room for two. */
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"]:nth-child(5n+2) > div > p:first-of-type { --leaf-x: 25%; }
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"]:nth-child(5n+3) > div > p:first-of-type { --leaf-x: 22%; }
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"]:nth-child(5n) > div > p:first-of-type { --leaf-x: 88%; }
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"]:is(:nth-child(5n+4), [data-length="short"]) > div > p:first-of-type { --leaf-size: 0 0; }
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"][data-length="long"]:nth-child(5n+3) > div > p:first-of-type {
-  background-image: var(--sk-sleaf), var(--sk-sleaf);
-  background-position: 22% var(--leaf-y), 72% var(--leaf-y);
-  background-size: var(--leaf-size), var(--leaf-size);
-}
-@media (prefers-reduced-motion: no-preference) {
-  html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p:first-of-type { animation: strike-in 0.7s ease-out; }
-  @keyframes strike-in {
-    from { text-decoration-color: transparent; --leaf-k: 0; }
-    55% { text-decoration-color: var(--leaf); --leaf-k: 0; }
-    to { --leaf-k: 1; }
-  }
 }
 
 /* ---- Scrollbars ---- */

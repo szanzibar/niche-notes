@@ -112,8 +112,8 @@ function draw(el: HTMLElement) {
   }
 }
 
-// Shapes every line shares, which the stylesheet colors: a tick, the pen's straight rules stretched to any length and
-// the leaf on a checked line.
+// Shapes every line shares, which the stylesheet colors: a tick, the pen's straight rules stretched to any length and the
+// wave under a button.
 const WAVE = `M0 3${Array.from({ length: 42 }, (_, i) => `L${(i + 1) * 2} ${fx1(3 + (1.1 + 0.7 * Math.sin((i + 1) * 0.37)) * Math.sin(((i + 1) / 42) * Math.PI * 8))}`).join('')}`
 const wave = (color: string) => svg(84, 6, `<path d="${WAVE}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round"/>`)
 const SHAPES = {
@@ -121,7 +121,6 @@ const SHAPES = {
   '--sk-hline': svg(200, 6, `<path d="${linePath(200, 'rule', { amp: 1, width: 2 })}" transform="translate(0 3)"/>`, STRETCH),
   '--sk-vline': svg(6, 200, `<path d="${linePath(200, 'rule', { amp: 1, width: 2.4 })}" transform="translate(3 0) rotate(90)"/>`, STRETCH),
   '--sk-wave': wave('#000'),
-  '--sk-sleaf': svg(16, 13, leafG(LINE_LEAF, 2, 11, -35, 1, LEAF_GREEN, 1, '#27231f')),
 }
 
 // Draws every border while Organic is on, as masks on the element's two pseudo-elements, and keeps them as sizes
@@ -132,9 +131,7 @@ export function drawBorders() {
     if (root.matches(SELECTOR)) resize.observe(root)
     root.querySelectorAll(SELECTOR).forEach((el) => resize.observe(el))
   }
-  const setLinkWave = () => document.documentElement.style.setProperty('--sk-link-wave', url(wave(isDark() ? '#9db8ff' : '#2257d6')))
   const redraw = () => {
-    setLinkWave()
     document.querySelectorAll<HTMLElement>('[data-sk]').forEach(draw)
   }
   const rows = new MutationObserver((records) => {
@@ -146,7 +143,6 @@ export function drawBorders() {
   const theme = new MutationObserver(redraw)
   watch(document.body)
   for (const [name, shape] of Object.entries(SHAPES)) document.documentElement.style.setProperty(name, url(shape))
-  setLinkWave()
   rows.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-active', 'aria-pressed', 'aria-selected'] })
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
   darkQuery.addEventListener('change', redraw)
@@ -156,7 +152,6 @@ export function drawBorders() {
     theme.disconnect()
     darkQuery.removeEventListener('change', redraw)
     for (const name of Object.keys(SHAPES)) document.documentElement.style.removeProperty(name)
-    document.documentElement.style.removeProperty('--sk-link-wave')
     document.querySelectorAll<HTMLElement>('[data-sk]').forEach((el) => {
       delete el.dataset.sk
       for (const name of ['fill', 'ink', 'deco', 'card', 'out', 'bottom', 'twig', 'left']) el.style.removeProperty(`--sk-${name}`)

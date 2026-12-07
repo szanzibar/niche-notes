@@ -177,37 +177,6 @@ test('the pressed search filter choice keeps its colors under the pointer and af
   expect(hovered).toEqual(['rgb(255, 79, 59)', 'rgb(255, 255, 255)'])
 })
 
-test("checked lines' leaves sit on the strike at different places, none on some or a short line, and two on a long one", async ({ browser }) => {
-  const page = await signIn(browser, `alice-${uid()}`)
-  const lines = ['Oat milk and honey', 'Eggs from the farm', 'Bananas, pears, apples and plums from the stall', 'Bread from the baker', 'Tea']
-  await taskNote(page, 'Groceries', lines)
-  await chooseTheme(page, 'Organic')
-  const boxes = page.locator('.editor-body [role=checkbox]')
-  for (let i = 0; i < lines.length; i++) await boxes.nth(i).click()
-  await expect(page.locator('.editor-body li[data-checked="true"]')).toHaveCount(lines.length)
-  const leaves = () =>
-    page.locator('.editor-body li > div > p').evaluateAll((ps) =>
-      ps.map((p) => {
-        const style = getComputedStyle(p)
-        const sizes = style.backgroundSize.split(', ')
-        return { at: style.backgroundPosition.split(', ')[0], shown: sizes.filter((size) => size !== '0px 0px').length }
-      }),
-    )
-  await expect.poll(async () => (await leaves()).map((leaf) => leaf.shown)).toEqual([1, 1, 2, 0, 0])
-  const [first, second] = await leaves()
-  expect(first.at).not.toBe(second.at)
-})
-
-test('a checked line that wraps is struck under each row of its text alone', async ({ browser }) => {
-  const page = await signIn(browser, `alice-${uid()}`)
-  await taskNote(page, 'Errands', ['Pick up the photo prints from the pharmacy counter and the good sponges with the scrubby side '.repeat(3)])
-  await chooseTheme(page, 'Organic')
-  await page.locator('.editor-body [role=checkbox]').click()
-  const rows = await page.locator('.editor-body li > div > p').evaluate((p) => [...p.getClientRects()].map((row) => Math.round(row.width)))
-  expect(rows.length).toBeGreaterThan(1)
-  expect(rows.at(-1)).toBeLessThan(rows[0])
-})
-
 test("the tree's buttons that are on sit in a circle of the note's color, like a chosen tool", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Old list')
@@ -239,39 +208,26 @@ test("typing in Organic leaves the editor bar's hand-drawn icons in place, since
   expect(await page.evaluate(() => (window as { added?: number }).added)).toBe(0)
 })
 
-test('wrapped links and links on checked tasks keep their wave on every row and follow light and dark', async ({ browser }) => {
+test('links and links on checked tasks are underlined with a wave in the link color, light and dark', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Links', 'x')
   await chooseTheme(page, 'Organic')
   await page.evaluate(() =>
     (document.querySelector('.ProseMirror') as unknown as { editor: { commands: { setContent: (html: string) => void } } }).editor.commands.setContent(
-      '<p>Read <a href="https://example.com">this long link that wraps across more than one line on a phone screen</a> today</p>' +
-        '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Done <a href="https://example.com">a link inside a checked task that also wraps to a second line</a></p></li></ul>',
+      '<p>Read <a href="https://example.com">this link</a> today</p>' +
+        '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Done <a href="https://example.com">a link in a checked task</a></p></li></ul>',
     ),
   )
-  await page.setViewportSize({ width: 390, height: 800 })
-
   const inspect = () =>
     page.locator('.editor-body a').evaluateAll((links) =>
-      links.map((a) => ({
-        rows: a.getClientRects().length,
-        bg: getComputedStyle(a).backgroundImage,
-        after: getComputedStyle(a, '::after').content,
-        pStrike: getComputedStyle(a.closest('p')!).textDecorationLine,
-      })),
+      links.map((a) => ({ style: getComputedStyle(a).textDecorationStyle, color: getComputedStyle(a).color })),
     )
+  await expect.poll(inspect).toEqual(Array(2).fill({ style: 'wavy', color: 'rgb(34, 87, 214)' }))
 
-  await expect.poll(async () => (await inspect()).every((l) => l.rows > 1 && l.bg.includes('data:image/svg+xml') && l.after === 'none')).toBe(true)
-  const [plain, checked] = await inspect()
-  expect(checked.pStrike).toContain('line-through')
-  expect(plain.bg).toContain('%232257d6')
-  expect(checked.bg).toContain('%232257d6')
-
-  await page.setViewportSize({ width: 1280, height: 720 })
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Dark', exact: true }).click()
   await page.getByRole('button', { name: 'Close' }).click()
-  await expect.poll(async () => (await inspect()).every((l) => l.bg.includes('%239db8ff'))).toBe(true)
+  await expect.poll(inspect).toEqual(Array(2).fill({ style: 'wavy', color: 'rgb(157, 184, 255)' }))
 })
 
 test("Organic's note header matches the tree header's height and never scrolls off the top when the keyboard opens", async ({

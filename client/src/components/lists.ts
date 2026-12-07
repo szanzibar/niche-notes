@@ -573,7 +573,7 @@ export const LineGrips = Extension.create({
       el.className = 'line-grip'
       el.contentEditable = 'false'
       el.draggable = true
-      el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="${GRIP}"/></svg>`
+      el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="${GRIP}"/></svg>`
       // The grip sits at the start of its line's content.
       const line = () => {
         const pos = getPos()
@@ -809,13 +809,6 @@ export const TaskItem = TipTapTaskItem.extend({
       const view = render(props)
       const li = view.dom as HTMLElement
       const { editor, getPos } = props
-      // A look sizes what it draws on a line by how long its text is.
-      const measure = (text: string) => {
-        if (text.length < 12) li.dataset.length = 'short'
-        else if (text.length >= 40) li.dataset.length = 'long'
-        else delete li.dataset.length
-      }
-      measure(props.node.firstChild!.textContent)
       // The date, person and count sit outside the line's text, so the caret never meets them. Their words come from
       // CSS, since Android keyboards read real text near the line. A tap on the date or the person opens its box, and
       // the cursor and the keyboard stay where they were.
@@ -868,7 +861,6 @@ export const TaskItem = TipTapTaskItem.extend({
       view.update = (node, decorations, inner) => {
         if (isFolded(decorations) || !update(node, decorations, inner)) return false
         drawMeta(decorations)
-        measure(node.firstChild!.textContent)
         describe(node)
         return true
       }
@@ -889,10 +881,7 @@ export const TaskItem = TipTapTaskItem.extend({
       // The editor would read these marks and the box's state as edits to the line.
       view.ignoreMutation = (m) =>
         meta.contains(m.target) ||
-        (m.type === 'attributes' &&
-          (m.target === box ||
-            (m.target === li &&
-              (m.attributeName === 'style' || m.attributeName === 'data-length'))))
+        (m.type === 'attributes' && (m.target === box || (m.target === li && m.attributeName === 'style')))
       const destroy = view.destroy
       view.destroy = () => {
         sizes.disconnect()
