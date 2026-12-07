@@ -70,13 +70,15 @@ body {
 .editor-body ol { list-style: decimal; padding-left: 1.5rem; }
 .editor-body li > p { margin: 0; }
 .editor-body ul[data-type="taskList"] { list-style: none; padding-left: 0; }
-/* A line's meta (date, person and count) is a small row above its text, and the box sits beside the text. A line
-   without meta has no first row. */
+/* A line's date and person are a small row above its text, and the box sits beside the text. A line without them has
+   no first row. Its count sits over the right end of the text's first row. */
 .editor-body ul[data-type="taskList"] > li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.6rem; align-items: start; }
 .editor-body ul[data-type="taskList"] > li > label { grid-area: 2 / 1; margin-top: 0.3rem; }
 .editor-body ul[data-type="taskList"] > li > .line-meta { grid-area: 1 / 2; justify-self: start; display: flex; align-items: flex-start; gap: 0.6rem; }
 .editor-body ul[data-type="taskList"] > li > .line-meta:empty { display: none; }
 .editor-body ul[data-type="taskList"] > li > div { grid-area: 2 / 2; }
+.editor-body ul[data-type="taskList"] > li > .task-count { grid-area: 2 / 2; justify-self: end; }
+.editor-body ul[data-type="taskList"] > li:has(> .task-count) > div > p:first-of-type { padding-right: 3rem; }
 .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p { text-decoration: line-through; color: var(--ink-muted); }
 /* A checked line hides once every line under it is checked too, and not while it or one of them lingers.
    It folds away rather than vanishing, so the lines below slide up. Only hiding waits for display, since a line
@@ -95,7 +97,7 @@ body {
 .key-box .key-chip { position: static; }
 .editor-body :is(.due-chip, .person-chip, .task-count)::after { content: attr(data-label); }
 /* The count sits on the chips' text line without their border, and a tap on it lands on the line. */
-.editor-body .task-count { font-size: 0.8rem; font-weight: 700; line-height: 1.4; color: var(--ink-muted); white-space: nowrap; pointer-events: none; }
+.editor-body .task-count { margin-top: 0.3rem; font-size: 0.8rem; font-weight: 700; line-height: 1.4; color: var(--ink-muted); white-space: nowrap; pointer-events: none; }
 .editor-body .due-chip[data-overdue] { color: var(--accent-ink); border-color: var(--accent-ink); }
 .editor-body li[data-checked="true"] > .line-meta > :is(.due-chip, .person-chip) { color: var(--ink-muted); border-color: var(--ink-muted); }
 /* Words typed as a date and the date they are about to become wear the same fill, so one reads as the other. */

@@ -97,7 +97,7 @@ test('a code block has no box around each of its lines, and inline code keeps it
   expect(await border('.editor-body p code')).not.toBe('0px')
 })
 
-test("a parent task's count sits above its text, over the tasks under it", async ({ browser }) => {
+test("a parent task's count sits at the right end of its text's first row", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
   await taskNote(page, 'Groceries', ['Produce', 'Bananas'])
@@ -108,8 +108,9 @@ test("a parent task's count sits above its text, over the tasks under it", async
   const text = (line: string) => page.locator('.editor-body li > div > p').filter({ hasText: line }).boundingBox()
   const parent = (await text('Produce'))!
   const box = (await count.boundingBox())!
-  expect(box.y + box.height).toBeLessThanOrEqual(parent.y + 1)
-  expect(Math.abs(box.x - parent.x)).toBeLessThan(2)
+  expect(box.x).toBeGreaterThan(parent.x + parent.width / 2)
+  expect(box.y).toBeGreaterThanOrEqual(parent.y)
+  expect(box.y + box.height).toBeLessThanOrEqual(parent.y + parent.height)
 })
 
 test("the caret on a parent task's line shows", async ({ browser }) => {
