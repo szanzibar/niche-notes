@@ -178,6 +178,7 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
 [data-finding] { scroll-padding-top: 4.5rem; }
 [data-finding] .editor-body { padding-top: 4.5rem; }
 .editor-body ::selection, input::selection { background: var(--selection-bg, color-mix(in srgb, var(--accent) 35%, var(--bg))); }
+/* Only a look that names a selection color sets one, since an unset color would lose the text's own. */
 @container style(--selection-ink) { .editor-body ::selection { color: var(--selection-ink); } }
 .editor-body, input { caret-color: var(--caret, var(--accent-ink)); }
 .editor-body a { color: var(--link, var(--accent-ink)); text-decoration: underline var(--link-underline, solid); }
