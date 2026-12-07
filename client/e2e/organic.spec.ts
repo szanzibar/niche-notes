@@ -1,7 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { lineEnd, newNote, phoneOnly, signIn, test, uid } from './helpers'
-
-const plant = (page: Page) => page.locator('[data-plant]')
+import { lineEnd, newNote, signIn, test, uid } from './helpers'
 
 async function chooseTheme(page: Page, name: string) {
   await page.getByRole('button', { name: 'Settings' }).click()
@@ -19,158 +17,6 @@ async function taskNote(page: Page, title: string, tasks: string[]) {
     if (i < tasks.length - 1) await page.keyboard.press('Enter')
   }
 }
-
-test('a tick grows the plant by how long since the last one, in any theme, and unticking takes nothing back', async ({ browser }) => {
-  const page = await signIn(browser, `alice-${uid()}`)
-  await taskNote(page, 'Groceries', ['Oat milk', 'Eggs', 'Bananas'])
-  const boxes = page.locator('.editor-body [role=checkbox]')
-
-  // The first tick after a quiet time is 3 steps, and the Confetti theme has no plant to show it on.
-  await boxes.nth(0).click()
-  await chooseTheme(page, 'Organic')
-  await expect(plant(page)).toHaveAttribute('data-step', '3')
-
-  // Another within 10 minutes is 1 step.
-  await boxes.nth(1).click()
-  await expect(plant(page)).toHaveAttribute('data-step', '4')
-  await boxes.nth(1).click()
-  await boxes.nth(0).click()
-  await expect(boxes.nth(0)).not.toBeChecked()
-  await expect(plant(page)).toHaveAttribute('data-step', '4')
-  await boxes.nth(0).click()
-  await expect(boxes.nth(0)).toBeChecked()
-  await expect(plant(page)).toHaveAttribute('data-step', '4')
-
-  // A tick 11 hours after the last is 2 steps.
-  await page.clock.install()
-  await page.clock.fastForward('11:00:00')
-  await boxes.nth(2).click()
-  await expect(plant(page)).toHaveAttribute('data-step', '6')
-})
-
-test('the same task grows the plant once every 10 minutes, and another task still grows it, even with the same text', async ({ browser }) => {
-  const page = await signIn(browser, `alice-${uid()}`)
-  await taskNote(page, 'Groceries', ['Oat milk', 'Oat milk'])
-  await chooseTheme(page, 'Organic')
-  await page.clock.install()
-  const boxes = page.locator('.editor-body [role=checkbox]')
-
-  await boxes.nth(0).click()
-  await expect(plant(page)).toHaveAttribute('data-step', '3')
-  await expect(page.locator('.plant-burst')).toHaveCount(1)
-  await boxes.nth(0).click()
-  await boxes.nth(0).click()
-  await expect(boxes.nth(0)).toBeChecked()
-  await expect(plant(page)).toHaveAttribute('data-step', '3')
-  await expect(page.locator('.plant-burst')).toHaveCount(1)
-
-  await boxes.nth(1).click()
-  await expect(plant(page)).toHaveAttribute('data-step', '4')
-
-  // Over 10 minutes later the same task counts again, as 2 steps.
-  await page.clock.fastForward('10:30')
-  await boxes.nth(0).click()
-  await boxes.nth(0).click()
-  await expect(plant(page)).toHaveAttribute('data-step', '6')
-})
-
-test('watering grows the plant once, then waits 10 minutes', async ({ browser }) => {
-  const page = await signIn(browser, `alice-${uid()}`)
-  await page.clock.install()
-  await taskNote(page, 'Groceries', ['Oat milk'])
-  await chooseTheme(page, 'Organic')
-  await expect(plant(page)).toHaveAttribute('data-step', '0')
-
-  await page.getByRole('button', { name: 'Water the plant' }).click()
-  await expect(plant(page)).toHaveAttribute('data-step', '1')
-  await expect(page.locator('.plant-rain')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Water the plant' }).click()
-  await expect(plant(page)).toHaveAttribute('data-step', '1')
-
-  await page.clock.fastForward('09:30')
-  await page.getByRole('button', { name: 'Water the plant' }).click()
-  await expect(plant(page)).toHaveAttribute('data-step', '1')
-  await page.clock.fastForward('00:40')
-  await page.getByRole('button', { name: 'Water the plant' }).click()
-  await expect(plant(page)).toHaveAttribute('data-step', '2')
-})
-
-test('the plant shows in the notes the Plant setting names', async ({ browser }) => {
-  const page = await signIn(browser, `alice-${uid()}`)
-  await taskNote(page, 'Groceries', ['Oat milk'])
-  await newNote(page, 'Poem', 'Roses are red')
-  await chooseTheme(page, 'Organic')
-  const open = (title: string) => page.locator('aside').getByRole('button', { name: new RegExp(`^${title}`) }).click()
-  const choose = async (name: string) => {
-    await page.getByRole('button', { name: 'Settings' }).click()
-    await page.getByRole('button', { name, exact: true }).click()
-    await page.getByRole('button', { name: 'Close' }).click()
-  }
-
-  await expect(plant(page)).toHaveCount(0)
-  await open('Groceries')
-  await expect(plant(page)).toHaveCount(1)
-
-  await choose('All notes')
-  await expect(plant(page)).toHaveCount(1)
-  await open('Poem')
-  await expect(plant(page)).toHaveCount(1)
-
-  await choose('Hide')
-  await expect(plant(page)).toHaveCount(0)
-  await open('Groceries')
-  await expect(plant(page)).toHaveCount(0)
-
-  await choose('Task notes')
-  await expect(plant(page)).toHaveCount(1)
-  await open('Poem')
-  await expect(plant(page)).toHaveCount(0)
-})
-
-test('the plant is Organic only, and its setting shows only there', async ({ browser }) => {
-  const page = await signIn(browser, `alice-${uid()}`)
-  await taskNote(page, 'Groceries', ['Oat milk'])
-  await page.getByRole('button', { name: 'Settings' }).click()
-  await expect(page.getByText('Task notes')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Close' }).click()
-  await expect(plant(page)).toHaveCount(0)
-})
-
-test('text runs over the plant at its full width, and a tap beside the text waters the plant', async ({ browser }) => {
-  const page = await signIn(browser, `alice-${uid()}`)
-  const line = 'Pick up the photo prints from the pharmacy counter and the good sponges with the scrubby green side'
-  await taskNote(page, 'Errands', [...Array(12).fill(line), 'Milk', 'Eggs'])
-  await chooseTheme(page, 'Organic')
-  await page.setViewportSize({ width: 390, height: 800 })
-  await expect(plant(page)).toBeVisible()
-  const lines = page.locator('.editor-body > ul > li')
-  const widths = await lines.evaluateAll((lis) => lis.slice(0, 12).map((li) => li.getBoundingClientRect().width))
-  expect(new Set(widths).size).toBe(1)
-
-  // A long line scrolled over the plant is on top of it.
-  const water = (await page.getByRole('button', { name: 'Water the plant' }).boundingBox())!
-  const text = lines.nth(4).locator('p')
-  await text.evaluate((p, y) => p.closest('[data-body]')!.scrollBy(0, p.getBoundingClientRect().top - y), water.y + water.height / 2)
-  const box = (await text.boundingBox())!
-  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('p') != null, [water.x + water.width / 2, box.y + 4])).toBe(true)
-  await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/over-390.png` : undefined })
-
-  // Short lines leave the plant to a tap.
-  await page.locator('[data-body]').evaluate((el) => (el.scrollTop = el.scrollHeight))
-  await page.getByRole('button', { name: 'Water the plant' }).click()
-  await expect(plant(page)).toHaveAttribute('data-step', '1')
-})
-
-test('the plant sits under a dialog and its dimmer', async ({ browser }) => {
-  const page = await signIn(browser, `alice-${uid()}`)
-  await taskNote(page, 'Groceries', ['Oat milk'])
-  await chooseTheme(page, 'Organic')
-  await expect(plant(page)).toBeVisible()
-  await page.getByRole('button', { name: 'Settings' }).click()
-  const z = (selector: string) => page.locator(selector).evaluate((el) => Number(getComputedStyle(el).zIndex))
-  expect(await z('[data-overlay]')).toBeGreaterThan(await z('[data-plant]'))
-  expect(await z('[data-window]')).toBeGreaterThan(await z('[data-plant]'))
-})
 
 test("Recent, Trash and Due rows wear their own note color, not the open note's", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
@@ -237,42 +83,6 @@ test("the editor bar keeps no scrollbar under Organic's own scrollbars", async (
   expect(await page.locator('[data-tools]').evaluate((row) => getComputedStyle(row).scrollbarWidth)).toBe('none')
 })
 
-test('on a phone the plant stays up with the keyboard, near the edge, and the line being typed stays in view', async ({ browser }) => {
-  phoneOnly()
-  const context = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true })
-  const page = await context.newPage()
-  await page.goto(`/auth/login?as=alice-${uid()}`)
-  await chooseTheme(page, 'Organic')
-  const lines = Array.from({ length: 14 }, (_, i) => `Errand ${i} with enough words to wrap beside the plant`)
-  await taskNote(page, 'Errands', lines)
-  await page.locator('.editor-body li').filter({ hasText: 'Errand 9 ' }).locator('p').click()
-  await page.keyboard.press('End')
-
-  // About where a phone's keyboard leaves the page.
-  await page.setViewportSize({ width: 412, height: 480 })
-  await expect(plant(page)).toHaveCSS('opacity', '1')
-  await page.keyboard.type(' and more')
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const caret = getSelection()!.getRangeAt(0).getBoundingClientRect()
-        const seen = document.querySelector('[data-body]')!.getBoundingClientRect()
-        return caret.top >= seen.top && caret.bottom <= seen.bottom
-      }),
-    )
-    .toBe(true)
-
-  const edge = await page.evaluate(() => {
-    const svg = document.querySelector<SVGSVGElement>('.plant-pot > svg')!
-    const box = svg.getBBox()
-    const scale = svg.getScreenCTM()!
-    return { gap: innerWidth - (scale.a * (box.x + box.width) + scale.e), wide: document.documentElement.scrollWidth - innerWidth }
-  })
-  expect(edge.gap).toBeGreaterThanOrEqual(0)
-  expect(edge.gap).toBeLessThan(6)
-  expect(edge.wide).toBe(0)
-})
-
 test('a code block has no box around each of its lines, and inline code keeps its box', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Snippets', 'x')
@@ -304,7 +114,7 @@ test("a parent task's count follows its text on its own line, above the tasks un
   expect(box.y + box.height / 2).toBeLessThan(child.y)
 })
 
-test("the caret on a parent task's line shows over the plant", async ({ browser }) => {
+test("the caret on a parent task's line shows", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
   await taskNote(page, 'Groceries', [...Array(30).fill('Oat milk'), 'Produce and the big bag of groceries', 'Bananas'])
@@ -313,10 +123,7 @@ test("the caret on a parent task's line shows over the plant", async ({ browser 
   const text = page.locator('.editor-body li > div > p').filter({ hasText: 'Produce' })
   await text.click()
   await page.keyboard.press(lineEnd)
-  const pot = (await plant(page).boundingBox())!
-  await text.evaluate((p, y) => p.closest('[data-body]')!.scrollBy(0, p.getBoundingClientRect().top - y), pot.y + pot.height - 30)
   const box = (await text.boundingBox())!
-  expect(box.x + box.width).toBeGreaterThan(pot.x)
   // A color nothing else on the page wears. The caret blinks, so one of a few shots holds it.
   await page.addStyleTag({ content: '.editor-body { caret-color: #ff00ff !important }' })
   await expect
@@ -495,24 +302,4 @@ test("Organic's note header matches the tree header's height and never scrolls o
       }),
     )
     .toEqual({ top: 0, mainScroll: 0 })
-})
-
-test('watering the plant while the keyboard drops keeps the +1 over the plant', async ({ browser }) => {
-  const page = await signIn(browser, `alice-${uid()}`)
-  await page.clock.install()
-  await page.setViewportSize({ width: 412, height: 480 })
-  await chooseTheme(page, 'Organic')
-  await taskNote(page, 'Groceries', ['Oat milk'])
-  await expect(plant(page)).toBeVisible()
-
-  // Tapping the plant drops the keyboard (viewport grows back to full height) before +1 appears at 900ms.
-  await page.getByRole('button', { name: 'Water the plant' }).click()
-  await page.setViewportSize({ width: 412, height: 915 })
-  await page.clock.fastForward(950)
-
-  const plus = page.locator('[data-plant] .plant-float')
-  await expect(plus).toHaveText('+1')
-  const [plantBox, plusBox] = await Promise.all([plant(page).boundingBox(), plus.boundingBox()])
-  expect(plusBox!.y).toBeGreaterThanOrEqual(plantBox!.y)
-  expect(plusBox!.y).toBeLessThan(plantBox!.y + plantBox!.height)
 })

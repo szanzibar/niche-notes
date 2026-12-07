@@ -32,12 +32,6 @@ navigator.serviceWorker?.addEventListener('controllerchange', () => {
   controlled = true
 })
 
-const PLANTS: [string, string | undefined][] = [
-  ['Task notes', undefined],
-  ['All notes', 'all'],
-  ['Hide', 'hide'],
-]
-
 const DENSITIES: [string, string | undefined][] = [
   ['Compact', 'compact'],
   ['Default', undefined],
@@ -52,7 +46,6 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
   useY(prefs)
   const theme = prefs.get('theme') as string | undefined
   const look = prefs.get('look') as string | undefined
-  const plant = prefs.get('plantShows') as string | undefined
   const nightly = prefs.get('nightly') as { time: string } | undefined
   // Density stays on this device, since a phone and a desktop want different sizes.
   const [density, setDensity] = useState(localStorage.getItem('density') ?? undefined)
@@ -146,22 +139,6 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
                 </Button>
               ))}
             </div>
-            {look === 'organic' && (
-              <>
-                <p data-heading className="mb-2 mt-4 font-medium">Plant</p>
-                <div className="flex flex-wrap gap-2">
-                  {PLANTS.map(([name, value]) => (
-                    <Button
-                      key={name}
-                      aria-pressed={plant === value}
-                      onClick={() => (value ? prefs.set('plantShows', value) : prefs.delete('plantShows'))}
-                    >
-                      {name}
-                    </Button>
-                  ))}
-                </div>
-              </>
-            )}
           </section>
           <section data-group className="mt-5">
             <p data-heading className="mb-2 font-medium">Density</p>

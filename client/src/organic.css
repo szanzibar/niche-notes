@@ -1,6 +1,6 @@
 @import "@fontsource-variable/shantell-sans/full.css";
 
-/* The Organic look, a notebook drawn by hand: wobbly pen borders, a plant that grows as tasks get done. Everything is
+/* The Organic look, a notebook drawn by hand: wobbly pen borders. Everything is
    scoped to the look, so Confetti and Retro 95 draw from their own sheets alone. The borders are masks that
    organic/borders.ts sets on each element's two pseudo-elements. */
 
@@ -22,14 +22,6 @@ html[data-look="organic"] {
   --hand: "Shantell Sans Variable", system-ui, sans-serif;
   --hand-axes: "INFM" 100, "BNCE" 45;
   --calm-axes: "INFM" 0, "BNCE" 0;
-  --plant-w: 184px;
-  --plant-h: 258px;
-}
-@media (max-width: 767px) {
-  html[data-look="organic"] {
-    --plant-w: 112px;
-    --plant-h: 157px;
-  }
 }
 
 html[data-look="organic"] body {
@@ -93,7 +85,6 @@ html[data-look="organic"] :is([data-window], [data-popover], [data-box]) {
   box-shadow: none;
   color: var(--ink);
 }
-/* The plant sits under the dimmer and everything that opens over the note. */
 html[data-look="organic"] :is([data-overlay], [data-window], [data-popover]) { z-index: 20; }
 html[data-look="organic"] [data-overlay] { background: light-dark(rgb(39 35 31 / 0.28), rgb(0 0 0 / 0.5)); }
 html[data-look="organic"] [data-field] { border: 0; background: transparent; padding-inline: 0.75rem; }
@@ -332,8 +323,7 @@ html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checke
 }
 
 /* A line's date, person and count follow its text instead of sitting in grid columns, so the text keeps its width.
-   The text is an inline block because inline text leaves its caret to the li, under the blur the text raises over
-   the plant. Nested lines go below, as blocks. */
+   Nested lines go below, as blocks. */
 html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) {
   display: block;
   padding-left: calc(1.35rem + 0.6rem);
@@ -349,108 +339,6 @@ html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-du
   display: inline-block;
   margin: 0 0 0 0.6rem;
   vertical-align: 0.1em;
-}
-
-/* ---- The plant ---- */
-
-html[data-look="organic"] [data-planted] .editor-body { padding-bottom: calc(var(--plant-h) + 4px); }
-/* Text runs over the plant, which blurs under the words so they stay readable, and a tap beside them still
-   reaches the plant. */
-html[data-look="organic"] [data-planted] .editor-body :is(p, h1, h2, h3, pre, table, li > label, .due-chip, .person-chip, .task-count) {
-  position: relative;
-  z-index: 4;
-}
-html[data-look="organic"] [data-planted] .editor-body :is(pre, table, .due-chip, .person-chip, li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > p) { backdrop-filter: blur(6px); }
-html[data-look="organic"] [data-planted] .editor-body :is(p, h1, h2, h3) { width: fit-content; }
-/* A line's text with its date runs inline, where the feathered box would smear the date. */
-html[data-look="organic"] [data-planted] .editor-body :is(p, h1, h2, h3):not(li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > p)::after {
-  content: "";
-  position: absolute;
-  inset: 0 -8px;
-  z-index: -1;
-  pointer-events: none;
-  backdrop-filter: blur(6px);
-  mask: linear-gradient(to right, transparent, #000 8px calc(100% - 8px), transparent);
-}
-
-html[data-look="organic"] .plant {
-  position: absolute;
-  right: 14px;
-  bottom: calc(-3px - var(--plant-w) * 5 / 140);
-  z-index: 3;
-  width: var(--plant-w);
-  height: var(--plant-h);
-  pointer-events: none;
-}
-html[data-look="organic"] .plant-pot svg { --ink: light-dark(#27231f, #1d1b19); }
-@media (max-width: 767px) { html[data-look="organic"] .plant { right: 2px; } }
-html[data-look="organic"] .plant-pot, html[data-look="organic"] .plant-pot svg { width: 100%; height: 100%; overflow: visible; display: block; }
-html[data-look="organic"] .plant-water { position: absolute; inset: 12% 10% 0; border-radius: 40% 40% 12px 12px; pointer-events: auto; cursor: pointer; }
-html[data-look="organic"] .plant .soil { transition: fill 3s; }
-html[data-look="organic"] .plant[data-wet] .soil { fill: #2f1e14; transition: fill 0.4s; }
-html[data-look="organic"] .plant-rain { position: absolute; inset: 0; z-index: 2; }
-html[data-look="organic"] .plant-rain svg.cloud { position: absolute; left: 22%; top: 0; width: 56%; height: auto; overflow: visible; }
-html[data-look="organic"] .cloud-ink { fill: var(--ink); stroke: var(--ink); stroke-width: 3.4px; stroke-linejoin: round; }
-html[data-look="organic"] .cloud-fill { fill: var(--surface); }
-html[data-look="organic"] .plant-drop { position: absolute; width: 2.5px; height: 9px; top: 18%; border-radius: 2px; background: #4a9fe0; opacity: 0; --h: calc(var(--plant-h) * 0.56); }
-html[data-look="organic"] .plant-drop { background: light-dark(#4a9fe0, #8cc8ff); }
-
-html[data-look="organic"] .plant-bee { display: none; position: absolute; left: 0; top: 0; width: 18px; height: 14px; offset-path: path('M40 80 C 70 20, 150 30, 160 90 S 80 150, 40 80'); offset-rotate: 0deg; color: light-dark(#27231f, transparent); }
-html[data-look="organic"] .plant-bee-b { offset-path: path('M150 60 C 120 120, 50 120, 30 70 S 120 10, 150 60'); }
-@media (max-width: 767px) {
-  html[data-look="organic"] .plant-bee { offset-path: path('M28 58 C 50 14, 108 22, 116 65 S 58 108, 28 58'); }
-  html[data-look="organic"] .plant-bee-b { offset-path: path('M108 43 C 86 86, 36 86, 22 50 S 86 7, 108 43'); }
-}
-html[data-look="organic"] .plant.blooming .plant-bee { display: block; }
-html[data-look="organic"] .plant-bee svg { width: 100%; height: 100%; stroke: currentColor; stroke-width: 1.2; }
-html[data-look="organic"] .plant-bee .wing { fill: light-dark(#eaf4ff, transparent); }
-html[data-look="organic"] .plant-bee .body { fill: light-dark(#FFD23F, transparent); stroke-width: 1.4; }
-html[data-look="organic"] .plant-flies { position: absolute; inset: 0; }
-/* Fireflies only glow in the dark, so in light they don't fly at all. */
-html[data-look="organic"] .plant:not(.leafy) .plant-flies, html[data-look="organic"][data-theme="light"] .plant-flies { display: none; }
-@media (prefers-color-scheme: light) {
-  html[data-look="organic"]:not([data-theme="dark"]) .plant-flies { display: none; }
-}
-html[data-look="organic"] .plant-fly { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: light-dark(transparent, #ffe58a); box-shadow: 0 0 8px 3px light-dark(transparent, rgb(255 214 90 / 0.55)); opacity: 0.25; }
-
-html[data-look="organic"] .plant-burst { position: fixed; pointer-events: none; z-index: 60; }
-html[data-look="organic"] .plant-float {
-  position: fixed;
-  z-index: 61;
-  pointer-events: none;
-  color: var(--accent-ink);
-  -webkit-text-stroke: 4px var(--ink);
-  paint-order: stroke fill;
-  font: 800 20px var(--hand, system-ui);
-  font-variation-settings: "INFM" 100;
-  transform: translate(-50%, -20px);
-}
-/* Watering's +1 rides inside the plant so it moves with the plant and rain when the keyboard drops. */
-html[data-look="organic"] .plant .plant-float {
-  position: absolute;
-  left: 50%;
-  top: 35%;
-  z-index: 3;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  html[data-look="organic"] .plant.wiggle .plant-pot svg { animation: plant-wiggle 0.9s ease-in-out; transform-origin: 50% 78%; }
-  @keyframes plant-wiggle { 30% { transform: rotate(-1.6deg); } 65% { transform: rotate(1.2deg); } }
-  html[data-look="organic"] .plant-bee { animation: plant-buzz 8s linear infinite; }
-  html[data-look="organic"] .plant-bee-b { animation-duration: 11s; animation-direction: reverse; }
-  @keyframes plant-buzz { to { offset-distance: 100%; } }
-  html[data-look="organic"] .plant-fly { animation: plant-fly var(--t) ease-in-out infinite alternate, plant-blink 2.4s ease-in-out infinite; }
-  @keyframes plant-fly { to { transform: translate(var(--dx), var(--dy)); } }
-  @keyframes plant-blink { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
-  html[data-look="organic"] .plant-rain svg.cloud { animation: plant-cloud 1.8s ease-out forwards; }
-  @keyframes plant-cloud { 0% { transform: translateY(-8px) scale(.6); opacity: 0; } 15% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(10px); } }
-  html[data-look="organic"] .plant-drop { animation: plant-fall 0.55s linear infinite; animation-delay: var(--d); }
-  @keyframes plant-fall { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(var(--h)); opacity: 0.9; } }
-  html[data-look="organic"] .plant-float { animation: plant-rise 0.9s ease-out forwards; }
-  @keyframes plant-rise { from { transform: translate(-50%, 0) scale(0.8); opacity: 1; } to { transform: translate(-50%, -36px) scale(1.1); opacity: 0; } }
-}
-@media (prefers-reduced-motion: reduce) {
-  html[data-look="organic"] .plant-drop, html[data-look="organic"] .plant-flies { display: none; }
 }
 
 /* ---- Scrollbars ---- */

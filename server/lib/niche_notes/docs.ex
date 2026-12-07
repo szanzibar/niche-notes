@@ -229,34 +229,6 @@ defmodule NicheNotes.Docs do
     {append_update(user_id, update), update}
   end
 
-  # A tick from outside the app adds steps to the plant under `plant:server`, by the rule the app uses for its own
-  # ticks: 1 within 10 minutes of the latest tick on any device, 2 within 12 hours, else 3.
-  def grow_plant(user_id) do
-    {doc, _meta} = read(user_id)
-    settings = Yex.Doc.get_map(doc, "settings")
-
-    plants =
-      for {"plant:" <> _ = key, %{} = plant} <- Yex.Map.to_map(settings),
-          into: %{},
-          do: {key, plant}
-
-    now = System.system_time(:millisecond)
-
-    since =
-      now - (plants |> Map.values() |> Enum.map(&Map.get(&1, "tick", 0)) |> Enum.max(fn -> 0 end))
-
-    steps = if since < 600_000, do: 1, else: if(since < 43_200_000, do: 2, else: 3)
-    {:ok, before} = Yex.encode_state_vector(doc)
-
-    Yex.Map.set(settings, "plant:server", %{
-      "steps" => steps + (get_in(plants, ["plant:server", "steps"]) || 0),
-      "tick" => now
-    })
-
-    {:ok, update} = Yex.encode_state_as_update(doc, before)
-    {append_update(user_id, update), update}
-  end
-
   defp tree(user_id) do
     doc = Yex.Doc.new()
     updates = from u in DocUpdate, where: u.doc_id == ^user_id, order_by: u.id, select: u.update

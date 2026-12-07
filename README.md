@@ -48,13 +48,9 @@ Write tasks wherever they make sense — personal todos, shared family lists, gr
 Pick the vibe you like in Settings — it follows you to every device.
 
 #### Organic
-*Hand-drawn paper and a little plant that grows every time you tick off a task.*
+*Hand-drawn paper and pen.*
 
-![Organic theme with blooming plant](docs/screenshots/theme-organic.png)
-
-*Careful though: do too many tasks and the plant dies. (Don't worry, a new species sprouts next.)*
-
-![Organic theme with a dead plant after too many tasks](docs/screenshots/theme-organic-dead.png)
+![Organic theme](docs/screenshots/theme-organic.png)
 
 #### Retro 95
 *Classic 90s desktop nostalgia, pixel icons and all.*

@@ -10,12 +10,11 @@ import {
   yCursorPluginKey,
   ySyncPluginKey,
 } from '@tiptap/y-tiptap'
-import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { Awareness } from 'y-protocols/awareness'
 import * as Y from 'yjs'
 import { useDoc, useStore, useY } from '../sync/hooks'
-import { Plant } from '../organic/Plant'
 import { getAwareness, getDoc } from '../sync/store'
 import {
   children,
@@ -31,7 +30,6 @@ import {
   removeNote,
   restoreNote,
   setColor,
-  settings,
   titleOf,
   togglePin,
 } from '../sync/tree'
@@ -58,7 +56,6 @@ import {
 import { contentExtensions } from './content'
 import { find, FindInNote } from './find'
 import { History } from './History'
-import { Look } from './look'
 import { OfflineIcon } from './OfflineIcon'
 import { NoteBitmap, TitleStripes } from './pixels'
 import { Popover } from './Popover'
@@ -271,12 +268,6 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
       return found
     },
   })
-
-  // The plant shows in Organic, in the notes the person chose.
-  const prefs = settings()
-  useY(prefs)
-  const showPlant = prefs.get('plantShows') as string | undefined
-  const planted = useContext(Look) === 'organic' && showPlant !== 'hide' && (showPlant === 'all' || tasks.any)
 
   // List lines have their own grips, so the floating handle stays off them. It stays laid out while unseen, since
   // it measures where to go even then.
@@ -646,11 +637,9 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
           className="relative flex-1 overflow-y-auto bg-surface"
           data-body
           data-note={id}
-          data-planted={planted || undefined}
           data-hide-checked={(hiding && !clearing) || undefined}
           data-finding={panel === 'find' || undefined}
         />
-        {planted && <Plant />}
       </div>
       {editor && !reading && (
         // Pointing at a heading or paragraph shows its handle, and dragging the handle moves it. List lines have
