@@ -39,7 +39,9 @@ fi
 # The computer's keyboard types into the emulator, and Gboard still comes up beside it, as on a phone.
 sed -i 's/^hw.keyboard=no$/hw.keyboard=yes/' "$HOME/.android/avd/$AVD.avd/config.ini"
 
-adb get-state >/dev/null 2>&1 || setsid -f "$SDK/emulator/emulator" -avd "$AVD" -port "$PORT" >"$LOG" 2>&1
+# Chrome's Vulkan on the host GPU crashes the guest's KVM ("kvm run failed Bad address") on its first draw, so it draws
+# in software.
+adb get-state >/dev/null 2>&1 || setsid -f "$SDK/emulator/emulator" -avd "$AVD" -port "$PORT" -gpu swiftshader_indirect -feature -Vulkan >"$LOG" 2>&1
 timeout 300 sh -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' ||
   { echo "The emulator didn't boot. See $LOG" >&2; exit 1; }
 adb shell settings put secure show_ime_with_hard_keyboard 1
