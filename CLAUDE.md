@@ -11,6 +11,20 @@ The architecture and writing standards in `~/.claude/CLAUDE.md` apply in full. T
 
 Read the task and every file it touches before writing code. For anything beyond a small fix, propose a short plan first.
 
+## Stability first
+
+The family notices every glitch in typing, the cursor, Enter, Tab, ticking and the keyboard, so those work on every device before anything else ships. Fun is welcome only where it never touches them.
+
+- **Fix the cause.** A bug on one engine or keyboard most likely comes from something we built on top of TipTap or the browser, so we change or remove that. A fix that adds an event handler, a timer, a forced selection or an engine check to the editor is a workaround, and it needs Steven's OK first.
+- **Say no.** When the only fix is worse than the bug, the bug goes under Known issues in the task list with one line on why. A feature that keeps needing workarounds gets proposed for cutting.
+- **Stock editor.** TipTap's and ProseMirror's own nodes, keymaps and extensions come before ours. Everything in the note's text shows on screen, and nothing that isn't text sits inside a line's text.
+- **Themes stay out of the text.** Inside `.editor-body` a theme changes CSS variables only, never layout, stacking or filters.
+- **Basic editing is tested everywhere.** `client/e2e/editing.spec.ts` covers the basics, and an editor change passes it on Chromium and WebKit before it is done.
+
+## How we build
+
+The main session plans and reviews, and Sonnet subagents build. The main session settles every design decision in the brief: what changes, where, which existing piece to reuse, the edge cases and the tests. Independent work runs in parallel, each agent in its own worktree. The main session reviews each diff line by line against these rules and merges it.
+
 ## Stack
 
 Versions live in `mise.toml`, `server/mix.exs` and `client/package.json`, not here.
