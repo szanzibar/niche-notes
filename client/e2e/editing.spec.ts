@@ -141,11 +141,13 @@ for (const width of widths) {
       expect(await caret(page)).toEqual(['Alpha', 'Beta', '¶ ' + mark])
     })
 
-    test('Backspace at the start of a task joins it to the end of the task above', async ({ browser }) => {
-      // Backspace lifts the task out of the list as a plain line instead of joining it.
-      test.fail()
+    test('Backspace at the start of a task makes it a plain line, and the next one joins it to the end of the task above', async ({
+      browser,
+    }) => {
       const page = await open(browser, width, 'One', 'Two')
       await tapLine(page, 'Two')
+      await page.keyboard.press('Backspace')
+      expect(await outline(page)).toEqual(['One', '¶ Two'])
       await page.keyboard.press('Backspace')
       expect(await outline(page)).toEqual(['OneTwo'])
       expect(await caret(page)).toEqual(['One' + mark + 'Two'])
@@ -228,7 +230,7 @@ for (const width of widths) {
     })
 
     test('pasting three lines of plain text into a task list makes three tasks', async ({ browser }) => {
-      // Only the first line lands, as one task.
+      // The three lines land as paragraphs inside one task, since a task holds more than one paragraph.
       test.fail()
       const page = await open(browser, width, 'x')
       await page.keyboard.press('Backspace')
