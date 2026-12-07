@@ -795,6 +795,7 @@ export const TaskItem = TipTapTaskItem.extend({
         meta.replaceChildren(...chips)
       }
       drawMeta(props.decorations)
+      // The gap after the text is as wide as the chips, which change with their words and when fonts load.
       const sizes = new ResizeObserver(() => {
         const width = meta.getBoundingClientRect().width
         li.style.setProperty('--meta-w', width ? `${Math.ceil(width) + 8}px` : '0px')
