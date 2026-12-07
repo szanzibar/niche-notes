@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
-import { lineEnd, lineStart, newNote, row, signIn, test, uid } from './helpers'
+import type { Editor } from '@tiptap/react'
+import { lineEnd, lineStart, newNote, phoneOnly, row, signIn, test, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const body = (page: Page) => page.locator('.editor-body')
@@ -410,4 +411,65 @@ test('a checkbox is drawn and carries no hidden text, since Android keyboards re
   await expect(body(page).locator('li > label')).toHaveText('')
   await expect(body(page).locator('input')).toHaveCount(0)
   await expect(page.getByRole('checkbox', { name: 'Task item checkbox for Milk' })).toBeVisible()
+})
+
+// Groceries holds Milk and Eggs, and Hardware holds nothing.
+async function groceries(page: Page) {
+  await newNote(page, 'Lists', 'Groceries')
+  await tool(page, 'Task list').click()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.insertText('Milk')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('Eggs')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.insertText('Hardware')
+}
+const line = (page: Page, text: string) => body(page).locator('li p').getByText(text, { exact: true })
+// The deepest list item holding the text is the line's.
+const item = (page: Page, text: string) => body(page).locator('li', { has: page.locator(`p:text-is("${text}")`) }).last()
+
+test('a tap on a task grip ticks it', async ({ browser }) => {
+  phoneOnly()
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+  const page = await context.newPage()
+  await page.goto(`/auth/login?as=alice-${uid()}`)
+  await groceries(page)
+  await body(page).blur()
+
+  const grip = (await item(page, 'Groceries').locator('.line-grip').first().boundingBox())!
+  await page.touchscreen.tap(grip.x + grip.width - 8, grip.y + grip.height / 2)
+  await expect(page.getByRole('checkbox', { name: 'Task item checkbox for Groceries' })).toBeChecked()
+})
+
+test('a click beside a line’s text, below it or after its date, puts the cursor in that text', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await groceries(page)
+  await tool(page, 'Date').click()
+  await tool(page, 'Today').click()
+  await page.keyboard.press('Escape')
+
+  // A line with lines under it shows their count, so the space right of its text belongs to the line, and every
+  // place the cursor goes on the way is that line's text, never the line below.
+  const caret = () =>
+    body(page).evaluate((el) => {
+      const { $from } = (el as unknown as { editor: Editor }).editor.state.selection
+      return `${$from.parent.textContent}@${$from.parentOffset}`
+    })
+  await body(page).evaluate((el) => {
+    const editor = (el as unknown as { editor: Editor }).editor
+    const seen: string[] = ((window as unknown as { seen: string[] }).seen = [])
+    editor.on('selectionUpdate', () => seen.push(editor.state.selection.$from.parent.textContent))
+    document.addEventListener('selectionchange', () => seen.push(getSelection()!.anchorNode?.textContent ?? ''))
+  })
+  const parent = (await line(page, 'Groceries').boundingBox())!
+  const row = (await item(page, 'Groceries').boundingBox())!
+  await page.mouse.click(row.x + row.width - 10, parent.y + parent.height / 2, { delay: 150 })
+  await expect.poll(caret).toBe('Groceries@9')
+  expect(await page.evaluate(() => [...new Set((window as unknown as { seen: string[] }).seen)])).toEqual(['Groceries'])
+
+  const dated = (await item(page, 'Hardware').boundingBox())!
+  await page.mouse.click(dated.x + dated.width - 10, dated.y + 10)
+  await expect.poll(caret).toBe('Hardware@8')
 })

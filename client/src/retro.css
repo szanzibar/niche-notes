@@ -364,15 +364,15 @@ html[data-look="retro"] .editor-body .line-grip::before {
 }
 
 /* A fold is a 9px box with a minus in it, or a plus when shut. */
-html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded], .editor-body .line-fold) {
+html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded]) {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
 }
 html[data-look="retro"] [data-row] > button[aria-expanded] { width: var(--icon); height: var(--row); flex-shrink: 0; padding: 0; }
-html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded], .editor-body .line-fold) > svg { display: none; }
-html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded], .editor-body .line-fold)::before {
+html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded]) > svg { display: none; }
+html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded])::before {
   content: "";
   flex-shrink: 0;
   width: 9px;
@@ -383,21 +383,21 @@ html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-he
     linear-gradient(var(--ink), var(--ink)) center / 5px 1px no-repeat,
     var(--field);
 }
-html[data-look="retro"] :is([data-row] > button[aria-expanded="false"], [data-section-head] > button[aria-expanded="false"], .editor-body .line-fold[aria-expanded="false"])::before {
+html[data-look="retro"] :is([data-row] > button[aria-expanded="false"], [data-section-head] > button[aria-expanded="false"])::before {
   background:
     linear-gradient(var(--ink), var(--ink)) center / 5px 1px no-repeat,
     linear-gradient(var(--ink), var(--ink)) center / 1px 5px no-repeat,
     var(--field);
 }
 @media (pointer: coarse) {
-  html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded], .editor-body .line-fold)::before {
+  html[data-look="retro"] :is([data-row] > button[aria-expanded], [data-section-head] > button[aria-expanded])::before {
     width: 15px;
     height: 15px;
     background:
       linear-gradient(var(--ink), var(--ink)) center / 7px 2px no-repeat,
       var(--field);
   }
-  html[data-look="retro"] :is([data-row] > button[aria-expanded="false"], [data-section-head] > button[aria-expanded="false"], .editor-body .line-fold[aria-expanded="false"])::before {
+  html[data-look="retro"] :is([data-row] > button[aria-expanded="false"], [data-section-head] > button[aria-expanded="false"])::before {
     background:
       linear-gradient(var(--ink), var(--ink)) center / 7px 2px no-repeat,
       linear-gradient(var(--ink), var(--ink)) center / 2px 7px no-repeat,

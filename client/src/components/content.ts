@@ -21,17 +21,6 @@ export const contentExtensions = [
   TableRow,
   TableHeader.extend({ content: 'paragraph+' }),
   TableCell.extend({ content: 'paragraph+' }),
-  // A line or heading gets an id once someone folds it, which their fold finds it by. One split from it or pasted
-  // starts without one. A copy keeps its id until someone folds one of them, and then that one gets its own.
-  Extension.create({
-    name: 'lineId',
-    addGlobalAttributes: () => [
-      {
-        types: ['taskItem', 'listItem', 'heading'],
-        attributes: { id: { default: null, keepOnSplit: false, parseHTML: () => null, renderHTML: () => ({}) } },
-      },
-    ],
-  }),
   // A line made with Enter starts plain. Every split carries over the stored marks, so we store none before it splits.
   Extension.create({
     name: 'plainNewLine',
