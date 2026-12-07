@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from '@playwright/test'
-import { newNote, settle, shareWith, signIn, test, typedWords, uid } from './helpers'
+import { display, newNote, settle, shareWith, signIn, test, typedWords, uid } from './helpers'
 
 // The basic editing that must always work, in task lists, on a phone with touch and at desktop width.
 // A test marked test.fail() fails on today's code. Fix the editor, then remove its mark.
@@ -63,6 +63,7 @@ async function caret(page: Page) {
   await page.keyboard.insertText(mark)
   const lines = (await outline(page)).map((l) => l.trim().replace(/^\[x\] /, ''))
   await page.keyboard.press('Backspace')
+  await settle(page)
   return lines
 }
 
@@ -199,9 +200,7 @@ for (const width of widths) {
       expect(lines.join('').replace('!', '')).toBe('[x] AlphaBeta')
     })
 
-    test('the arrow keys move across task lines, past a date, a person and a count', async ({ browser, browserName }) => {
-      // On Android, ArrowRight stops at a person drawn inside the line's text.
-      test.fail(width < 600 && browserName === 'chromium')
+    test('the arrow keys move across task lines, past a date, a person and a count', async ({ browser }) => {
       const page = await open(browser, width, 'aaaa', 'bbbb', 'cccc', 'dddd', 'eeee', 'ffff', 'gggg')
       await tapLine(page, 'bbbb')
       await tool(page, 'Date').click()
@@ -220,7 +219,7 @@ for (const width of widths) {
       await tick(page, 'ffff')
       await tapLine(page, 'gggg')
       await page.keyboard.press('Tab')
-      await expect(body(page).locator('.task-count')).toHaveAttribute('data-label', '1/2')
+      await expect(body(page).locator('.line-meta > .task-count')).toHaveAttribute('data-label', '1/2')
 
       const all = ['aaaa', 'bbbb', 'cccc', 'dddd', 'eeee', 'ffff', 'gggg']
       const at = (i: number, col: number) => all.map((t, j) => (j === i ? t.slice(0, col) + mark + t.slice(col) : t))
@@ -301,6 +300,67 @@ for (const width of widths) {
       await typedWords(page).toBe('')
       expect(await outline(page)).toEqual(['Milk', 'buy coffee'])
       await expect(body(page).locator('li[data-due]')).toHaveAttribute('data-due', due)
+    })
+
+    test('a task’s chips sit right after its own text, and a nested task’s sit at its own text', async ({ browser }) => {
+      const page = await open(browser, width, 'Parent', 'Child')
+      const bob = `bob-${uid()}`
+      await signIn(browser, bob)
+      await shareWith(page, bob)
+      await tapLine(page, 'Child')
+      await page.keyboard.press('Tab')
+      await tool(page, 'Date').click()
+      await tool(page, 'Today').click()
+      await page.keyboard.press('Escape')
+      await tapLine(page, 'Parent')
+      await tool(page, 'Date').click()
+      await tool(page, 'Tomorrow').click()
+      await page.keyboard.press('Escape')
+      await tool(page, 'Assign').click()
+      await tool(page, display(bob)).click()
+      await page.keyboard.press('Escape')
+
+      const measure = (text: string) =>
+        page.evaluate((label) => {
+          const p = [...document.querySelectorAll('.editor-body li > div > p')].find((el) => el.textContent === label)!
+          const range = document.createRange()
+          range.selectNodeContents(p)
+          const row = [...range.getClientRects()].at(-1)!
+          const meta = p.closest('li')!.querySelector(':scope > .line-meta')!.getBoundingClientRect()
+          return {
+            rightOfText: meta.left >= row.right && meta.left - row.right <= 20,
+            overlaps: meta.bottom > row.top && meta.top < row.bottom,
+          }
+        }, text)
+      await expect.poll(() => measure('Parent')).toEqual({ rightOfText: true, overlaps: true })
+      await expect.poll(() => measure('Child')).toEqual({ rightOfText: true, overlaps: true })
+    })
+
+    test('tapping a date or person chip opens its box while keeping focus in the editor', async ({ browser }) => {
+      const page = await open(browser, width, 'Rent')
+      const bob = `bob-${uid()}`
+      await signIn(browser, bob)
+      await shareWith(page, bob)
+      await tapLine(page, 'Rent')
+      await tool(page, 'Date').click()
+      await tool(page, 'Tomorrow').click()
+      await page.keyboard.press('Escape')
+      await tool(page, 'Assign').click()
+      await tool(page, display(bob)).click()
+      await page.keyboard.press('Escape')
+      await expect(body(page)).toBeFocused()
+      await settle(page)
+
+      const due = (await body(page).locator('.line-meta > .due-chip').boundingBox())!
+      await tap(page, due.x + due.width / 2, due.y + due.height / 2)
+      await expect(tool(page, 'Remove date')).toBeVisible()
+      await expect(body(page)).toBeFocused()
+      await page.keyboard.press('Escape')
+
+      const person = (await body(page).locator('.line-meta > .person-chip').boundingBox())!
+      await tap(page, person.x + person.width / 2, person.y + person.height / 2)
+      await expect(tool(page, 'Nobody')).toBeVisible()
+      await expect(body(page)).toBeFocused()
     })
   })
 }

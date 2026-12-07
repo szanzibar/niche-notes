@@ -1031,7 +1031,7 @@ test('ticking a repeating line on its final occurrence in Due checks it off', as
   await expect(line(page, 'Antibiotics')).toHaveAttribute('data-checked', 'true')
 })
 
-test('a dated line shows its date above its own text when a longer line is nested under it', async ({ browser }) => {
+test('a dated line keeps its date beside its own text when a longer line is nested under it', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Chores', 'Clean office')
   await tool(page, 'Task list').click()
@@ -1043,10 +1043,17 @@ test('a dated line shows its date above its own text when a longer line is neste
   await page.keyboard.type('and vacuum the whole bathroom too')
   await expect(line(page, 'and vacuum the whole bathroom too').last()).toBeVisible()
 
-  const text = (await page.locator('.editor-body p').getByText('Clean office', { exact: true }).boundingBox())!
+  // Where the words end, since the paragraph's box spans whatever holds it.
+  const office = page.locator('.editor-body p').getByText('Clean office', { exact: true })
+  const end = await office.evaluate((p) => {
+    const words = document.createRange()
+    words.selectNodeContents(p)
+    return words.getBoundingClientRect()
+  })
   const date = (await chip(page, 'Clean office').boundingBox())!
-  expect(date.y + date.height).toBeLessThanOrEqual(text.y + 1)
-  expect(Math.abs(date.x - text.x)).toBeLessThan(2)
+  expect(date.x - end.right).toBeGreaterThanOrEqual(0)
+  expect(date.x - end.right).toBeLessThan(20)
+  expect(Math.abs(date.y - end.y)).toBeLessThan(10)
 })
 
 test('composing a date keyword mid-line marks it without splitting the paragraph', async ({ browser }) => {

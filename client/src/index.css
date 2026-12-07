@@ -70,22 +70,23 @@ body {
 .editor-body ol { list-style: decimal; padding-left: 1.5rem; }
 .editor-body li > p { margin: 0; }
 .editor-body ul[data-type="taskList"] { list-style: none; padding-left: 0; }
-/* A line's date and person are a small row above its text, and the box sits beside the text. A line without them has
-   no first row. Its count sits over the right end of the text's first row. */
-.editor-body ul[data-type="taskList"] > li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.6rem; align-items: start; }
-.editor-body ul[data-type="taskList"] > li > label { grid-area: 2 / 1; margin-top: 0.3rem; }
-.editor-body ul[data-type="taskList"] > li > .line-meta { grid-area: 1 / 2; justify-self: start; display: flex; align-items: flex-start; gap: 0.6rem; }
+/* The date, person and count stay outside the text and anchor onto an empty gap after its last word. */
+.editor-body ul[data-type="taskList"] > li { display: flex; gap: 0.6rem; align-items: flex-start; position: relative; }
+.editor-body ul[data-type="taskList"] > li > label { flex: 0 0 auto; margin-top: 0.3rem; }
+.editor-body ul[data-type="taskList"] > li > div { flex: 1 1 auto; min-width: 0; }
+.editor-body ul[data-type="taskList"] > li > .line-meta { position: absolute; position-anchor: var(--meta-anchor); left: anchor(left); top: anchor(top); height: 1lh; margin-left: 8px; display: flex; align-items: center; gap: 0.4rem; pointer-events: none; }
 .editor-body ul[data-type="taskList"] > li > .line-meta:empty { display: none; }
-.editor-body ul[data-type="taskList"] > li > div { grid-area: 2 / 2; }
-.editor-body ul[data-type="taskList"] > li > .task-count { grid-area: 2 / 2; justify-self: end; }
-.editor-body ul[data-type="taskList"] > li:has(> .task-count) > div > p:first-of-type { padding-right: 3rem; }
+.editor-body ul[data-type="taskList"] > li:has(> .line-meta:not(:empty)) > div > p:first-of-type::after { content: ''; display: inline-block; width: var(--meta-w, 0px); max-width: 100%; height: 1lh; vertical-align: top; anchor-name: var(--meta-anchor); }
+@supports not (anchor-name: --a) {
+  .editor-body ul[data-type="taskList"] > li > .line-meta { position: static; flex: none; margin-left: 0; }
+}
 .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p { text-decoration: line-through; color: var(--ink-muted); }
 /* A checked line hides once every line under it is checked too, and not while it or one of them lingers.
    It folds away rather than vanishing, so the lines below slide up. */
 .editor-body li { interpolate-size: allow-keywords; transition: height 0.2s, opacity 0.2s, display 0.2s; }
 [data-hide-checked] .editor-body li[data-checked="true"]:not([data-lingering]):not(:has(li[data-checked="false"], [data-lingering])) { display: none; height: 0; opacity: 0; overflow: hidden; transition-behavior: allow-discrete; }
 .due-chip, .person-chip, .key-chip { border: 2px solid var(--border); padding: 0 0.3rem; font-size: 0.8rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
-.editor-body :is(.due-chip, .person-chip) { flex: none; cursor: pointer; user-select: none; }
+.editor-body :is(.due-chip, .person-chip) { flex: none; cursor: pointer; user-select: none; pointer-events: auto; }
 /* Shortcuts show while Ctrl or ⌘ is held. A chip hangs under its control in the header, and the box lists the rest. */
 .key-chip { display: none; position: absolute; z-index: 10; top: calc(100% + 4px); right: 0; background: var(--surface); color: var(--ink); font-family: inherit; pointer-events: none; }
 /* The search field's chip hangs from its left edge. */
@@ -95,8 +96,8 @@ body {
 [data-keys] .key-box { display: flex; }
 .key-box .key-chip { position: static; }
 .editor-body :is(.due-chip, .person-chip, .task-count)::after { content: attr(data-label); }
-/* The count sits on the text's first row without the chips' border, and a tap on it lands in the text. */
-.editor-body .task-count { margin-top: 0.3rem; font-size: 0.8rem; font-weight: 700; line-height: 1.4; color: var(--ink-muted); white-space: nowrap; pointer-events: none; }
+/* The count sits with the chips without their border, and a tap on it lands in the text. */
+.editor-body .task-count { font-size: 0.8rem; font-weight: 700; line-height: 1.4; color: var(--ink-muted); white-space: nowrap; pointer-events: none; }
 .editor-body .due-chip[data-overdue] { color: var(--accent-ink); border-color: var(--accent-ink); }
 .editor-body li[data-checked="true"] > .line-meta > :is(.due-chip, .person-chip) { color: var(--ink-muted); border-color: var(--ink-muted); }
 /* Words typed as a date and the date they are about to become wear the same fill, so one reads as the other. */

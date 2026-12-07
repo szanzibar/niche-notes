@@ -97,20 +97,29 @@ test('a code block has no box around each of its lines, and inline code keeps it
   expect(await border('.editor-body p code')).not.toBe('0px')
 })
 
-test("a parent task's count sits at the right end of its text's first row", async ({ browser }) => {
+test("a parent task's count sits right after its text on the same row", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
   await taskNote(page, 'Groceries', ['Produce', 'Bananas'])
   await page.keyboard.press('Tab')
-  const count = page.locator('.editor-body .task-count')
+  const count = page.locator('.editor-body .line-meta > .task-count')
   await expect(count).toHaveAttribute('data-label', '0/1')
 
-  const text = (line: string) => page.locator('.editor-body li > div > p').filter({ hasText: line }).boundingBox()
-  const parent = (await text('Produce'))!
-  const box = (await count.boundingBox())!
-  expect(box.x).toBeGreaterThan(parent.x + parent.width / 2)
-  expect(box.y).toBeGreaterThanOrEqual(parent.y)
-  expect(box.y + box.height).toBeLessThanOrEqual(parent.y + parent.height)
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const p = [...document.querySelectorAll('.editor-body li > div > p')].find((el) => el.textContent === 'Produce')!
+        const range = document.createRange()
+        range.selectNodeContents(p)
+        const row = [...range.getClientRects()].at(-1)!
+        const box = p.closest('li')!.querySelector(':scope > .line-meta > .task-count')!.getBoundingClientRect()
+        return {
+          rightOfText: box.left >= row.right && box.left - row.right <= 20,
+          withinRow: box.top >= row.top && box.bottom <= row.bottom,
+        }
+      }),
+    )
+    .toEqual({ rightOfText: true, withinRow: true })
 })
 
 test("the caret on a parent task's line shows", async ({ browser }) => {

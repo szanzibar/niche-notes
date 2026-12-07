@@ -295,7 +295,7 @@ test('a task with tasks under it counts the checked ones, hidden ones included',
   await tool(page, 'Indent').click()
   await page.keyboard.press('Enter')
   await page.keyboard.insertText('Charger')
-  const count = body(page).locator('.task-count[data-label]')
+  const count = body(page).locator('.line-meta > .task-count[data-label]')
   await expect(count).toHaveAttribute('data-label', '0/2')
   await expect(count).toBeVisible()
 

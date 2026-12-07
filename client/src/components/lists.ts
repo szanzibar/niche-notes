@@ -685,6 +685,7 @@ const checkedTasks = (state: EditorState) => ySyncPluginKey.getState(state)!.doc
 const keyOf = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase()
 
 const chipLabel = (due: string, repeat: string | null) => `${parseRule(repeat) ? '↻ ' : ''}${dueLabel(due)}`
+let metaAnchors = 0
 
 export const TaskItem = TipTapTaskItem.extend({
   // A new line split from a dated one starts without a date.
@@ -766,13 +767,11 @@ export const TaskItem = TipTapTaskItem.extend({
       // The date, person and count sit outside the line's text, so the caret never meets them. Their words come from
       // CSS, since Android keyboards read real text near the line. A tap on the date or the person opens its box, and
       // the cursor and the keyboard stay where they were.
+      li.style.setProperty('--meta-anchor', `--line-${++metaAnchors}`)
       const meta = document.createElement('span')
       meta.className = 'line-meta'
       meta.contentEditable = 'false'
       view.contentDOM!.before(meta)
-      const count = document.createElement('span')
-      count.className = 'task-count'
-      count.contentEditable = 'false'
       let shown = ''
       const drawMeta = (decorations: readonly Decoration[]) => {
         const spec = Object.assign({}, ...decorations.map((d) => d.spec))
@@ -792,13 +791,15 @@ export const TaskItem = TipTapTaskItem.extend({
           chips.push(due)
         }
         if (spec.person) chips.push(chip('person-chip', spec.person))
+        if (spec.count) chips.push(chip('task-count', spec.count))
         meta.replaceChildren(...chips)
-        if (spec.count) {
-          count.dataset.label = spec.count
-          li.append(count)
-        } else count.remove()
       }
       drawMeta(props.decorations)
+      const sizes = new ResizeObserver(() => {
+        const width = meta.getBoundingClientRect().width
+        li.style.setProperty('--meta-w', width ? `${Math.ceil(width) + 8}px` : '0px')
+      })
+      sizes.observe(meta)
       meta.addEventListener('mousedown', (e) => e.preventDefault())
       meta.addEventListener('click', (e) => {
         const chip = (e.target as Element).closest('.due-chip, .person-chip')
@@ -839,9 +840,15 @@ export const TaskItem = TipTapTaskItem.extend({
       // The editor would read these marks and the box's state as edits to the line.
       view.ignoreMutation = (m) =>
         meta.contains(m.target) ||
-        m.target === count ||
-        (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].every((n) => n === count)) ||
-        (m.type === 'attributes' && (m.target === box || m.attributeName === 'data-lingering' || m.attributeName === 'data-length'))
+        (m.type === 'attributes' &&
+          (m.target === box ||
+            (m.target === li &&
+              (m.attributeName === 'style' || m.attributeName === 'data-lingering' || m.attributeName === 'data-length'))))
+      const destroy = view.destroy
+      view.destroy = () => {
+        sizes.disconnect()
+        destroy?.()
+      }
       // A tick while typing moves the cursor to the end of the ticked line, so the note stays put, and a tick with
       // the keyboard down leaves it down: neither a press nor a touch on the box reaches the editor.
       label.addEventListener('mousedown', (e) => e.preventDefault())
