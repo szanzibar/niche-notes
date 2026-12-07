@@ -44,6 +44,7 @@ test('a checkbox line takes a date from the Date box and shows it at its end', a
   // A line split from a dated one starts without a date.
   await page.locator('.editor-body p').getByText('Rent', { exact: true }).click()
   await page.keyboard.press(lineEnd)
+  await settle(page)
   await page.keyboard.press('Enter')
   await page.keyboard.type('Water')
   await expect(line(page, 'Water')).not.toHaveAttribute('data-due')
@@ -417,6 +418,7 @@ test('words typed as a date turn into the date of their line once it is left', a
   // Words typed onto a dated line change only what they say.
   await page.locator('.editor-body p').getByText('buy coffee', { exact: true }).click()
   await page.keyboard.press(lineEnd)
+  await settle(page)
   await page.keyboard.type(' at 5pm')
   await page.keyboard.press('Enter')
   await expect(line(page, 'buy coffee')).toHaveAttribute('data-due', `${inDays(1)}T17:00`)
@@ -481,6 +483,7 @@ test('typed words turn into the date when the note closes or the app goes to the
 
   await page.locator('.editor-body p').getByText('water plants', { exact: true }).click()
   await page.keyboard.press(lineEnd)
+  await settle(page)
   await page.keyboard.press('Enter')
   await page.keyboard.type('feed cat today')
   await page.evaluate(() => {
@@ -638,6 +641,7 @@ test('a box in Due ticks its line without opening its note, once the ticking sto
   await tool(page, 'Task list').click()
   for (const text of ['book dentist', 'water plants']) {
     await page.keyboard.press(lineEnd)
+    await settle(page)
     await page.keyboard.press('Enter')
     await page.keyboard.insertText(text)
   }
@@ -744,6 +748,7 @@ test('a launch without the server lists the dates another device gave a note ope
   await row(desk, 'Chores').click()
   await desk.locator('.editor-body p').getByText('Milk', { exact: true }).click()
   await desk.keyboard.press(lineEnd)
+  await settle(desk)
   await desk.keyboard.type(' today')
   await desk.keyboard.press('ArrowDown')
   await expect(due).toHaveText('2')
@@ -1066,6 +1071,7 @@ test('composing a date keyword mid-line waits for composition to end before wrap
 
   await p.click()
   await page.keyboard.press(lineStart)
+  await settle(page)
   for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight')
   await page.keyboard.type(' ')
 

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import type { Editor } from '@tiptap/react'
-import { lineEnd, lineStart, newNote, phoneOnly, row, signIn, test, uid } from './helpers'
+import { lineEnd, lineStart, newNote, phoneOnly, row, settle, signIn, test, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const body = (page: Page) => page.locator('.editor-body')
@@ -240,6 +240,7 @@ test('Enter, Tab and Shift+Tab act on the lines in view, so a hidden checked lin
   await checklist(page, 'Parent', 'One', 'Two', 'Three')
   for (const line of ['One', 'Two', 'Three']) {
     await body(page).getByText(line, { exact: true }).click()
+    await settle(page)
     await page.keyboard.press('Tab')
   }
   const under = (text: string) =>
@@ -256,6 +257,7 @@ test('Enter, Tab and Shift+Tab act on the lines in view, so a hidden checked lin
   // Enter twice after the last line in view leaves the list, as it does after the last line.
   await body(page).getByText('Two', { exact: true }).click()
   await page.keyboard.press(lineEnd)
+  await settle(page)
   await page.keyboard.press('Enter')
   await page.keyboard.insertText('New')
   await page.keyboard.press('Enter')
@@ -281,6 +283,7 @@ test('Enter at the end of a line with lines under it starts a line above them', 
   await page.keyboard.press('Tab')
   await body(page).getByText('Parent', { exact: true }).click()
   await page.keyboard.press(lineEnd)
+  await settle(page)
   await page.keyboard.press('Enter')
   await page.keyboard.insertText('First')
   await expect(body(page).locator(':scope > ul > li > div > ul > li > div > p')).toHaveText(['First', 'Child'])
@@ -397,6 +400,7 @@ test('deleting the blank line between two checklists makes them one list', async
   await expect(body(page).locator('> ul')).toHaveCount(2)
 
   await page.keyboard.press(lineStart)
+  await settle(page)
   await page.keyboard.press('ArrowUp')
   // Chromium hands ProseMirror the caret move on the next frame.
   await page.waitForTimeout(60)

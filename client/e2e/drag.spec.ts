@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from '@playwright/test'
-import { lineEnd, newNote, phoneOnly, signIn, test, uid } from './helpers'
+import { lineEnd, newNote, phoneOnly, settle, signIn, test, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const body = (page: Page) => page.locator('.editor-body')
@@ -356,6 +356,7 @@ test('Alt+Shift and an arrow move the line at the cursor and its nested lines pa
   await expect.poll(() => shape(page)).toEqual(['A', 'C', 'B', '  B1'])
   // The cursor goes along.
   await page.keyboard.press(lineEnd)
+  await settle(page)
   await page.keyboard.type('!')
   await expect.poll(() => shape(page)).toEqual(['A', 'C', 'B!', '  B1'])
   await page.keyboard.press('Alt+Shift+ArrowUp')

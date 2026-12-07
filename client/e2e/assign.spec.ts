@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { display, lineEnd, newNote, row, shareWith, signIn, test, uid } from './helpers'
+import { display, lineEnd, newNote, row, settle, shareWith, signIn, test, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const line = (page: Page, text: string) =>
@@ -80,6 +80,7 @@ test('@ and a name assign the line and leave the text, and Escape keeps the word
   // Someone else's edit redraws the note, and the words stay words.
   await bob.locator('.editor-body p').getByText('Chips', { exact: true }).click()
   await bob.keyboard.press(lineEnd)
+  await settle(bob)
   await bob.keyboard.press('Enter')
   await expect(alice.locator('.editor-body li')).toHaveCount(3)
   await expect(tool(alice, display(b))).toHaveCount(0)

@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { lineEnd, newNote, row, signIn, test, uid } from './helpers'
+import { lineEnd, newNote, row, settle, signIn, test, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const body = (page: Page) => page.locator('.editor-body')
@@ -54,12 +54,14 @@ test('Link adds, changes and removes a link, and a click on a link edits it whil
   await expect(links).toHaveAttribute('href', 'https://example.com')
 
   await page.keyboard.press(lineEnd)
+  await settle(page)
   await page.keyboard.press('ArrowLeft')
   await tool(page, 'Link').click()
   await expect(address).toHaveValue('https://example.com')
   await tool(page, 'Remove link').click()
   await expect(links).toHaveCount(0)
   await page.keyboard.press(lineEnd)
+  await settle(page)
   await page.keyboard.type(' ')
   await tool(page, 'Link').click()
   await address.fill('https://tiptap.dev')

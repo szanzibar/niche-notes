@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { lineEnd, newNote, signIn, test, uid } from './helpers'
+import { lineEnd, newNote, settle, signIn, test, uid } from './helpers'
 
 async function chooseTheme(page: Page, name: string) {
   await page.getByRole('button', { name: 'Settings' }).click()
@@ -123,6 +123,7 @@ test("the caret on a parent task's line shows", async ({ browser }) => {
   const text = page.locator('.editor-body li > div > p').filter({ hasText: 'Produce' })
   await text.click()
   await page.keyboard.press(lineEnd)
+  await settle(page)
   const box = (await text.boundingBox())!
   // A color nothing else on the page wears. The caret blinks, so one of a few shots holds it.
   await page.addStyleTag({ content: '.editor-body { caret-color: #ff00ff !important }' })

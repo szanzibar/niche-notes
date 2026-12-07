@@ -156,6 +156,7 @@ test('the box sits right under its line after Enter in the middle of a list, and
   await body(page).locator('li p').getByText('Bread', { exact: true }).click()
   await settle(page)
   await page.keyboard.press(lineEnd)
+  await settle(page)
   await page.keyboard.press('Enter')
   await page.keyboard.type('mi')
   await expect(box(page)).toBeVisible()

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import * as Y from 'yjs'
-import { lineEnd, newNote, row, shareWith, signIn, test, typeAtEnd, uid } from './helpers'
+import { lineEnd, newNote, row, settle, shareWith, signIn, test, typeAtEnd, uid } from './helpers'
 
 // The editor's text without remote caret name labels, which linger for 5 s after another device edits.
 const bodyText = (page: Page) =>
@@ -185,6 +185,7 @@ test('History collapses identical neighboring versions to the earliest one, and 
   // A visible edit, then a revert back to the original text (A -> B -> A).
   await page.locator('.editor-body li p').click()
   await page.keyboard.press(lineEnd)
+  await settle(page)
   await page.keyboard.insertText(' eggs')
   await expect.poll(() => bodyText(other)).toBe('milk eggs')
   const s3 = await lastSeq()
