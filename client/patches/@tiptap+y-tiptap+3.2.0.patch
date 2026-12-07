@@ -1,0 +1,38 @@
+diff --git a/node_modules/@tiptap/y-tiptap/dist/index.cjs b/node_modules/@tiptap/y-tiptap/dist/index.cjs
+index ae82dd0..1efb01b 100644
+--- a/node_modules/@tiptap/y-tiptap/dist/index.cjs
++++ b/node_modules/@tiptap/y-tiptap/dist/index.cjs
+@@ -1207,8 +1207,12 @@ var ProsemirrorBinding = class {
+ 		const selection = "getSelection" in root && typeof root.getSelection === "function" ? root.getSelection() : this.view.dom.ownerDocument.getSelection();
+ 		if (selection == null || selection.anchorNode == null || selection.focusNode == null) return false;
+ 		const range = this.view.dom.ownerDocument.createRange();
+-		range.setStart(selection.anchorNode, selection.anchorOffset);
+-		range.setEnd(selection.focusNode, selection.focusOffset);
++		try {
++			range.setStart(selection.anchorNode, selection.anchorOffset);
++			range.setEnd(selection.focusNode, selection.focusOffset);
++		} catch {
++			return false;
++		}
+ 		if (range.getClientRects().length === 0) {
+ 			if (range.startContainer && range.collapsed) range.selectNodeContents(range.startContainer);
+ 		}
+diff --git a/node_modules/@tiptap/y-tiptap/dist/index.js b/node_modules/@tiptap/y-tiptap/dist/index.js
+index 5cd8d79..2d0aaaf 100644
+--- a/node_modules/@tiptap/y-tiptap/dist/index.js
++++ b/node_modules/@tiptap/y-tiptap/dist/index.js
+@@ -1174,8 +1174,12 @@ var ProsemirrorBinding = class {
+ 		const selection = "getSelection" in root && typeof root.getSelection === "function" ? root.getSelection() : this.view.dom.ownerDocument.getSelection();
+ 		if (selection == null || selection.anchorNode == null || selection.focusNode == null) return false;
+ 		const range = this.view.dom.ownerDocument.createRange();
+-		range.setStart(selection.anchorNode, selection.anchorOffset);
+-		range.setEnd(selection.focusNode, selection.focusOffset);
++		try {
++			range.setStart(selection.anchorNode, selection.anchorOffset);
++			range.setEnd(selection.focusNode, selection.focusOffset);
++		} catch {
++			return false;
++		}
+ 		if (range.getClientRects().length === 0) {
+ 			if (range.startContainer && range.collapsed) range.selectNodeContents(range.startContainer);
+ 		}

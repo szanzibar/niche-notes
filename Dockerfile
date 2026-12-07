@@ -8,6 +8,7 @@ ARG RUNNER_IMAGE="docker.io/debian:${DEBIAN_VERSION}"
 FROM docker.io/node:22-slim AS client
 WORKDIR /app/client
 COPY client/package.json client/package-lock.json ./
+COPY client/patches ./patches
 RUN npm ci
 COPY client ./
 # The commit count, which Settings shows. The build has no .git to count from, so CI passes it.
