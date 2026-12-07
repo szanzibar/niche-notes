@@ -276,7 +276,7 @@ html[data-look="organic"] :is(input[type="checkbox"], .task-box) {
   height: 1.35rem;
   border: 2px solid var(--ink);
   border-radius: 42% 58% 46% 54% / 55% 45% 55% 45%;
-  background: var(--surface);
+  background: transparent;
   color: var(--accent-ink);
 }
 html[data-look="organic"] :is(input[type="checkbox"]:checked, .task-box[aria-checked="true"])::before {

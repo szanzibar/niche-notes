@@ -266,7 +266,7 @@ html[data-look="retro"] :is(input[type="checkbox"], .task-box) {
   width: var(--box);
   height: var(--box);
   margin: 0;
-  background: var(--field);
+  background: transparent;
   border-radius: 2px;
   box-shadow: inset 0 0 0 1px var(--ring), inset 2px 2px var(--sh);
 }
