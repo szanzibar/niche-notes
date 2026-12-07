@@ -223,15 +223,22 @@ export const ListKeys = Extension.create({
         return leaveMixed()
       }
       // Backspace at the start of a line right below a folded line joins it into that line's own text, never into the
-      // lines hidden under it.
+      // lines hidden under it. Below a hidden line it joins the line in view above.
       const backspace = () => {
         const { state, view } = this.editor
         const { $from, empty } = state.selection
         if (!empty || $from.parentOffset !== 0) return false
         if ($from.depth > 1 && !(isLine($from.node(-1)) && $from.index(-1) > 0)) return false
         const folded = foldedLines.getState(state)
-        const prev = folded?.size ? Selection.findFrom(state.doc.resolve($from.before()), -1, true) : null
-        const hold = prev && foldsHolding(prev.$from, folded!)[0]
+        const prev = Selection.findFrom(state.doc.resolve($from.before()), -1, true)
+        if (prev && goneDepth(state, prev.$from)) {
+          const to = visibleFrom(state, $from.before(), -1)
+          if (!to) return true
+          const tr = state.tr.delete($from.before(), $from.after()).insert(to.from, $from.parent.content)
+          view.dispatch(tr.setSelection(TextSelection.create(tr.doc, to.from)).scrollIntoView())
+          return true
+        }
+        const hold = prev && folded?.size && foldsHolding(prev.$from, folded)[0]
         if (!hold || !isLine(state.doc.resolve(hold.from).parent)) return false
         const into = hold.from - 1
         const tr = state.tr.delete($from.before(), $from.after()).insert(into, $from.parent.content)
@@ -796,6 +803,9 @@ export const TaskItem = TipTapTaskItem.extend({
     const render = this.parent?.()
     if (!render) return null
     return (props) => {
+      if (isFolded(props.decorations)) {
+        return { dom: Object.assign(document.createElement('li'), { hidden: true }), update: (_node, decorations) => isFolded(decorations) }
+      }
       const view = render(props)
       const li = view.dom as HTMLElement
       const { editor, getPos } = props
@@ -854,16 +864,12 @@ export const TaskItem = TipTapTaskItem.extend({
         editor.view.dom.dispatchEvent(new Event(chip.classList.contains('person-chip') ? 'assign' : 'due-date'))
       })
       view.stopEvent = (e) => meta.contains(e.target as Element)
-      // A line checked here or on another device lingers until the note is still. Lines checked before the
-      // note opened don't.
       const update = view.update!
       view.update = (node, decorations, inner) => {
-        const was = li.dataset.checked === 'true'
-        if (!update(node, decorations, inner)) return false
+        if (isFolded(decorations) || !update(node, decorations, inner)) return false
         drawMeta(decorations)
         measure(node.firstChild!.textContent)
         describe(node)
-        if (node.attrs.checked !== was) li.toggleAttribute('data-lingering', node.attrs.checked)
         return true
       }
       // A drawn box, since Chrome hands Android keyboards a native one as text, and Gboard's space bar sliding
@@ -886,7 +892,7 @@ export const TaskItem = TipTapTaskItem.extend({
         (m.type === 'attributes' &&
           (m.target === box ||
             (m.target === li &&
-              (m.attributeName === 'style' || m.attributeName === 'data-lingering' || m.attributeName === 'data-length'))))
+              (m.attributeName === 'style' || m.attributeName === 'data-length'))))
       const destroy = view.destroy
       view.destroy = () => {
         sizes.disconnect()
@@ -1288,7 +1294,27 @@ function visibleFrom(state: EditorState, pos: number, dir: -1 | 1) {
   return null
 }
 
-const hideChecked = new PluginKey('hideChecked')
+// The done lines that have settled: they hide in a note that hides checked lines. A line checked while the note is
+// open lingers until the note is still, and one checked before it opened never does. An edited line is a new node,
+// so it lingers again.
+const hideChecked = new PluginKey<WeakSet<Node>>('hideChecked')
+
+function doneLines(doc: Node) {
+  const lines: Node[] = []
+  doc.descendants((node) => {
+    if (done(node)) lines.push(node)
+  })
+  return lines
+}
+
+// The outermost depth at `$pos` of a line that is out of the page, or 0.
+function goneDepth(state: EditorState, $pos: ResolvedPos) {
+  const settled = hideChecked.get(state)?.spec.hiding() && hideChecked.getState(state)
+  for (let depth = 1; settled && depth <= $pos.depth; depth++) {
+    if (settled.has($pos.node(depth))) return depth
+  }
+  return 0
+}
 
 // Whether the line is out of sight: done, in a note that hides checked lines. One that lingers counts already.
 const hidden = (state: EditorState, line: Node) => done(line) && hideChecked.get(state)?.spec.hiding() === true
@@ -1302,6 +1328,30 @@ export const HideChecked = (hiding: () => boolean) =>
       new Plugin({
         key: hideChecked,
         hiding,
+        state: {
+          init: (_config, state) => new WeakSet(doneLines(state.doc)),
+          apply: (tr, was) => {
+            // The editor starts empty, so the first content to arrive is the note as it was opened.
+            if (tr.getMeta(hideChecked) === 'settle' || tr.before.content.size <= 2) return new WeakSet(doneLines(tr.doc))
+            if (!tr.getMeta(ySyncPluginKey)) return was
+            // y-prosemirror rebuilds lines it didn't change as equal copies.
+            const kept = doneLines(tr.before).filter((line) => was.has(line))
+            return new WeakSet(doneLines(tr.doc).filter((line) => kept.some((old) => old.eq(line))))
+          },
+        },
+        props: {
+          decorations: (state) => {
+            if (!hiding()) return null
+            const settled = hideChecked.getState(state)!
+            const found: Decoration[] = []
+            state.doc.descendants((node, pos) => {
+              if (!settled.has(node)) return
+              found.push(Decoration.node(pos, pos + node.nodeSize, {}, { folded: true }))
+              return false
+            })
+            return DecorationSet.create(state.doc, found)
+          },
+        },
         appendTransaction: (_transactions, _old, state) => {
           const { $from } = state.selection
           const depth = hiding() ? doneDepth($from) : 0
@@ -1315,11 +1365,12 @@ export const HideChecked = (hiding: () => boolean) =>
           const wait = () => {
             clearTimeout(timer)
             timer = window.setTimeout(() => {
-              const lingering = view.dom.querySelectorAll('[data-lingering]')
-              for (const li of lingering) li.removeAttribute('data-lingering')
-              if (lingering.length && !view.isDestroyed) {
+              if (view.isDestroyed) return
+              const settled = hideChecked.getState(view.state)!
+              if (doneLines(view.state.doc).some((line) => !settled.has(line))) {
                 view.dispatch(
                   view.state.tr
+                    .setMeta(hideChecked, 'settle')
                     .setMeta('linkBox', 'updatePosition')
                     .setMeta('personBox', 'updatePosition')
                     .setMeta('suggestionBox', 'updatePosition'),

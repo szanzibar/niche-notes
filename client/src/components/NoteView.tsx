@@ -197,7 +197,8 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
   // The menu, opened on its own, on the note's colors, on whether the notes under this one go with it, or as the
   // find box.
   const [panel, setPanel] = useState<'menu' | 'color' | 'remove' | 'find' | null>(null)
-  const hidingChecked = () => meta.get('hideChecked') === true || meta.get('deleteChecked') === true
+  const clearingRef = useRef(false)
+  const hidingChecked = () => !clearingRef.current && (meta.get('hideChecked') === true || meta.get('deleteChecked') === true)
   const [history, setHistory] = useState(false)
 
   const editor = useEditor(
@@ -285,6 +286,10 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
 
   // Delete checked shows hidden checked lines on this device for a moment first, so you see what goes.
   const [clearing, setClearing] = useState(false)
+  clearingRef.current = clearing
+  useEffect(() => {
+    editor?.view.dispatch(editor.state.tr.setMeta('hideChecked', 'mode'))
+  }, [editor, hiding, clearing])
   useEffect(() => {
     if (!clearing || !editor) return
     const timer = setTimeout(() => {
@@ -622,7 +627,6 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
           className="relative flex-1 overflow-y-auto bg-surface"
           data-body
           data-note={id}
-          data-hide-checked={(hiding && !clearing) || undefined}
           data-finding={panel === 'find' || undefined}
         />
       </div>

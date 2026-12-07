@@ -144,7 +144,7 @@ test('a note set to hide checked lines hides each one a moment after it is check
   await page.getByRole('checkbox', { name: 'Task item checkbox for Eggs' }).click()
   await expect(line('Eggs')).toBeVisible()
   await page.clock.fastForward(5000)
-  await expect(line('Eggs')).toBeHidden()
+  await expect(body(page).getByText('Eggs', { exact: true })).toHaveCount(0)
   // The cursor left the checked line for the end of the one above.
   await page.keyboard.insertText(' and bread')
   await expect(line('Milk and bread')).toBeVisible()
@@ -194,7 +194,6 @@ test('a note set to delete checked lines hides them, then deletes them the next 
   await page.getByRole('checkbox', { name: 'Task item checkbox for Eggs' }).check()
   await page.clock.fastForward(5000)
   await expect(body(page).locator('li p:visible')).toHaveText(['Milk'])
-  await expect(body(page).locator('li p')).toHaveText(['Milk', 'Eggs'])
 
   await page.goBack()
   await row(page, 'Lists').click()
@@ -215,7 +214,6 @@ test('a checked line hides only once every line under it is checked, and only th
   await page.clock.install({ time: Date.now() })
   await box('Trip').check()
   await page.clock.fastForward(5000)
-  await expect(body(page).locator('[data-lingering]')).toHaveCount(0)
   await expect(shown).toHaveText(['Trip', 'Socks', 'Charger'])
   await box('Socks').check()
   await page.clock.fastForward(5000)
@@ -262,18 +260,23 @@ test('Enter, Tab and Shift+Tab act on the lines in view, so a hidden checked lin
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
   await page.keyboard.insertText('Out')
-  await expect(under('Parent')).toHaveText(['One', 'Two', 'New', 'Three'])
+  await expect(under('Parent')).toHaveText(['One', 'Two', 'New'])
   await expect(body(page).locator(':scope > ul > li > div > p')).toHaveText(['Parent', 'Out'])
 
   // Tab nests under the line in view above, and Shift+Tab takes it back out alone.
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await expect(under('New')).toHaveText(['Out'])
-  await expect(under('Parent')).toHaveText(['One', 'Two', 'New', 'Three'])
+  await expect(under('Parent')).toHaveText(['One', 'Two', 'New'])
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Shift+Tab')
-  await expect(under('Parent')).toHaveText(['One', 'Two', 'New', 'Three'])
+  await expect(under('Parent')).toHaveText(['One', 'Two', 'New'])
   await expect(body(page).locator(':scope > ul > li > div > p')).toHaveText(['Parent', 'Out'])
+
+  // The checked line stayed under its own line, last.
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Show' }).click()
+  await expect(under('Parent')).toHaveText(['One', 'Two', 'New', 'Three'])
 })
 
 test('Enter at the end of a line with lines under it starts a line above them', async ({ browser }) => {
@@ -348,11 +351,15 @@ test('Delete checked shows hidden checked lines for a moment, then removes them 
   const lines = body(page).locator('li p')
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
+  await page.keyboard.press('Escape')
+  await body(page).getByText('Milk', { exact: true }).click()
+  await settle(page)
   await page.clock.fastForward(5000)
   await expect(body(page).locator('li p:visible')).toHaveText(['Milk'])
   // Undo merges edits made within half a second of each other (lib0 caches Date.now at load time).
   await page.waitForTimeout(600)
 
+  await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('button', { name: 'Delete checked' }).click()
   await expect(body(page).locator('li p:visible')).toHaveText(['Milk', 'Eggs', 'Bread'])
   await page.clock.fastForward(800)

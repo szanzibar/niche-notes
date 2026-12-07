@@ -81,10 +81,6 @@ body {
   .editor-body ul[data-type="taskList"] > li > .line-meta { position: static; flex: none; margin-left: 0; }
 }
 .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p { text-decoration: line-through; color: var(--ink-muted); }
-/* A checked line hides once every line under it is checked too, and not while it or one of them lingers.
-   It folds away rather than vanishing, so the lines below slide up. */
-.editor-body li { interpolate-size: allow-keywords; transition: height 0.2s, opacity 0.2s, display 0.2s; }
-[data-hide-checked] .editor-body li[data-checked="true"]:not([data-lingering]):not(:has(li[data-checked="false"], [data-lingering])) { display: none; height: 0; opacity: 0; overflow: hidden; transition-behavior: allow-discrete; }
 .due-chip, .person-chip, .key-chip { border: 2px solid var(--border); padding: 0 0.3rem; font-size: 0.8rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
 .editor-body :is(.due-chip, .person-chip) { flex: none; cursor: pointer; user-select: none; pointer-events: auto; }
 /* Shortcuts show while Ctrl or ⌘ is held. A chip hangs under its control in the header, and the box lists the rest. */

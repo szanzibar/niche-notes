@@ -424,6 +424,46 @@ for (const width of widths) {
       lines[6] = mark + lines[6]
       expect(await caret(page)).toEqual(lines)
     })
+
+    test('ArrowUp goes from a task to the previous one in view', async ({ browser }) => {
+      const page = await hiding(browser, width, 'start')
+      await tapLine(page, 'Second parent')
+      await page.keyboard.press('ArrowUp')
+      const lines = shown.map((l) => l.trim())
+      lines[5] = mark + lines[5]
+      expect(await caret(page)).toEqual(lines)
+    })
+
+    test('Backspace at the start of the line below a hidden task joins it to the line in view above', async ({ browser }) => {
+      const page = await open(browser, width, 'Milk')
+      await page.keyboard.press('Enter')
+      await page.keyboard.insertText('Eggs')
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Enter')
+      await page.keyboard.insertText('Plain')
+      await page.getByRole('button', { name: 'More' }).click()
+      const mode = page.getByRole('group', { name: 'Checked tasks' })
+      await mode.getByRole('button', { name: 'Hide' }).click()
+      await page.keyboard.press('Escape')
+      await page.clock.install({ time: Date.now() })
+      await tick(page, 'Eggs')
+      await page.clock.fastForward(5000)
+      await expect(body(page).getByText('Eggs', { exact: true })).toHaveCount(0)
+      await body(page).evaluate((el) => {
+        const { editor } = el as unknown as { editor: Editor }
+        editor.state.doc.descendants((node, pos) => {
+          if (node.textContent === 'Plain' && node.isTextblock) editor.chain().focus().setTextSelection(pos + 1).run()
+        })
+      })
+      await settle(page)
+      await page.keyboard.press('Backspace')
+      expect(await outline(page)).toEqual(['MilkPlain'])
+      expect(await caret(page)).toEqual(['Milk' + mark + 'Plain'])
+
+      await page.getByRole('button', { name: 'More' }).click()
+      await mode.getByRole('button', { name: 'Show' }).click()
+      expect(await outline(page)).toEqual(['MilkPlain', '[x] Eggs'])
+    })
   })
 }
 
