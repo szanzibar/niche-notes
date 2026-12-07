@@ -101,7 +101,8 @@ body {
 .editor-body .due-chip[data-overdue] { color: var(--accent-ink); border-color: var(--accent-ink); }
 .editor-body li[data-checked="true"] > .line-meta > :is(.due-chip, .person-chip) { color: var(--ink-muted); border-color: var(--ink-muted); }
 /* Words typed as a date and the date they are about to become wear the same fill, so one reads as the other. */
-.editor-body .typed-words, .editor-body .line-meta > .due-chip[data-typed] { background: var(--accent); color: var(--on-accent); border-color: var(--border); }
+::highlight(typed-words) { background-color: var(--accent); color: var(--on-accent); }
+.editor-body .line-meta > .due-chip[data-typed] { background: var(--accent); color: var(--on-accent); border-color: var(--border); }
 /* The editor draws its own box, since Android keyboards trip over a native one, and the Due list's looks the same. */
 .task-box { display: inline-block; }
 html:not([data-look]) :is(.task-box, input[type="checkbox"]) { appearance: none; flex: none; width: 1.15rem; height: 1.15rem; margin: 0; border: 2px solid var(--border); background: transparent; }

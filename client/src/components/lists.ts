@@ -663,8 +663,6 @@ interface TypedWords extends Typed {
 }
 interface TypedState {
   words: TypedWords | null
-  // Inline highlight stays frozen while an IME is composing so we never split or unwrap the text node mid-word.
-  inline: DecorationSet
 }
 const typedWords = new PluginKey<TypedState>('typedWords')
 
@@ -922,18 +920,14 @@ export const TaskItem = TipTapTaskItem.extend({
   // its date. Until then Escape or a tap on the chip keeps them as words, and afterwards Undo brings them back.
   // Only words this person just typed count, so a line that already says Sunday roast stays as it is.
   addProseMirrorPlugins() {
-    let composing = false
-    const inlineFor = (doc: Node, words: TypedWords | null) =>
-      words ? DecorationSet.create(doc, [Decoration.inline(words.from, words.to, { class: 'typed-words' })]) : DecorationSet.empty
     return [
       new Plugin<TypedState>({
         key: typedWords,
         state: {
-          init: () => ({ words: null, inline: DecorationSet.empty }),
+          init: () => ({ words: null }),
           apply: (tr, was, _old, state) => {
             const meta = tr.getMeta(typedWords)
-            if (meta === 'keep' || meta === 'leave') return { words: null, inline: DecorationSet.empty }
-            if (meta === 'sync') return { words: was.words, inline: inlineFor(state.doc, was.words) }
+            if (meta === 'keep' || meta === 'leave') return { words: null }
             const { $from } = state.selection
             const found = typedIn($from)
             let words: TypedWords | null
@@ -949,8 +943,7 @@ export const TaskItem = TipTapTaskItem.extend({
               const at = was.words && tr.mapping.mapResult(was.words.from)
               words = typed || (at && !at.deleted && found.find((w) => w.from === at.pos)) || null
             }
-            const inline = composing ? was.inline.map(tr.mapping, state.doc) : inlineFor(state.doc, words)
-            return { words, inline }
+            return { words }
           },
         },
         appendTransaction: (trs, oldState, state) => {
@@ -985,24 +978,6 @@ export const TaskItem = TipTapTaskItem.extend({
             view.dispatch(view.state.tr.setMeta(typedWords, 'keep'))
             return true
           },
-          handleDOMEvents: {
-            compositionstart: () => {
-              composing = true
-              return false
-            },
-            compositionend: (view) => {
-              composing = false
-              setTimeout(() => {
-                if (view.isDestroyed || view.composing) return
-                const { words, inline } = typedWords.getState(view.state)!
-                const shown = inline.find()
-                const matches = words ? shown.length === 1 && shown[0].from === words.from && shown[0].to === words.to : shown.length === 0
-                if (!matches) view.dispatch(view.state.tr.setMeta(typedWords, 'sync'))
-              }, 0)
-              return false
-            },
-          },
-          decorations: (state) => typedWords.getState(state)!.inline,
         },
         // The line may never be left, since the app or the note can close first.
         view: (view) => {
@@ -1019,8 +994,21 @@ export const TaskItem = TipTapTaskItem.extend({
             setTimeout(leave, 50)
           }
           document.addEventListener('visibilitychange', hidden)
+          // A highlight leaves the text node whole, which an IME is writing into.
+          const mark = () => {
+            const words = typedWords.getState(view.state)!.words
+            if (!words) return void CSS.highlights.delete('typed-words')
+            const from = view.domAtPos(words.from)
+            const to = view.domAtPos(words.to)
+            const range = new Range()
+            range.setStart(from.node, from.offset)
+            range.setEnd(to.node, to.offset)
+            CSS.highlights.set('typed-words', new Highlight(range))
+          }
           return {
+            update: mark,
             destroy: () => {
+              CSS.highlights.delete('typed-words')
               document.removeEventListener('visibilitychange', hidden)
               leave()
             },

@@ -265,7 +265,8 @@ html[data-look="organic"] :is(.due-chip, .person-chip) {
   padding-inline: 0.65rem;
 }
 html[data-look="organic"] .editor-body .due-chip[data-overdue] { border-color: var(--accent-ink); }
-html[data-look="organic"] .editor-body :is(.typed-words, .line-meta > .due-chip[data-typed]) { background: color-mix(in oklab, var(--note) 40%, transparent); color: var(--ink); border-radius: 12px 8px 14px 9px; }
+html[data-look="organic"] ::highlight(typed-words) { background-color: color-mix(in oklab, var(--note) 40%, transparent); color: var(--ink); }
+html[data-look="organic"] .editor-body .line-meta > .due-chip[data-typed] { background: color-mix(in oklab, var(--note) 40%, transparent); color: var(--ink); border-radius: 12px 8px 14px 9px; }
 
 /* A tick is drawn in the note's color, and a ticked task grows a leaf. */
 html[data-look="organic"] :is(input[type="checkbox"], .task-box) {

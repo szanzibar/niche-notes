@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from '@playwright/test'
-import { newNote, settle, shareWith, signIn, test, uid } from './helpers'
+import { newNote, settle, shareWith, signIn, test, typedWords, uid } from './helpers'
 
 // The basic editing that must always work, in task lists, on a phone with touch and at desktop width.
 // A test marked test.fail() fails on today's code. Fix the editor, then remove its mark.
@@ -269,14 +269,14 @@ for (const width of widths) {
       const page = await open(browser, width, 'Milk')
       await page.keyboard.press('Enter')
       await page.keyboard.type('buy coffee tomorrow')
-      await expect(page.locator('.typed-words')).toHaveText('tomorrow')
+      await typedWords(page).toBe('tomorrow')
       expect(await caret(page)).toEqual(['Milk', 'buy coffee tomorrow' + mark])
       const day = new Date()
       day.setDate(day.getDate() + 1)
       const month = String(day.getMonth() + 1).padStart(2, '0')
       const due = `${day.getFullYear()}-${month}-${String(day.getDate()).padStart(2, '0')}`
       await page.keyboard.press('ArrowUp')
-      await expect(page.locator('.typed-words')).toHaveCount(0)
+      await typedWords(page).toBe('')
       expect(await outline(page)).toEqual(['Milk', 'buy coffee'])
       await expect(body(page).locator('li[data-due]')).toHaveAttribute('data-due', due)
     })

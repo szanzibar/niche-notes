@@ -15,6 +15,10 @@ export const test = base.extend<{ closeWindows: void }>({
 // suite for the Mac app, which has neither.
 export const phoneOnly = () => test.skip(test.info().project.use.browserName === 'webkit', 'a flow of the phone alone')
 
+// The words marked as a date, which the page paints with a CSS highlight.
+export const typedWords = (page: Page) =>
+  expect.poll(() => page.evaluate(() => [...(CSS.highlights.get('typed-words') ?? [])].map((range) => range.toString()).join('')))
+
 export const uid = () => Math.random().toString(36).slice(2, 8)
 
 // Home and End scroll the page on a Mac in Safari's engine, and ⌘ with an arrow moves the cursor in every engine there.

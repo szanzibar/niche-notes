@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { describeRule, formatRule, nextDue, onRule, parseDay, parseRule, ruleOn, typedDates, withTyped } from '../src/components/dates'
-import { lineEnd, lineStart, newNote, phoneOnly, row, settle, signIn, test, uid } from './helpers'
+import { lineEnd, lineStart, newNote, phoneOnly, row, settle, signIn, test, typedWords, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const line = (page: Page, text: string) =>
@@ -395,21 +395,20 @@ test('words typed as a date turn into the date of their line once it is left', a
   await newNote(page, 'Chores', 'Milk')
   await tool(page, 'Task list').click()
   await page.keyboard.press('Enter')
-  const typed = page.locator('.typed-words')
 
   // Marked while the cursor stays on the line, with the date they make on the chip.
   await page.keyboard.type('buy coffee tomorrow')
-  await expect(typed).toHaveText('tomorrow')
+  await typedWords(page).toBe('tomorrow')
   await expect(chip(page, 'buy coffee tomorrow')).toHaveAttribute('data-label', 'Tomorrow ✕')
   await expect(line(page, 'buy coffee tomorrow')).not.toHaveAttribute('data-due')
   await page.keyboard.press('Enter')
   await expect(line(page, 'buy coffee')).toHaveAttribute('data-due', inDays(1))
   await expect(chip(page, 'buy coffee')).toHaveAttribute('data-label', 'Tomorrow')
-  await expect(typed).toHaveCount(0)
+  await typedWords(page).toBe('')
 
   // A repeat and a time, read when the cursor goes to another line.
   await page.keyboard.type('brush teeth every day at 9:00')
-  await expect(typed).toHaveText('every day at 9:00')
+  await typedWords(page).toBe('every day at 9:00')
   await expect(chip(page, 'brush teeth every day at 9:00')).toHaveAttribute('data-label', /^↻ (Today|Tomorrow) 9:00 AM ✕$/)
   await page.locator('.editor-body p').getByText('Milk', { exact: true }).click()
   await expect(line(page, 'brush teeth')).toHaveAttribute('data-repeat', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU')
@@ -426,7 +425,7 @@ test('words typed as a date turn into the date of their line once it is left', a
   // Typed first, the words stay marked while the line is nothing but a date, as the rest of it may follow. Left
   // that way, it is a line about that day, not a task for it.
   await page.keyboard.type('Friday at 7')
-  await expect(typed).toHaveText('Friday at 7')
+  await typedWords(page).toBe('Friday at 7')
   await page.keyboard.press('Enter')
   await expect(line(page, 'Friday at 7')).not.toHaveAttribute('data-due')
 })
@@ -435,26 +434,25 @@ test('the chip or Escape keeps typed words as words, and Undo brings them back',
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Dinner', 'Sunday roast')
   await tool(page, 'Task list').click()
-  const typed = page.locator('.typed-words')
   // A line made into a checkbox line wasn't typed as one.
-  await expect(typed).toHaveCount(0)
+  await typedWords(page).toBe('')
   await page.keyboard.press('Enter')
 
   await page.keyboard.type('Monday pasta')
-  await expect(typed).toHaveText('Monday')
+  await typedWords(page).toBe('Monday')
   await chip(page, 'Monday pasta').click()
-  await expect(typed).toHaveCount(0)
+  await typedWords(page).toBe('')
   await expect(chip(page, 'Monday pasta')).toHaveCount(0)
   // More words on a line that names a day leave the day alone.
   await page.keyboard.type(' bake')
-  await expect(typed).toHaveCount(0)
+  await typedWords(page).toBe('')
   await page.keyboard.press('Enter')
   await expect(line(page, 'Monday pasta bake')).not.toHaveAttribute('data-due')
 
   await page.keyboard.type('Tuesday tacos')
-  await expect(typed).toHaveText('Tuesday')
+  await typedWords(page).toBe('Tuesday')
   await page.keyboard.press('Escape')
-  await expect(typed).toHaveCount(0)
+  await typedWords(page).toBe('')
   await page.keyboard.press('Enter')
   await expect(line(page, 'Tuesday tacos')).not.toHaveAttribute('data-due')
 
@@ -464,7 +462,7 @@ test('the chip or Escape keeps typed words as words, and Undo brings them back',
   await expect(line(page, 'thaw fish')).toHaveAttribute('data-due', inDays(0))
   await page.keyboard.press('ControlOrMeta+z')
   await expect(line(page, 'thaw fish today')).not.toHaveAttribute('data-due')
-  await expect(typed).toHaveCount(0)
+  await typedWords(page).toBe('')
   await page.keyboard.press('Enter')
   await expect(line(page, 'thaw fish today')).not.toHaveAttribute('data-due')
 })
@@ -475,7 +473,7 @@ test('typed words turn into the date when the note closes or the app goes to the
   await tool(page, 'Task list').click()
   await page.keyboard.press('Enter')
   await page.keyboard.type('water plants tomorrow')
-  await expect(page.locator('.typed-words')).toHaveText('tomorrow')
+  await typedWords(page).toBe('tomorrow')
   await page.goBack()
   await expect(page).toHaveURL(/\/$/)
   await row(page, 'Garden').click()
@@ -985,11 +983,10 @@ test('typing until sets the end date with a repeat, and elsewhere it is plain te
   await newNote(page, 'Health', 'Milk')
   await tool(page, 'Task list').click()
   await page.keyboard.press('Enter')
-  const typed = page.locator('.typed-words')
 
   // Repeat and end date together.
   await page.keyboard.type('take pills every day until tomorrow')
-  await expect(typed).toHaveText('every day until tomorrow')
+  await typedWords(page).toBe('every day until tomorrow')
   await page.keyboard.press('Enter')
   await expect(line(page, 'take pills')).toHaveAttribute('data-due', inDays(0))
   await expect(line(page, 'take pills')).toHaveAttribute(
@@ -999,7 +996,7 @@ test('typing until sets the end date with a repeat, and elsewhere it is plain te
 
   // Until outside a repeat is plain text, so the day after it dates the line.
   await page.keyboard.type('wait until tomorrow')
-  await expect(typed).toHaveText('tomorrow')
+  await typedWords(page).toBe('tomorrow')
   await page.keyboard.press('Enter')
   await expect(line(page, 'wait until')).toHaveAttribute('data-due', inDays(1))
 })
@@ -1058,7 +1055,7 @@ test('a dated line keeps its date beside its own text when a longer line is nest
   expect(Math.abs(date.y - end.y)).toBeLessThan(10)
 })
 
-test('composing a date keyword mid-line waits for composition to end before wrapping it inline', async ({ browser }) => {
+test('composing a date keyword mid-line marks it without splitting the paragraph', async ({ browser }) => {
   phoneOnly()
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Chores', 'Top')
@@ -1078,12 +1075,12 @@ test('composing a date keyword mid-line waits for composition to end before wrap
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Input.imeSetComposition', { text: 'tomorrow', selectionStart: 8, selectionEnd: 8 })
   await expect(chip(page, 'create tomorrow task')).toHaveAttribute('data-label', '↻ Tomorrow ✕')
-  // No inline span splits the paragraph while the keyboard is still composing.
-  await expect(p.locator('.typed-words')).toHaveCount(0)
+  await typedWords(page).toBe('tomorrow')
+  await expect(p.locator('*')).toHaveCount(0)
 
   await cdp.send('Input.imeSetComposition', { text: "tomorrow's", selectionStart: 10, selectionEnd: 10 })
   await cdp.send('Input.insertText', { text: "tomorrow's" })
   await expect(p).toHaveText("create tomorrow's task")
-  await expect(p.locator('.typed-words')).toHaveCount(0)
+  await typedWords(page).toBe('')
   await expect(chip(page, "create tomorrow's task")).toHaveAttribute('data-label', '↻ Today')
 })
