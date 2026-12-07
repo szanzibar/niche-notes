@@ -40,7 +40,6 @@ html[data-look="retro"] {
   --tick: 7px;
   --tick-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 1 7 6' shape-rendering='crispEdges'%3E%3Cpath d='M6 1h1v1h-1zM5 2h2v1h-2zM0 3h1v1h-1zM4 3h2v1h-2zM0 4h2v1h-2zM3 4h2v1h-2zM1 5h3v1h-3zM2 6h1v1h-1z'/%3E%3C/svg%3E");
   --tick-mask: var(--tick-url) calc(50% + 1px) calc(50% + 0.5px) / var(--tick) calc(var(--tick) * 6 / 7) no-repeat;
-  --task-tick: var(--tick-url) center / 14px 12px no-repeat;
 
   /* The app's own tokens, so what the app already paints with them lands on the face and the field. */
   --ink: light-dark(#000000, #ecebe4);
@@ -66,20 +65,31 @@ html[data-look="retro"] {
   --bullet: square;
   --quote-width: 2px;
   --quote-ink: var(--ring);
-  --rule-style: groove;
-  --rule-ink: var(--line);
+  --rule-width: 1px;
+  --rule-ink: var(--sh);
+  --rule-bottom: 1px solid var(--hi);
   --code-bg: var(--face);
   --code-border: 1px solid var(--line);
   --pre-border: 1px solid var(--line);
   --code-shadow: inset 1px 1px var(--hi);
   --cell-border: 1px solid var(--line);
+  --box-size: var(--box);
+  --box-top: 0.45rem;
+  --box-gap: 0;
   --box-border: 0;
   --box-radius: 2px;
   --box-shadow: inset 0 0 0 1px var(--ring), inset 2px 2px var(--sh);
   --box-checked: transparent;
   --tick-ink: var(--ink);
-  --grip-stroke: 4;
-  --grip-cap: square;
+  --grip-svg: none;
+  --grip-art: block;
+  --grip-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 2h4v4H4zm12 0h4v4h-4zM4 8h4v4H4zm12 0h4v4h-4zM4 14h4v4H4zm12 0h4v4h-4z'/></svg>");
+  --fold-svg: none;
+  --fold-art: block;
+  --fold-border: 1px solid var(--line);
+  --fold-open: linear-gradient(var(--ink), var(--ink)) center / 5px 1px no-repeat, var(--field);
+  --fold-shut: linear-gradient(var(--ink), var(--ink)) center / 5px 1px no-repeat, linear-gradient(var(--ink), var(--ink)) center / 1px 5px no-repeat, var(--field);
+  --selection-ink: var(--on-sel);
   --chip-border: 1px solid var(--line);
   --chip-shadow: inset 1px 1px var(--hi);
   --overdue-ink: var(--red);
@@ -98,6 +108,9 @@ html[data-look="retro"] {
     --bar: 44px;
     --box: 22px;
     --tick: 14px;
+    --fold-size: 15px;
+    --fold-open: linear-gradient(var(--ink), var(--ink)) center / 7px 2px no-repeat, var(--field);
+    --fold-shut: linear-gradient(var(--ink), var(--ink)) center / 7px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) center / 2px 7px no-repeat, var(--field);
   }
 }
 

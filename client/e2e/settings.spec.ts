@@ -212,14 +212,14 @@ test('density changes the rows and text under Retro 95, whose sizes are pixels',
   await expect.poll(height).toBeGreaterThan(normal)
 })
 
-test("Retro 95 draws a list line's grip as squares and the handle beside other lines at 12 pixels, in boxes that stay as big to grab", async ({ browser }) => {
+test("Retro 95 draws a list line's grip and the handle beside other lines at its text's size, in boxes that stay as big to grab", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Groceries', 'Plain words\n[] Milk')
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Retro 95' }).click()
   await page.getByRole('button', { name: 'Close' }).click()
   const grip = page.locator('.editor-body .line-grip').first()
-  await expect.poll(() => grip.locator('path').evaluate((el) => getComputedStyle(el).strokeLinecap)).toBe('square')
+  await expect.poll(() => grip.evaluate((el) => getComputedStyle(el, '::before').width)).toBe('12px')
   expect((await grip.boundingBox())!.width).toBeGreaterThanOrEqual(24)
   await page.locator('.editor-body p').getByText('Plain words').hover()
   const handle = page.locator('.drag-handle')

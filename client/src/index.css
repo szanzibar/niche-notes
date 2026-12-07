@@ -75,7 +75,7 @@ body {
 .editor-body ul[data-type="taskList"] { list-style: none; padding-left: 0; }
 /* The date, person and count stay outside the text and anchor onto an empty gap after its last word. */
 .editor-body ul[data-type="taskList"] > li { display: flex; gap: 0.6rem; align-items: flex-start; position: relative; }
-.editor-body ul[data-type="taskList"] > li > label { flex: 0 0 auto; height: 1lh; margin-bottom: 0.3rem; display: flex; align-items: center; }
+.editor-body ul[data-type="taskList"] > li > label { flex: 0 0 auto; height: 1lh; margin-bottom: var(--box-gap, 0.3rem); display: flex; align-items: flex-start; }
 .editor-body ul[data-type="taskList"] > li > div { flex: 1 1 auto; min-width: 0; }
 .editor-body ul[data-type="taskList"] > li > .line-meta { position: absolute; position-anchor: var(--meta-anchor); left: anchor(left); top: anchor(top); height: 1lh; margin-left: 8px; display: flex; align-items: center; gap: 0.4rem; pointer-events: none; }
 .editor-body ul[data-type="taskList"] > li > .line-meta:empty { display: none; }
@@ -85,7 +85,7 @@ body {
 }
 .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p { text-decoration: line-through var(--strike-width, auto) var(--strike-ink, currentcolor); color: var(--ink-muted); }
 .due-chip, .person-chip, .key-chip { border: 2px solid var(--border); padding: 0 0.3rem; font-size: 0.8rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
-.editor-body :is(.due-chip, .person-chip) { flex: none; cursor: pointer; user-select: none; pointer-events: auto; border: var(--chip-border, 2px solid var(--border)); border-radius: var(--chip-radius, 0); box-shadow: var(--chip-shadow, none); }
+.editor-body :is(.due-chip, .person-chip) { flex: none; cursor: pointer; user-select: none; pointer-events: auto; border: var(--chip-border, 2px solid var(--border)); border-radius: var(--chip-radius, 0); box-shadow: var(--chip-shadow, none); padding-inline: var(--chip-pad, 0.3rem); }
 /* Shortcuts show while Ctrl or ⌘ is held. A chip hangs under its control in the header, and the box lists the rest. */
 .key-chip { display: none; position: absolute; z-index: 10; top: calc(100% + 4px); right: 0; background: var(--surface); color: var(--ink); font-family: inherit; pointer-events: none; }
 /* The search field's chip hangs from its left edge. */
@@ -101,11 +101,11 @@ body {
 .editor-body li[data-checked="true"] > .line-meta > :is(.due-chip, .person-chip) { color: var(--ink-muted); border-color: var(--ink-muted); }
 /* Words typed as a date and the date they are about to become wear the same fill, so one reads as the other. */
 ::highlight(typed-words) { background-color: var(--typed-bg, var(--accent)); color: var(--typed-ink, var(--on-accent)); }
-.editor-body .line-meta > .due-chip[data-typed] { background: var(--typed-bg, var(--accent)); color: var(--typed-ink, var(--on-accent)); border-color: var(--typed-border, var(--border)); }
+.editor-body .line-meta > .due-chip[data-typed] { background: var(--typed-bg, var(--accent)); color: var(--typed-ink, var(--on-accent)); border-color: var(--typed-border, var(--border)); border-radius: var(--typed-radius, var(--chip-radius, 0)); }
 /* The editor draws its own box, since Android keyboards trip over a native one, and the Due list's looks the same. */
-.task-box { display: inline-block; flex: none; width: 1.15rem; height: 1.15rem; border: var(--box-border, 2px solid var(--border)); border-radius: var(--box-radius, 0); box-shadow: var(--box-shadow, none); }
+.task-box { display: inline-block; flex: none; width: var(--box-size, 1.15rem); height: var(--box-size, 1.15rem); margin-top: var(--box-top, calc((1lh - var(--box-size, 1.15rem)) / 2)); border: var(--box-border, 2px solid var(--border)); border-radius: var(--box-radius, 0); box-shadow: var(--box-shadow, none); }
 .task-box[aria-checked="true"] { background: var(--box-checked, var(--accent)); }
-.task-box[aria-checked="true"]::before { content: ""; display: block; height: 100%; background: var(--tick-ink, var(--on-accent)); mask: var(--tick-mask); -webkit-mask: var(--tick-mask); }
+.task-box[aria-checked="true"]::before { content: ""; display: block; margin: calc(var(--tick-bleed, 0px) * -1); height: calc(100% + var(--tick-bleed, 0px) * 2); background: var(--tick-ink, var(--on-accent)); mask: var(--tick-mask); -webkit-mask: var(--tick-mask); }
 html:not([data-look]) input[type="checkbox"] { appearance: none; flex: none; width: 1.15rem; height: 1.15rem; margin: 0; border: 2px solid var(--border); background: transparent; }
 html:not([data-look]) input[type="checkbox"]:checked { background: var(--accent); }
 html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; display: block; height: 100%; background: var(--on-accent); mask: var(--tick-mask); -webkit-mask: var(--tick-mask); }
@@ -114,7 +114,8 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
    for the lines the selection is on. The floating handle covers everything else. */
 .editor-body li { position: relative; }
 .line-grip { position: absolute; top: 0; left: -1.5rem; width: 1.5rem; height: 1.6em; display: flex; align-items: center; justify-content: center; color: var(--ink-muted); cursor: grab; opacity: 0; user-select: none; }
-.line-grip svg { width: 1.25rem; height: 1.25rem; stroke-width: var(--grip-stroke, 2.2); stroke-linecap: var(--grip-cap, round); }
+.line-grip svg { display: var(--grip-svg, block); width: 1.25rem; height: 1.25rem; }
+.line-grip::before { content: ""; display: var(--grip-art, none); flex: none; width: 12px; height: 12px; background: currentColor; mask: var(--grip-mask); -webkit-mask: var(--grip-mask); }
 .line-grip:hover { color: var(--accent-ink); }
 @media (hover: hover) {
   .editor-body li:hover:not(:has(li:hover)) > :is(.line-grip, .line-fold), .editor-body li:hover:not(:has(li:hover)) > div > :is(.line-grip, .line-fold) { opacity: 1; }
@@ -124,7 +125,9 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
 /* A line's chevron sits left of its grip, over the part of the margin a finger's grip reaches into, so a thumb that
    misses a checkbox still lands on the grip. A folded line always shows its chevron. */
 .line-fold { position: absolute; top: 0; left: -2.75rem; z-index: 1; width: 1.25rem; height: 1.6em; display: flex; align-items: center; justify-content: center; color: var(--ink); cursor: pointer; opacity: 0; user-select: none; }
-.line-fold svg { width: 1rem; height: 1rem; }
+.line-fold svg { display: var(--fold-svg, block); width: 1rem; height: 1rem; }
+.line-fold::before { content: ""; display: var(--fold-art, none); flex: none; box-sizing: border-box; width: var(--fold-size, 9px); height: var(--fold-size, 9px); border: var(--fold-border, 0); background: var(--fold-open); }
+.line-fold[aria-expanded="false"]::before { background: var(--fold-shut); }
 .line-fold:hover { color: var(--accent-ink); }
 .editor-body :is(ul:not([data-type="taskList"]), ol) > li > .line-fold { left: calc(-1.5rem - 2.75rem); }
 .editor-body li[data-folded] > .line-fold, .editor-body li[data-folded] > div > .line-fold { opacity: 1; }
@@ -153,9 +156,9 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
   /* A thumb that lands beside a box, short of its line's text, still ticks it. */
   .editor-body ul[data-type="taskList"] > li > label::before { content: ''; position: absolute; top: 0; left: 0; width: calc(1.15rem + 0.6rem); height: 1lh; }
 }
-.editor-body hr { border-top: var(--rule-width, 2px) var(--rule-style, solid) var(--rule-ink, var(--border)); margin: 1rem 0; }
-.editor-body hr.ProseMirror-selectednode { border-color: var(--accent-ink); }
-.editor-body blockquote { border-left: var(--quote-width, 4px) solid var(--quote-ink, var(--accent-ink)); padding-left: 1rem; color: var(--ink-muted); }
+.editor-body hr { height: var(--rule-height, 0); border-top: var(--rule-width, 2px) solid var(--rule-ink, var(--border)); border-bottom: var(--rule-bottom, 0); margin: 1rem 0; background: var(--rule-bg, none); mask: var(--rule-mask, none); -webkit-mask: var(--rule-mask, none); }
+.editor-body hr.ProseMirror-selectednode { border-color: var(--accent-ink); background: var(--rule-selected-bg, none); }
+.editor-body blockquote { border-left: var(--quote-width, 4px) solid var(--quote-ink, var(--accent-ink)); border-radius: var(--quote-radius, 0); background: var(--quote-bar, none); padding-left: 1rem; color: var(--ink-muted); }
 .editor-body code { background: var(--code-bg, var(--sunken)); border: var(--code-border, 1px solid var(--ink-muted)); border-radius: var(--code-radius, 0); box-shadow: var(--code-shadow, none); padding: 0 0.25rem; font-family: ui-monospace, monospace; font-size: 0.9em; }
 .editor-body pre { background: var(--code-bg, var(--sunken)); border: var(--pre-border, 2px solid var(--border)); border-radius: var(--code-radius, 0); box-shadow: var(--code-shadow, none); padding: 0.75rem 1rem; overflow-x: auto; line-height: 1.45; }
 .editor-body pre code { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
@@ -175,6 +178,7 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
 [data-finding] { scroll-padding-top: 4.5rem; }
 [data-finding] .editor-body { padding-top: 4.5rem; }
 .editor-body ::selection, input::selection { background: var(--selection-bg, color-mix(in srgb, var(--accent) 35%, var(--bg))); }
+@container style(--selection-ink) { .editor-body ::selection { color: var(--selection-ink); } }
 .editor-body, input { caret-color: var(--caret, var(--accent-ink)); }
 .editor-body a { color: var(--link, var(--accent-ink)); text-decoration: underline var(--link-underline, solid); }
 .editor-body p.is-editor-empty:first-child::before {

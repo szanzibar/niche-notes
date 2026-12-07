@@ -573,7 +573,7 @@ export const LineGrips = Extension.create({
       el.className = 'line-grip'
       el.contentEditable = 'false'
       el.draggable = true
-      el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="${GRIP}"/></svg>`
+      el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="${GRIP}"/></svg>`
       // The grip sits at the start of its line's content.
       const line = () => {
         const pos = getPos()
