@@ -81,8 +81,7 @@ body {
 .editor-body ul[data-type="taskList"] > li:has(> .task-count) > div > p:first-of-type { padding-right: 3rem; }
 .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p { text-decoration: line-through; color: var(--ink-muted); }
 /* A checked line hides once every line under it is checked too, and not while it or one of them lingers.
-   It folds away rather than vanishing, so the lines below slide up. Only hiding waits for display, since a line
-   that turns into a grid would otherwise show its nested lines beside its text for half the transition. */
+   It folds away rather than vanishing, so the lines below slide up. */
 .editor-body li { interpolate-size: allow-keywords; transition: height 0.2s, opacity 0.2s, display 0.2s; }
 [data-hide-checked] .editor-body li[data-checked="true"]:not([data-lingering]):not(:has(li[data-checked="false"], [data-lingering])) { display: none; height: 0; opacity: 0; overflow: hidden; transition-behavior: allow-discrete; }
 .due-chip, .person-chip, .key-chip { border: 2px solid var(--border); padding: 0 0.3rem; font-size: 0.8rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
@@ -96,7 +95,7 @@ body {
 [data-keys] .key-box { display: flex; }
 .key-box .key-chip { position: static; }
 .editor-body :is(.due-chip, .person-chip, .task-count)::after { content: attr(data-label); }
-/* The count sits on the chips' text line without their border, and a tap on it lands on the line. */
+/* The count sits on the text's first row without the chips' border, and a tap on it lands in the text. */
 .editor-body .task-count { margin-top: 0.3rem; font-size: 0.8rem; font-weight: 700; line-height: 1.4; color: var(--ink-muted); white-space: nowrap; pointer-events: none; }
 .editor-body .due-chip[data-overdue] { color: var(--accent-ink); border-color: var(--accent-ink); }
 .editor-body li[data-checked="true"] > .line-meta > :is(.due-chip, .person-chip) { color: var(--ink-muted); border-color: var(--ink-muted); }

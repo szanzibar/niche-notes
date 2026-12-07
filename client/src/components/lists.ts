@@ -763,14 +763,13 @@ export const TaskItem = TipTapTaskItem.extend({
         else delete li.dataset.length
       }
       measure(props.node.firstChild!.textContent)
-      // The date and person sit above the line's text, and the count after its first row, outside its editable content. Their words come from CSS, since
-      // Android keyboards read real text near the line. A tap on the date or the person opens its box, and the cursor
-      // and the keyboard stay where they were.
+      // The date, person and count sit outside the line's text, so the caret never meets them. Their words come from
+      // CSS, since Android keyboards read real text near the line. A tap on the date or the person opens its box, and
+      // the cursor and the keyboard stay where they were.
       const meta = document.createElement('span')
       meta.className = 'line-meta'
       meta.contentEditable = 'false'
       view.contentDOM!.before(meta)
-      // The count stays at the right end of the line's first row.
       const count = document.createElement('span')
       count.className = 'task-count'
       count.contentEditable = 'false'
@@ -811,25 +810,6 @@ export const TaskItem = TipTapTaskItem.extend({
         editor.view.dom.dispatchEvent(new Event(chip.classList.contains('person-chip') ? 'assign' : 'due-date'))
       })
       view.stopEvent = (e) => meta.contains(e.target as Element)
-      // A press beside the line's text, such as after its count or below the text, lands on the line itself, where
-      // the browser and the editor would put the cursor on the line below first. It goes to the nearest spot in the
-      // text instead.
-      li.addEventListener('mousedown', (e) => {
-        if (e.target !== li || e.button !== 0 || !editor.isEditable) return
-        e.preventDefault()
-        e.stopPropagation()
-        const p = li.querySelector(':scope > div > p')!
-        const text = p.getBoundingClientRect()
-        const row = parseFloat(getComputedStyle(p).lineHeight) / 2
-        const within = (at: number, min: number, max: number) => Math.min(Math.max(at, min), max)
-        const at = editor.view.posAtCoords({
-          left: within(e.clientX, text.left + 1, text.right - 1),
-          top: within(e.clientY, text.top + row, text.bottom - row),
-        })
-        if (!at) return
-        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(at.pos))))
-        editor.view.focus()
-      })
       // A line checked here or on another device lingers until the note is still. Lines checked before the
       // note opened don't.
       const update = view.update!

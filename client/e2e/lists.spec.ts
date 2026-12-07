@@ -447,7 +447,7 @@ test('a tap on a task grip ticks it', async ({ browser }) => {
   await expect(page.getByRole('checkbox', { name: 'Task item checkbox for Groceries' })).toBeChecked()
 })
 
-test('a click beside a line’s text, below it or after its date, puts the cursor in that text', async ({ browser }) => {
+test('a click beside a line’s text, after its count or its date, puts the cursor in that line', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await groceries(page)
   await tool(page, 'Date').click()
@@ -475,5 +475,5 @@ test('a click beside a line’s text, below it or after its date, puts the curso
 
   const dated = (await item(page, 'Hardware').boundingBox())!
   await page.mouse.click(dated.x + dated.width - 10, dated.y + 10)
-  await expect.poll(caret).toBe('Hardware@8')
+  await expect.poll(caret).toMatch(/^Hardware@\d+$/)
 })

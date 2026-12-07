@@ -116,6 +116,26 @@ for (const width of widths) {
       expect(await caret(page)).toEqual(['Above', long + mark, 'Below'])
     })
 
+    test('a tap beside a task’s box or under it puts the caret in that task', async ({ browser }) => {
+      const long = 'lorem ipsum dolor sit amet '.repeat(width < 600 ? 7 : 20) + 'end'
+      const page = await open(browser, width, 'Above', long)
+      await page.keyboard.press('Enter')
+      await page.keyboard.insertText('Below')
+      const li = body(page).locator('li').filter({ hasText: 'lorem' })
+      const box = (await li.locator('> label').boundingBox())!
+      const text = (await li.locator('> div').boundingBox())!
+      const line = (await li.boundingBox())!
+      // A phone's box reaches the text, so only a desktop has a gap beside it.
+      const gap = width < 600 ? [] : [[(box.x + box.width + text.x) / 2, box.y + box.height / 2]]
+      for (const [x, y] of [...gap, [box.x + box.width / 2, line.y + line.height - 4]]) {
+        expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [x, y])).toBe('LI')
+        await tap(page, x, y)
+        const [above, at, below] = await caret(page)
+        expect([above, below]).toEqual(['Above', 'Below'])
+        expect(at).toContain(mark)
+      }
+    })
+
     test('Enter in the middle of a task splits it there', async ({ browser }) => {
       const page = await open(browser, width, 'AlphaBeta')
       await tapLine(page, 'AlphaBeta')
