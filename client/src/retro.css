@@ -501,7 +501,7 @@ html[data-look="retro"] :is(.due-chip, .person-chip, .key-chip) {
 }
 html[data-look="retro"] .editor-body .due-chip[data-overdue] { color: var(--red); border-color: var(--red); }
 html[data-look="retro"] .editor-body .typed-words,
-html[data-look="retro"] .editor-body li > div > .due-chip[data-typed] { background: var(--sel); color: var(--on-sel); border-color: var(--sh); }
+html[data-look="retro"] .editor-body .line-meta > .due-chip[data-typed] { background: var(--sel); color: var(--on-sel); border-color: var(--sh); }
 
 /* ---- Menus and boxes ---- */
 

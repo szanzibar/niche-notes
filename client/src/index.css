@@ -70,27 +70,21 @@ body {
 .editor-body ol { list-style: decimal; padding-left: 1.5rem; }
 .editor-body li > p { margin: 0; }
 .editor-body ul[data-type="taskList"] { list-style: none; padding-left: 0; }
-.editor-body ul[data-type="taskList"] > li { display: flex; gap: 0.6rem; align-items: flex-start; }
-.editor-body ul[data-type="taskList"] > li > label { flex: 0 0 auto; margin-top: 0.3rem; }
-.editor-body ul[data-type="taskList"] > li > div { flex: 1 1 auto; min-width: 0; }
+/* A line is its box, its text and its meta (the date, person and count) in one row, with nested lines under the text
+   and meta. A long text wraps in its own column, and the meta follows a short one. */
+.editor-body ul[data-type="taskList"] > li { display: grid; grid-template-columns: auto minmax(0, max-content) auto 1fr; align-items: start; }
+.editor-body ul[data-type="taskList"] > li > label { grid-area: 1 / 1; margin: 0.3rem 0.6rem 0 0; }
+.editor-body ul[data-type="taskList"] > li > div { display: contents; }
+.editor-body ul[data-type="taskList"] > li > div > p:first-of-type { grid-area: 1 / 2; }
+.editor-body ul[data-type="taskList"] > li > div > :not(p:first-of-type, .line-grip) { grid-column: 2 / -1; }
+.editor-body ul[data-type="taskList"] > li > .line-meta { grid-area: 1 / 3; display: flex; align-items: flex-start; gap: 0.6rem; margin-left: 0.6rem; }
+.editor-body ul[data-type="taskList"] > li > .line-meta:empty { display: none; }
 .editor-body ul[data-type="taskList"] > li[data-checked="true"] > div > p { text-decoration: line-through; color: var(--ink-muted); }
 /* A checked line hides once every line under it is checked too, and not while it or one of them lingers.
    It folds away rather than vanishing, so the lines below slide up. Only hiding waits for display, since a line
    that turns into a grid would otherwise show its nested lines beside its text for half the transition. */
 .editor-body li { interpolate-size: allow-keywords; transition: height 0.2s, opacity 0.2s, display 0.2s; }
 [data-hide-checked] .editor-body li[data-checked="true"]:not([data-lingering]):not(:has(li[data-checked="false"], [data-lingering])) { display: none; height: 0; opacity: 0; overflow: hidden; transition-behavior: allow-discrete; }
-/* A checkbox line's date, person and then count follow its text. The words come from the label attribute. */
-/* Checkbox, text, date, person and count share the first row, and what is nested under the line goes below, so they
-   stay beside the line's own text however wide the nested lines are. */
-.editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) { display: grid; grid-template-columns: auto minmax(0, max-content) auto auto 1fr; gap: 0 0.6rem; }
-.editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > div { display: contents; }
-.editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > p:first-of-type { grid-area: 1 / 2; }
-.editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > :is(.due-chip, .person-chip) { grid-area: 1 / 3; }
-.editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed]) > div > .person-chip { grid-area: 1 / 4; }
-/* The count takes the first free cell after the date and person, so the checkbox claims its cell first. */
-.editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > label { grid-area: 1 / 1; }
-.editor-body ul[data-type="taskList"] > li[data-count] > div > .task-count { grid-row: 1; }
-.editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > :not(p:first-of-type, .line-grip, .due-chip, .person-chip, .task-count) { grid-column: 2 / -1; }
 .due-chip, .person-chip, .key-chip { border: 2px solid var(--border); padding: 0 0.3rem; font-size: 0.8rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
 .editor-body :is(.due-chip, .person-chip) { flex: none; margin-top: 0.15rem; cursor: pointer; user-select: none; }
 /* Shortcuts show while Ctrl or ⌘ is held. A chip hangs under its control in the header, and the box lists the rest. */
@@ -105,9 +99,9 @@ body {
 /* The count sits on the chips' text line without their border, and a tap on it lands on the line. */
 .editor-body .task-count { margin-top: calc(0.15rem + 2px); font-size: 0.8rem; font-weight: 700; line-height: 1.4; color: var(--ink-muted); white-space: nowrap; pointer-events: none; }
 .editor-body .due-chip[data-overdue] { color: var(--accent-ink); border-color: var(--accent-ink); }
-.editor-body li[data-checked="true"] > div > :is(.due-chip, .person-chip) { color: var(--ink-muted); border-color: var(--ink-muted); }
+.editor-body li[data-checked="true"] > .line-meta > :is(.due-chip, .person-chip) { color: var(--ink-muted); border-color: var(--ink-muted); }
 /* Words typed as a date and the date they are about to become wear the same fill, so one reads as the other. */
-.editor-body .typed-words, .editor-body li > div > .due-chip[data-typed] { background: var(--accent); color: var(--on-accent); border-color: var(--border); }
+.editor-body .typed-words, .editor-body .line-meta > .due-chip[data-typed] { background: var(--accent); color: var(--on-accent); border-color: var(--border); }
 /* The editor draws its own box, since Android keyboards trip over a native one, and the Due list's looks the same. */
 .task-box { display: inline-block; }
 html:not([data-look]) :is(.task-box, input[type="checkbox"]) { appearance: none; flex: none; width: 1.15rem; height: 1.15rem; margin: 0; border: 2px solid var(--border); background: var(--surface); }

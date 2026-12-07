@@ -5,7 +5,7 @@ import { lineEnd, lineStart, newNote, phoneOnly, row, settle, signIn, test, uid 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const line = (page: Page, text: string) =>
   page.locator('.editor-body li').filter({ has: page.locator('p').getByText(text, { exact: true }) })
-const chip = (page: Page, text: string) => line(page, text).locator('> div > .due-chip')
+const chip = (page: Page, text: string) => line(page, text).locator('> .line-meta > .due-chip')
 
 // The day the app writes, from the same clock.
 function inDays(days: number) {

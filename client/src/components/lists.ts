@@ -708,46 +708,6 @@ const keyOf = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase()
 
 const chipLabel = (due: string, repeat: string | null) => `${parseRule(repeat) ? '↻ ' : ''}${dueLabel(due)}`
 
-// A checkbox line's date, person and then count follow its own text, ahead of the lines nested under it, in that
-// order by `side`. Their words come from CSS, for the same reason as the label below. A tap on one acts on the end of
-// the line's text.
-function chip(
-  line: number,
-  node: Node,
-  side: number,
-  className: string,
-  label: string,
-  attrs: Record<string, string> = {},
-  tap?: (view: EditorView, end: number) => void,
-) {
-  return Decoration.widget(
-    line + 1 + node.firstChild!.nodeSize,
-    (view, getPos) => {
-      const el = document.createElement('span')
-      el.className = className
-      el.contentEditable = 'false'
-      el.dataset.label = label
-      for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value)
-      if (tap) {
-        // The cursor and the keyboard stay where they were.
-        el.addEventListener('mousedown', (e) => e.preventDefault())
-        el.addEventListener('click', () => {
-          const at = getPos()
-          if (view.editable && at != null) tap(view, at - 1)
-        })
-      }
-      return el
-    },
-    { side, key: `${className}:${label}:${Object.keys(attrs)}`, ignoreSelection: true, stopEvent: () => true },
-  )
-}
-
-// Opens the date or person box for the line whose text ends at `end`.
-const openBox = (event: string) => (view: EditorView, end: number) => {
-  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)))
-  view.dom.dispatchEvent(new Event(event))
-}
-
 export const TaskItem = TipTapTaskItem.extend({
   // A new line split from a dated one starts without a date.
   addAttributes() {
@@ -825,6 +785,47 @@ export const TaskItem = TipTapTaskItem.extend({
         else delete li.dataset.length
       }
       measure(props.node.firstChild!.textContent)
+      // The date, person and count sit after the line, outside its editable content. Their words come from CSS, since
+      // Android keyboards read real text near the line. A tap on the date or the person opens its box, and the cursor
+      // and the keyboard stay where they were.
+      const meta = document.createElement('span')
+      meta.className = 'line-meta'
+      meta.contentEditable = 'false'
+      li.append(meta)
+      let shown = ''
+      const drawMeta = (decorations: readonly Decoration[]) => {
+        const spec = Object.assign({}, ...decorations.map((d) => d.spec))
+        if (JSON.stringify(spec) === shown) return
+        shown = JSON.stringify(spec)
+        const chip = (className: string, label: string) => {
+          const el = document.createElement('span')
+          el.className = className
+          el.dataset.label = label
+          return el
+        }
+        const chips: HTMLElement[] = []
+        if (spec.due) {
+          const due = chip('due-chip', spec.due)
+          if (spec.typed) due.dataset.typed = ''
+          else if (spec.late) due.dataset.overdue = ''
+          chips.push(due)
+        }
+        if (spec.person) chips.push(chip('person-chip', spec.person))
+        if (spec.count) chips.push(chip('task-count', spec.count))
+        meta.replaceChildren(...chips)
+      }
+      drawMeta(props.decorations)
+      meta.addEventListener('mousedown', (e) => e.preventDefault())
+      meta.addEventListener('click', (e) => {
+        const chip = (e.target as Element).closest('.due-chip, .person-chip')
+        const pos = getPos()
+        if (!chip || !editor.isEditable || pos == null) return
+        if (chip.hasAttribute('data-typed')) return void editor.view.dispatch(editor.state.tr.setMeta(typedWords, 'keep'))
+        const end = pos + editor.state.doc.nodeAt(pos)!.firstChild!.nodeSize
+        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, end)))
+        editor.view.dom.dispatchEvent(new Event(chip.classList.contains('person-chip') ? 'assign' : 'due-date'))
+      })
+      view.stopEvent = (e) => meta.contains(e.target as Element)
       // A press beside the line's text, such as after its count or below the text, lands on the line itself, where
       // the browser and the editor would put the cursor on the line below first. It goes to the nearest spot in the
       // text instead.
@@ -850,6 +851,7 @@ export const TaskItem = TipTapTaskItem.extend({
       view.update = (node, decorations, inner) => {
         const was = li.dataset.checked === 'true'
         if (!update(node, decorations, inner)) return false
+        drawMeta(decorations)
         measure(node.firstChild!.textContent)
         describe(node)
         if (node.attrs.checked !== was) li.toggleAttribute('data-lingering', node.attrs.checked)
@@ -871,7 +873,8 @@ export const TaskItem = TipTapTaskItem.extend({
       describe(props.node)
       // The editor would read these marks and the box's state as edits to the line.
       view.ignoreMutation = (m) =>
-        m.type === 'attributes' && (m.target === box || m.attributeName === 'data-lingering' || m.attributeName === 'data-length')
+        meta.contains(m.target) ||
+        (m.type === 'attributes' && (m.target === box || m.attributeName === 'data-lingering' || m.attributeName === 'data-length'))
       // A tick while typing moves the cursor to the end of the ticked line, so the note stays put, and a tick with
       // the keyboard down leaves it down: neither a press nor a touch on the box reaches the editor.
       label.addEventListener('mousedown', (e) => e.preventDefault())
@@ -999,12 +1002,7 @@ export const TaskItem = TipTapTaskItem.extend({
               return false
             },
           },
-          decorations: (state) => {
-            const { words, inline } = typedWords.getState(state)!
-            if (!words) return inline === DecorationSet.empty ? null : inline
-            const $from = state.doc.resolve(words.from)
-            return inline.add(state.doc, [Decoration.node($from.before(-1), $from.after(-1), { 'data-typed': '' })])
-          },
+          decorations: (state) => typedWords.getState(state)!.inline,
         },
         // The line may never be left, since the app or the note can close first.
         view: (view) => {
@@ -1029,27 +1027,26 @@ export const TaskItem = TipTapTaskItem.extend({
           }
         },
       }),
-      // The date opens the date box. While typed words wait to become the date, it shows the date they make, and a
-      // tap keeps the words. The count is how many of the tasks directly under the line are checked.
+      // What each line's date and count show, for its node view to draw. While typed words wait to become the date, it
+      // shows the date they make, and a tap keeps the words. The count is how many of the tasks directly under the line
+      // are checked.
       new Plugin({
         props: {
           decorations: (state) => {
             const words = typedWords.getState(state)!.words
             const typedLine = words && state.doc.resolve(words.from).before(-1)
-            const chips: Decoration[] = []
+            const metas: Decoration[] = []
             state.doc.descendants((node, pos) => {
               if (node.type.name !== 'taskItem') return
               const { due, repeat, checked } = node.attrs
+              const spec: Record<string, string> = {}
               if (pos === typedLine) {
                 const typed = withTyped(node.attrs, words!)
-                chips.push(
-                  chip(pos, node, 1, 'due-chip', `${chipLabel(typed.due, typed.repeat)} ✕`, { 'data-typed': '' }, (view) =>
-                    view.dispatch(view.state.tr.setMeta(typedWords, 'keep')),
-                  ),
-                )
+                spec.due = `${chipLabel(typed.due, typed.repeat)} ✕`
+                spec.typed = '1'
               } else if (due) {
-                const late: Record<string, string> = !checked && overdue(due) ? { 'data-overdue': '' } : {}
-                chips.push(chip(pos, node, 1, 'due-chip', chipLabel(due, repeat), late, openBox('due-date')))
+                spec.due = chipLabel(due, repeat)
+                if (!checked && overdue(due)) spec.late = '1'
               }
               let tasks = 0
               let done = 0
@@ -1060,14 +1057,10 @@ export const TaskItem = TipTapTaskItem.extend({
                   if (task.attrs.checked) done++
                 })
               })
-              if (tasks) {
-                chips.push(
-                  Decoration.node(pos, pos + node.nodeSize, { 'data-count': '' }),
-                  chip(pos, node, 3, 'task-count', `${done}/${tasks}`),
-                )
-              }
+              if (tasks) spec.count = `${done}/${tasks}`
+              if (Object.keys(spec).length) metas.push(Decoration.node(pos, pos + node.nodeSize, {}, spec))
             })
-            return DecorationSet.create(state.doc, chips)
+            return DecorationSet.create(state.doc, metas)
           },
         },
       }),
@@ -1145,7 +1138,7 @@ export const Assignees = (people: () => User[]) =>
               state.doc.descendants((node, pos) => {
                 const person = node.attrs.assignee && named.find((u) => u.id === node.attrs.assignee)
                 if (node.type.name === 'taskItem' && person) {
-                  found.push(chip(pos, node, 2, 'person-chip', person.name.split(' ')[0], {}, openBox('assign')))
+                  found.push(Decoration.node(pos, pos + node.nodeSize, {}, { person: person.name.split(' ')[0] }))
                 }
               })
               return DecorationSet.create(state.doc, found)

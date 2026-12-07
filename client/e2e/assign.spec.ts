@@ -4,7 +4,7 @@ import { display, lineEnd, newNote, row, settle, shareWith, signIn, test, uid } 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const line = (page: Page, text: string) =>
   page.locator('.editor-body li').filter({ has: page.locator('p').getByText(text, { exact: true }) })
-const person = (page: Page, text: string) => line(page, text).locator('> div > .person-chip')
+const person = (page: Page, text: string) => line(page, text).locator('> .line-meta > .person-chip')
 const due = (page: Page) => page.getByRole('button', { name: /^Due \(/ })
 // Who the server is to tell about each line's person, from every change the editor makes, since the server takes it off
 // again within seconds of telling them.

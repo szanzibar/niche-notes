@@ -265,7 +265,7 @@ html[data-look="organic"] :is(.due-chip, .person-chip) {
   padding-inline: 0.65rem;
 }
 html[data-look="organic"] .editor-body .due-chip[data-overdue] { border-color: var(--accent-ink); }
-html[data-look="organic"] .editor-body :is(.typed-words, li > div > .due-chip[data-typed]) { background: color-mix(in oklab, var(--note) 40%, transparent); color: var(--ink); border-radius: 12px 8px 14px 9px; }
+html[data-look="organic"] .editor-body :is(.typed-words, .line-meta > .due-chip[data-typed]) { background: color-mix(in oklab, var(--note) 40%, transparent); color: var(--ink); border-radius: 12px 8px 14px 9px; }
 
 /* A tick is drawn in the note's color, and a ticked task grows a leaf. */
 html[data-look="organic"] :is(input[type="checkbox"], .task-box) {
@@ -320,25 +320,6 @@ html[data-look="organic"] .editor-body ul[data-type="taskList"] > li[data-checke
     55% { text-decoration-color: var(--leaf); --leaf-k: 0; }
     to { --leaf-k: 1; }
   }
-}
-
-/* A line's date, person and count follow its text instead of sitting in grid columns, so the text keeps its width.
-   Nested lines go below, as blocks. */
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) {
-  display: block;
-  padding-left: calc(1.35rem + 0.6rem);
-  min-height: calc(0.3rem + 1.7em);
-}
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > label {
-  position: absolute;
-  top: 0;
-  left: 0;
-}
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > p:first-of-type { display: inline-block; }
-html[data-look="organic"] .editor-body ul[data-type="taskList"] > li:is([data-due], [data-typed], [data-assignee], [data-count]) > div > :is(.due-chip, .person-chip, .task-count) {
-  display: inline-block;
-  margin: 0 0 0 0.6rem;
-  vertical-align: 0.1em;
 }
 
 /* ---- Scrollbars ---- */
