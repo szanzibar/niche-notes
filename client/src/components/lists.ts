@@ -804,7 +804,7 @@ export const TaskItem = TipTapTaskItem.extend({
     if (!render) return null
     return (props) => {
       if (isFolded(props.decorations)) {
-        return { dom: Object.assign(document.createElement('li'), { hidden: true }), update: (_node, decorations) => isFolded(decorations) }
+        return { dom: Object.assign(document.createElement('li'), { hidden: true }), update: (node, decorations) => node.type === props.node.type && isFolded(decorations) }
       }
       const view = render(props)
       const li = view.dom as HTMLElement

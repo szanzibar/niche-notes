@@ -287,6 +287,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
   // Delete checked shows hidden checked lines on this device for a moment first, so you see what goes.
   const [clearing, setClearing] = useState(false)
   clearingRef.current = clearing
+  // The editor draws which lines hide from its state, so a change of mode redraws it.
   useEffect(() => {
     editor?.view.dispatch(editor.state.tr.setMeta('hideChecked', 'mode'))
   }, [editor, hiding, clearing])

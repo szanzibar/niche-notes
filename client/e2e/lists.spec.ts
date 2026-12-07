@@ -351,15 +351,11 @@ test('Delete checked shows hidden checked lines for a moment, then removes them 
   const lines = body(page).locator('li p')
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
-  await page.keyboard.press('Escape')
-  await body(page).getByText('Milk', { exact: true }).click()
-  await settle(page)
   await page.clock.fastForward(5000)
   await expect(body(page).locator('li p:visible')).toHaveText(['Milk'])
   // Undo merges edits made within half a second of each other (lib0 caches Date.now at load time).
   await page.waitForTimeout(600)
 
-  await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('button', { name: 'Delete checked' }).click()
   await expect(body(page).locator('li p:visible')).toHaveText(['Milk', 'Eggs', 'Bread'])
   await page.clock.fastForward(800)
