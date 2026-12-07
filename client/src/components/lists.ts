@@ -1,17 +1,18 @@
 import { TaskItem as TipTapTaskItem } from '@tiptap/extension-list'
-import { Fragment, type Node, type ResolvedPos } from '@tiptap/pm/model'
+import { NodeRangeSelection } from '@tiptap/extension-node-range'
+import { DOMSerializer, Fragment, type Node, type ResolvedPos } from '@tiptap/pm/model'
 import { type EditorState, NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
-import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
+import { Decoration, DecorationSet, type EditorView, type NodeViewConstructor } from '@tiptap/pm/view'
 import { Extension, type Editor } from '@tiptap/react'
 import { yUndoPluginKey, ySyncPluginKey } from '@tiptap/y-tiptap'
 import type * as Y from 'yjs'
 import { dismissAlerts, enableAlerts } from '../lib/alerts'
 import type { User } from '../lib/types'
 import { store } from '../sync/store'
-import { settings } from '../sync/tree'
+import { folds, settings } from '../sync/tree'
 import { describeRule, dueLabel, nextDue, overdue, parseDay, parseRule, type Typed, typedDates, withTyped } from './dates'
-import { GRIP } from './icons'
+import { CHEVRON_DOWN, CHEVRON_RIGHT, GRIP } from './icons'
 
 export type ListType = 'taskList' | 'bulletList' | 'orderedList'
 const ITEM: Record<ListType, string> = { taskList: 'taskItem', bulletList: 'listItem', orderedList: 'listItem' }
@@ -37,7 +38,7 @@ export function convertList(editor: Editor, depth: number, type: ListType) {
   const pos = $from.before(depth - 1)
   const { nodes } = editor.schema
   const items: Node[] = []
-  list.forEach((item) => items.push(nodes[ITEM[type]].create(null, item.content)))
+  list.forEach((item) => items.push(nodes[ITEM[type]].create(item.attrs.id ? { id: item.attrs.id } : null, item.content)))
   editor
     .chain()
     .focus()
@@ -137,7 +138,7 @@ export function outdentListItem(editor: Editor): boolean {
       if (trailingItems.length) content = appendBlock(content, innerList.type.create(null, trailingItems))
       for (const block of trailingOuterBlocks) content = appendBlock(content, block)
     }
-    return outerItemType.create(null, content)
+    return outerItemType.create(node.attrs.id ? { id: node.attrs.id } : null, content)
   })
 
   const fromOffset = state.selection.from - range.start
@@ -180,20 +181,35 @@ export const ListKeys = Extension.create({
         return outdentListItem(this.editor)
       }
       // Enter makes the line that comes next in view. At the end of a line with lines under it, that is a new first
-      // line under it, or a line after them all when none of them shows. An empty line leaves its list once only hidden
-      // lines follow it, as the last line does.
+      // line under it, or a line after them all when none of them shows. At the end of a folded heading, that is a
+      // line below its section. An empty line leaves its list once only hidden lines follow it, as the last line does.
       const enter = () => {
         const { state, view } = this.editor
         const { $from, empty } = state.selection
+        if (
+          empty &&
+          $from.depth === 1 &&
+          headingLevel($from.parent) &&
+          $from.parentOffset === $from.parent.content.size &&
+          foldedLines.getState(state)?.has($from.parent.attrs.id)
+        ) {
+          const range = hides(state.doc, $from.before(1))
+          if (range) {
+            const tr = state.tr.insert(range.to, state.schema.nodes.paragraph.create())
+            view.dispatch(tr.setSelection(TextSelection.create(tr.doc, range.to + 1)).scrollIntoView())
+            return true
+          }
+        }
         if (!empty || $from.depth < 2 || !isLine($from.node(-1)) || $from.index(-1) !== 0 || typedPerson.getState(state)?.at) {
           return leaveMixed()
         }
         const line = $from.node(-1)
         if ($from.parentOffset === $from.parent.content.size && hasNested(line)) {
+          const folded = foldedLines.getState(state)?.has(line.attrs.id)
           let at = $from.after(-1)
           let type = line.type
           line.forEach((list, offset) => {
-            if (at !== $from.after(-1) || !(list.type.name in ITEM) || list.content.content.every((l) => hidden(state, l))) return
+            if (folded || at !== $from.after(-1) || !(list.type.name in ITEM) || list.content.content.every((l) => hidden(state, l))) return
             at = $from.before(-1) + 1 + offset + 1
             type = state.schema.nodes[ITEM[list.type.name as ListType]]
           })
@@ -205,6 +221,22 @@ export const ListKeys = Extension.create({
         const after = list.content.content.slice($from.index(-2) + 1)
         if (!$from.parent.content.size && after.length && after.every((l) => hidden(state, l))) passHidden(view, $from.depth - 1, true)
         return leaveMixed()
+      }
+      // Backspace at the start of a line right below a folded line joins it into that line's own text, never into the
+      // lines hidden under it.
+      const backspace = () => {
+        const { state, view } = this.editor
+        const { $from, empty } = state.selection
+        if (!empty || $from.parentOffset !== 0) return false
+        if ($from.depth > 1 && !(isLine($from.node(-1)) && $from.index(-1) > 0)) return false
+        const folded = foldedLines.getState(state)
+        const prev = folded?.size ? Selection.findFrom(state.doc.resolve($from.before()), -1, true) : null
+        const hold = prev && foldsHolding(prev.$from, folded!)[0]
+        if (!hold || !isLine(state.doc.resolve(hold.from).parent)) return false
+        const into = hold.from - 1
+        const tr = state.tr.delete($from.before(), $from.after()).insert(into, $from.parent.content)
+        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, into)).scrollIntoView())
+        return true
       }
       const tick = () => {
         if (!this.editor.isEditable) return false
@@ -238,6 +270,7 @@ export const ListKeys = Extension.create({
         Tab: () => indent(true),
         'Shift-Tab': () => indent(false),
         Enter: enter,
+        Backspace: backspace,
         'Mod-Enter': tick,
         'Alt-Shift-ArrowUp': () => move(-1),
         'Alt-Shift-ArrowDown': () => move(1),
@@ -276,9 +309,9 @@ const EDGE = 48
 // How quickly a flick on a grip slows down once the finger lets go.
 const FLING_MS = 325
 
-// A held grip plays the drag events the editor moves lines with. It keeps the whole touch from the browser, whose
-// own long press would put the cursor back in the note, vibrate and start a drag of its own, so it scrolls the note
-// itself.
+// A held grip or chevron plays the drag events the editor moves lines and headings with. It keeps the whole touch from
+// the browser, whose own long press would put the cursor back in the note, vibrate and start a drag of its own, so it
+// scrolls the note itself.
 export function dragByTouch(
   grip: HTMLElement | null,
   onTap?: () => void,
@@ -419,15 +452,18 @@ function dropAt(view: EditorView, y: number, from: number): Drop | null | undefi
   view.state.doc.descendants((node, pos) => {
     if (found !== undefined) return false
     if (!isLine(node)) return
-    const li = view.nodeDOM(pos) as HTMLElement
+    const li = view.nodeDOM(pos)
+    if (!(li instanceof HTMLElement) || li.hidden) return false
     const row = li.getBoundingClientRect()
-    const nested = li.querySelector(':scope > div > :is(ul, ol), :scope > :is(ul, ol)')
+    // A folded line takes a line above or below it, never into the lines it hides.
+    const folded = li.hasAttribute('data-folded')
+    const nested = folded ? null : li.querySelector(':scope > div > :is(ul, ol), :scope > :is(ul, ol)')
     const bottom = nested ? nested.getBoundingClientRect().top : row.bottom
-    if (y < row.top || y >= bottom) return
+    if (y < row.top || y >= bottom) return !folded
     if (pos >= from && pos < end) found = null
     else {
       const at = (y - row.top) / (bottom - row.top)
-      const zone = at < 0.3 ? 'before' : at > 0.7 && !nested ? 'after' : 'inside'
+      const zone = folded ? (at < 0.5 ? 'before' : 'after') : at < 0.3 ? 'before' : at > 0.7 && !nested ? 'after' : 'inside'
       const parent = zone === 'inside' ? li : li.parentElement?.closest('li')
       found = {
         pos,
@@ -457,7 +493,7 @@ function dropLine(view: EditorView, from: number, { pos, zone }: Pick<Drop, 'pos
         : pos + 1 + target.firstChild!.nodeSize + (nested ? 1 : 0)
   if (at === from || at === from + line.nodeSize) return
   const kind = list && schema.nodes[ITEM[list.name as ListType]]
-  const item = !kind || kind === line.type ? line : kind.create(null, line.content)
+  const item = !kind || kind === line.type ? line : kind.create(line.attrs.id ? { id: line.attrs.id } : null, line.content)
   // A first child goes in a new list of the line's own kind.
   tr.insert(at, list ? item : doc.resolve(from).parent.type.create(null, item))
   tr.deleteRange(tr.mapping.map(from), tr.mapping.map(from + line.nodeSize, -1))
@@ -536,8 +572,14 @@ export const LineGrips = Extension.create({
         const pos = getPos()
         return pos == null ? undefined : pos - 1
       }
-      // On a task, a thumb that misses the checkbox mostly lands on its grip.
-      dragByTouch(el, () => el.closest('li')!.querySelector<HTMLElement>(':scope > label')?.click())
+      // On a task, a thumb that misses the checkbox mostly lands on its grip; on bullets and numbered lines it folds.
+      dragByTouch(el, () => {
+        const li = el.closest('li')!
+        ;(
+          li.querySelector<HTMLElement>(':scope > label') ??
+          li.querySelector<HTMLElement>(':scope > .line-fold')
+        )?.click()
+      })
       let hideGhost: (() => void) | null = null
       // The editor drags whatever is selected, so the line becomes the selection.
       el.addEventListener('dragstart', (e) => {
@@ -1229,8 +1271,9 @@ function doneDepth($pos: ResolvedPos) {
   return 0
 }
 
-// The nearest place to type from `pos` in direction `dir`, skipping hidden lines.
+// The nearest place to type from `pos` in direction `dir`, skipping hidden and folded lines.
 function visibleFrom(state: EditorState, pos: number, dir: -1 | 1) {
+  const folded = foldedLines.getState(state)
   let found = Selection.findFrom(state.doc.resolve(pos), dir, true)
   while (found) {
     const doneAt = doneDepth(found.$from)
@@ -1238,7 +1281,9 @@ function visibleFrom(state: EditorState, pos: number, dir: -1 | 1) {
       found = Selection.findFrom(state.doc.resolve(dir < 0 ? found.$from.before(doneAt) : found.$from.after(doneAt)), dir, true)
       continue
     }
-    return found
+    const hold = folded && foldsHolding(found.$from, folded)[0]
+    if (!hold) return found
+    found = Selection.findFrom(state.doc.resolve(dir < 0 ? hold.from - 1 : hold.to), dir, true)
   }
   return null
 }
@@ -1296,7 +1341,307 @@ export const HideChecked = (hiding: () => boolean) =>
     ],
   })
 
+// The ids of the lines folded in the open note.
+export const foldedLines = new PluginKey<Set<string>>('foldedLines')
+
+const headingLevel = (node: Node) => (node.type.name === 'heading' ? (node.attrs.level as number) : 0)
 const hasNested = (node: Node) => node.content.content.some((child) => child.type.name in ITEM)
+
+// A top-level heading hides every block after it down to the next heading of its level or higher, apart from the
+// empty paragraphs at the end of its section.
+function sectionEnd(doc: Node, pos: number) {
+  const heading = doc.nodeAt(pos)!
+  let end = pos + heading.nodeSize
+  let reach = end
+  for (let i = doc.resolve(pos).index(0) + 1; i < doc.childCount; i++) {
+    const block = doc.child(i)
+    const level = headingLevel(block)
+    if (level && level <= headingLevel(heading)) break
+    reach += block.nodeSize
+    if (block.type.name !== 'paragraph' || block.content.size) end = reach
+  }
+  return end
+}
+
+// What the line or top-level heading at `pos` hides when folded, or null when there is nothing to hide.
+function hides(doc: Node, pos: number) {
+  const node = doc.nodeAt(pos)!
+  if (isLine(node)) {
+    // From its first nested list, so a second paragraph above that stays visible and the cursor can go there.
+    let from = pos + 1
+    for (const child of node.content.content) {
+      if (child.type.name in ITEM) return { from, to: pos + node.nodeSize }
+      from += child.nodeSize
+    }
+    return null
+  }
+  if (!headingLevel(node)) return null
+  const to = sectionEnd(doc, pos)
+  return to > pos + node.nodeSize ? { from: pos + node.nodeSize, to } : null
+}
+
+// The things the cursor is in or under that fold, innermost first, as their positions: lines with lines nested
+// under them, its own heading, then the headings whose sections hold it.
+function foldablesAt($pos: ResolvedPos) {
+  const found: number[] = []
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    if (isLine($pos.node(depth)) && hasNested($pos.node(depth))) found.push($pos.before(depth))
+  }
+  if (!$pos.depth) return found
+  let level = headingLevel($pos.node(1)) || Infinity
+  if (level < Infinity && hides($pos.doc, $pos.before(1))) found.push($pos.before(1))
+  let at = $pos.before(1)
+  for (let i = $pos.index(0) - 1; i >= 0 && level > 1; i--) {
+    const node = $pos.doc.child(i)
+    at -= node.nodeSize
+    if (headingLevel(node) && headingLevel(node) < level) {
+      found.push(at)
+      level = headingLevel(node)
+    }
+  }
+  return found
+}
+
+// The folds that hide `$pos`, outermost first, each with the range it hides: a folded line whose nested lines hold
+// it, or a folded heading whose section does.
+export function foldsHolding($pos: ResolvedPos, folded: Set<string>) {
+  const holds: { id: string; from: number; to: number }[] = []
+  if (!folded.size) return holds
+  for (const at of foldablesAt($pos).reverse()) {
+    const id = $pos.doc.nodeAt(at)!.attrs.id
+    const range = folded.has(id) && hides($pos.doc, at)
+    if (range && range.from <= $pos.pos && $pos.pos < range.to) holds.push({ id, ...range })
+  }
+  return holds
+}
+
+const writeFolds = (note: string, ids: string[]) => (ids.length ? folds().set(note, ids) : folds().delete(note))
+
+// A line that shares its id with another, as a copy of it does, gets its own first, so a fold never folds both.
+const toggle = (note: string, view: EditorView, at: number) => {
+  const line = view.state.doc.nodeAt(at)!
+  let shared = false
+  view.state.doc.descendants((node, pos) => {
+    shared ||= pos !== at && line.attrs.id != null && node.attrs.id === line.attrs.id
+    return !shared
+  })
+  const id = line.attrs.id && !shared ? line.attrs.id : crypto.randomUUID()
+  if (id !== line.attrs.id) view.dispatch(view.state.tr.setNodeMarkup(at, undefined, { ...line.attrs, id }).setMeta('addToHistory', false))
+  const folded = [...foldedLines.getState(view.state)!]
+  writeFolds(note, folded.includes(line.attrs.id) ? folded.filter((other) => other !== id) : [...folded, id])
+}
+
+const FOLDED_TYPES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'codeBlock', 'horizontalRule']
+
+const isFolded = (decorations: readonly Decoration[]) => decorations.some((d) => d.spec.folded)
+
+const foldView: NodeViewConstructor = (node, _view, _getPos, decorations) => {
+  const folded = isFolded(decorations)
+  const spec = node.type.spec.toDOM!(node)
+  const { dom, contentDOM } = folded
+    ? { dom: Object.assign(document.createElement(Array.isArray(spec) ? (spec[0] as string) : 'div'), { hidden: true }), contentDOM: undefined }
+    : DOMSerializer.renderSpec(document, spec)
+  return {
+    dom,
+    contentDOM,
+    update: (next, nextDecorations) => next.sameMarkup(node) && isFolded(nextDecorations) === folded,
+  }
+}
+
+// A list line with lines nested under it, and a top-level heading with blocks in its section, has a chevron in the
+// margin, which folds what it hides away for this person on every device of theirs. It shows like the grip, and
+// always on a folded one. Folding gives it an id first, so in a note this person can't edit, only one that already
+// has an id folds.
+export const FoldLines = (note: string) =>
+  Extension.create({
+    name: 'foldLines',
+    addKeyboardShortcuts() {
+      const { editor } = this
+      // Collapse folds the innermost thing at the cursor that isn't folded yet, and Expand the one that is.
+      const fold = (collapse: boolean) => () => {
+        const folded = foldedLines.getState(editor.state)!
+        const at = foldablesAt(editor.state.selection.$from).find((pos) => {
+          const { id } = editor.state.doc.nodeAt(pos)!.attrs
+          return folded.has(id) !== collapse && (editor.isEditable || id)
+        })
+        if (at == null) return false
+        toggle(note, editor.view, at)
+        return true
+      }
+      return {
+        'Mod-Shift-[': fold(true),
+        'Mod-Shift-]': fold(false),
+      }
+    },
+    addProseMirrorPlugins() {
+      const { editor } = this
+      const chevron = (open: boolean) => (view: EditorView, getPos: () => number | undefined) => {
+        const el = document.createElement('span')
+        el.className = 'line-fold'
+        el.contentEditable = 'false'
+        el.role = 'button'
+        el.ariaLabel = el.title = open ? 'Collapse' : 'Expand'
+        el.ariaExpanded = String(open)
+        el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${open ? CHEVRON_DOWN : CHEVRON_RIGHT}"/></svg>`
+        const fold = () => {
+          const pos = getPos()
+          if (pos != null) toggle(note, view, pos - 1)
+        }
+        // The cursor and the keyboard stay where they were.
+        el.addEventListener('mousedown', (e) => e.preventDefault())
+        el.addEventListener('click', fold)
+        // Holding a chevron lifts its line or heading, so the whole left margin drags on a touch screen.
+        dragByTouch(el, fold, () =>
+          view.editable ? (el.parentElement?.querySelector<HTMLElement>(':scope > .line-grip') ?? el) : null,
+        )
+        let hideGhost: (() => void) | null = null
+        el.addEventListener('dragstart', (e) => {
+          const pos = getPos()
+          if (pos == null) return
+          const at = pos - 1
+          const { doc } = view.state
+          const node = doc.nodeAt(at)
+          if (!node || !headingLevel(node)) return
+          e.stopPropagation()
+          const range = foldedLines.getState(view.state)!.has(node.attrs.id) && hides(doc, at)
+          const selection = range ? NodeRangeSelection.create(doc, at, range.to) : NodeSelection.create(doc, at)
+          view.dragging = {
+            slice: selection.content(),
+            move: true,
+            node: selection instanceof NodeSelection ? selection : undefined,
+          } as typeof view.dragging
+          view.dispatch(view.state.tr.setSelection(selection).setMeta(held, at))
+          hideGhost?.()
+          hideGhost = showGhost(e, (view.nodeDOM(at) as HTMLElement).getBoundingClientRect(), node.textContent)
+        })
+        el.addEventListener('dragend', () => {
+          if (!hideGhost) return
+          hideGhost()
+          hideGhost = null
+          if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(held, null))
+        })
+        return el
+      }
+      return [
+        new Plugin<Set<string>>({
+          key: foldedLines,
+          state: {
+            init: () => new Set(folds().get(note)),
+            apply: (tr, was) => {
+              const meta = tr.getMeta(foldedLines)
+              return meta instanceof Set ? meta : was
+            },
+          },
+          // Our own edit that takes the cursor into folded lines, such as Tab, or opening the note at a folded line,
+          // unfolds them. Anything else, such as a fold on another device, moves the cursor to the end of the folded line.
+          appendTransaction: (transactions, _old, state) => {
+            const folded = foldedLines.getState(state)!
+            const holds = foldsHolding(state.selection.$from, folded)
+            if (!holds.length) return null
+            if (transactions.some((tr) => (tr.docChanged && !tr.getMeta(ySyncPluginKey)) || tr.getMeta(foldedLines) === 'reveal')) {
+              const open = [...folded].filter((id) => !holds.some((hold) => hold.id === id))
+              // Writing the tree now would redraw the note while this transaction is still being applied.
+              queueMicrotask(() => writeFolds(note, open))
+              return state.tr.setMeta(foldedLines, new Set(open))
+            }
+            return state.tr.setSelection(TextSelection.create(state.doc, holds[0].from - 1))
+          },
+          view: (view) => {
+            const changed = ({ keysChanged }: { keysChanged: Set<string> }) => {
+              if (keysChanged.has(note)) view.dispatch(view.state.tr.setMeta(foldedLines, new Set(folds().get(note))))
+            }
+            folds().observe(changed)
+            // The floating handle has selected the heading by now, and a folded one takes its section along.
+            let hideGhost: (() => void) | null = null
+            const dragSection = (e: DragEvent) => {
+              if (!(e.target as Element).closest('.drag-handle')) return
+              const { selection, doc } = view.state
+              const range = hides(doc, selection.from)
+              if (range && foldedLines.getState(view.state)!.has(doc.nodeAt(selection.from)!.attrs.id)) {
+                const whole = NodeRangeSelection.create(doc, selection.from, range.to)
+                view.dragging = { slice: whole.content(), move: true }
+                view.dispatch(view.state.tr.setSelection(whole))
+              }
+              if (e.isTrusted) return
+              const node = doc.nodeAt(selection.from)
+              const dom = node && view.nodeDOM(selection.from)
+              if (!node || !(dom instanceof HTMLElement)) return
+              view.dispatch(view.state.tr.setMeta(held, selection.from))
+              hideGhost?.()
+              hideGhost = showGhost(e, dom.getBoundingClientRect(), node.textContent)
+            }
+            const endSection = () => {
+              if (!hideGhost) return
+              hideGhost()
+              hideGhost = null
+              if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(held, null))
+            }
+            document.addEventListener('dragstart', dragSection)
+            document.addEventListener('dragend', endSection)
+            return {
+              destroy: () => {
+                folds().unobserve(changed)
+                document.removeEventListener('dragstart', dragSection)
+                document.removeEventListener('dragend', endSection)
+                hideGhost?.()
+              },
+            }
+          },
+          props: {
+            decorations: (state) => {
+              const folded = foldedLines.getState(state)!
+              const found: Decoration[] = []
+              const widget = (pos: number, open: boolean) =>
+                Decoration.widget(pos + 1, chevron(open), {
+                  side: -2,
+                  key: open ? 'collapse' : 'expand',
+                  ignoreSelection: true,
+                  stopEvent: (e) => !(e instanceof DragEvent),
+                })
+              state.doc.descendants((node, pos) => {
+                if (!isLine(node) || !hasNested(node)) return
+                if (!node.attrs.id && !editor.isEditable) return
+                const open = !folded.has(node.attrs.id)
+                found.push(widget(pos, open))
+                if (open) return
+                found.push(Decoration.node(pos, pos + node.nodeSize, { 'data-folded': '' }))
+                let from = pos + 1
+                let hiding = false
+                node.forEach((child) => {
+                  hiding ||= child.type.name in ITEM
+                  if (hiding) found.push(Decoration.node(from, from + child.nodeSize, {}, { folded: true }))
+                  from += child.nodeSize
+                })
+                return false
+              })
+              state.doc.forEach((node, pos) => {
+                const range = headingLevel(node) && hides(state.doc, pos)
+                if (!range || (!node.attrs.id && !editor.isEditable)) return
+                const open = !folded.has(node.attrs.id)
+                found.push(widget(pos, open))
+                if (open) return
+                found.push(Decoration.node(pos, pos + node.nodeSize, { 'data-folded': '' }))
+                state.doc.nodesBetween(range.from, range.to, (hidden, at) => {
+                  found.push(
+                    Decoration.node(
+                      at,
+                      at + hidden.nodeSize,
+                      hidden.type.name === 'table' ? { 'data-fold-hidden': '' } : {},
+                      { folded: true },
+                    ),
+                  )
+                  return false
+                })
+              })
+              return DecorationSet.create(state.doc, found)
+            },
+            // Folded blocks have no contentDOM, so their text stays out of the page and the caret never enters them.
+            nodeViews: Object.fromEntries(FOLDED_TYPES.map((name) => [name, foldView])),
+          },
+        }),
+      ]
+    },
+  })
 
 // One step, so Undo brings them all back. Going from the end keeps the earlier positions valid, and
 // deleteRange takes a list along with its last line. Each task deleted adds one to its count in the record, which is

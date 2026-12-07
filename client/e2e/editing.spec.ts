@@ -1,5 +1,6 @@
 import { expect, type Browser, type Page } from '@playwright/test'
-import { display, newNote, settle, shareWith, signIn, test, typedWords, uid } from './helpers'
+import type { Editor } from '@tiptap/react'
+import { display, newNote, row, settle, shareWith, signIn, test, typedWords, uid } from './helpers'
 
 // The basic editing that must always work, in task lists, on a phone with touch and at desktop width.
 // A test marked test.fail() fails on today's code. Fix the editor, then remove its mark.
@@ -27,10 +28,11 @@ async function open(browser: Browser, width: number, ...lines: string[]) {
   await page.goto(`/auth/login?as=alice-${uid()}`)
   await expect(page.getByPlaceholder('Search notes')).toBeVisible()
   await newNote(page, 'Edit', lines[0])
-  await tool(page, 'Task list').click()
+  if (!lines[0].startsWith('#')) await tool(page, 'Task list').click()
   for (const line of lines.slice(1)) {
     await page.keyboard.press('Enter')
-    await page.keyboard.insertText(line)
+    if (line.startsWith('#')) await page.keyboard.type(line)
+    else await page.keyboard.insertText(line)
   }
   return page
 }
@@ -49,6 +51,7 @@ const outline = (page: Page) =>
       }
     }
     for (const block of document.querySelector('.editor-body')!.children) {
+      if (block.getClientRects().length === 0) continue
       if (block.tagName === 'UL') list(block, 0)
       else out.push('¶ ' + (block.textContent ?? ''))
     }
@@ -420,6 +423,126 @@ for (const width of widths) {
       const lines = shown.map((l) => l.trim())
       lines[6] = mark + lines[6]
       expect(await caret(page)).toEqual(lines)
+    })
+  })
+}
+
+async function folded(browser: Browser, width: number) {
+  const page = await open(browser, width, 'Groceries')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.insertText('Milk')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('Eggs')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.insertText('Hardware')
+  const fold = body(page).locator('li', { has: page.locator('p:text-is("Groceries")') }).last().locator('.line-fold').first()
+  const box = (await fold.boundingBox())!
+  await tap(page, box.x + box.width / 2, box.y + box.height / 2)
+  await expect(body(page).getByText('Milk', { exact: true })).toBeHidden()
+  return page
+}
+
+for (const width of widths) {
+  test.describe(`${width} wide, folded`, () => {
+    test('a folded line has none of its nested lines’ text in the page', async ({ browser }) => {
+      const page = await folded(browser, width)
+      const text = await body(page).innerText()
+      expect(text).toContain('Groceries')
+      expect(text).toContain('Hardware')
+      expect(text).not.toContain('Milk')
+      expect(text).not.toContain('Eggs')
+    })
+
+    test('Enter at the end of a folded line makes an empty line below the whole folded block, with the caret in it', async ({
+      browser,
+    }) => {
+      const page = await folded(browser, width)
+      await tapLineEnd(page, 'Groceries')
+      await page.keyboard.press('Enter')
+      expect(await outline(page)).toEqual(['Groceries', '', 'Hardware'])
+      expect(await caret(page)).toEqual(['Groceries', mark, 'Hardware'])
+      expect(await body(page).innerText()).not.toContain('Milk')
+    })
+
+    test('ArrowDown from a folded line goes to the next line in view, and ArrowUp comes back to it', async ({ browser }) => {
+      const page = await folded(browser, width)
+      await tapLine(page, 'Groceries')
+      await page.keyboard.press('ArrowDown')
+      expect(await caret(page)).toEqual(['Groceries', mark + 'Hardware'])
+      await page.keyboard.press('ArrowUp')
+      expect(await caret(page)).toEqual([mark + 'Groceries', 'Hardware'])
+    })
+
+    test('Backspace at the start of the line below a folded line joins it to the end of the folded line’s text', async ({
+      browser,
+    }) => {
+      const page = await folded(browser, width)
+      await tapLine(page, 'Hardware')
+      await page.keyboard.press('Backspace')
+      expect(await outline(page)).toEqual(['Groceries', '¶ Hardware'])
+      await page.keyboard.press('Backspace')
+      expect(await outline(page)).toEqual(['GroceriesHardware'])
+      expect(await caret(page)).toEqual(['Groceries' + mark + 'Hardware'])
+      expect(await body(page).innerText()).not.toContain('Milk')
+    })
+
+    test('typing in a folded line’s own text works and keeps it folded', async ({ browser }) => {
+      const page = await folded(browser, width)
+      await tapLineEnd(page, 'Groceries')
+      await page.keyboard.insertText(' list')
+      expect(await outline(page)).toEqual(['Groceries list', 'Hardware'])
+      expect(await body(page).innerText()).not.toContain('Milk')
+    })
+
+    test('an edit from another device inside the folded lines keeps the fold and the caret where it was', async ({
+      browser,
+    }) => {
+      const page = await folded(browser, width)
+      const bob = `bob-${uid()}`
+      const other = await signIn(browser, bob)
+      await shareWith(page, bob)
+      await row(other, 'Edit').click()
+      const milk = body(other).locator('li p').getByText('Milk', { exact: true })
+      await expect(milk).toBeVisible()
+
+      await tapLine(page, 'Hardware')
+      for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight')
+      await settle(page)
+
+      await milk.click()
+      await settle(other)
+      await other.keyboard.insertText('!')
+      await expect
+        .poll(() => body(page).evaluate((el) => (el as unknown as { editor: Editor }).editor.state.doc.textContent))
+        .toContain('!')
+
+      expect(await body(page).innerText()).not.toContain('Milk')
+      expect(await caret(page)).toEqual(['Groceries', 'Hard' + mark + 'ware'])
+    })
+
+    test('a folded heading hides its section, and Enter at the heading’s end makes a line below the section', async ({
+      browser,
+    }) => {
+      const page = await open(browser, width, '# Fruit', 'Apples', '# Veg', 'Kale')
+      const fruit = body(page).locator('h1', { hasText: 'Fruit' })
+      const foldBox = (await fruit.locator('.line-fold').boundingBox())!
+      await tap(page, foldBox.x + foldBox.width / 2, foldBox.y + foldBox.height / 2)
+      await expect(body(page).getByText('Apples', { exact: true })).toBeHidden()
+      const text = await body(page).innerText()
+      expect(text).toContain('Fruit')
+      expect(text).toContain('Veg')
+      expect(text).not.toContain('Apples')
+
+      const head = (await fruit.boundingBox())!
+      await tap(page, head.x + 2, head.y + head.height / 2)
+      for (let i = 0; i < 'Fruit'.length; i++) await page.keyboard.press('ArrowRight')
+      await settle(page)
+      await page.keyboard.press('Enter')
+      expect(await body(page).innerText()).not.toContain('Apples')
+      await page.keyboard.insertText('After')
+      expect(await outline(page)).toEqual(['¶ Fruit', '¶ Apples', '¶ After', '¶ Veg', '¶ Kale'])
     })
   })
 }

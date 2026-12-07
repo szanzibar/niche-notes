@@ -252,6 +252,83 @@ test('on a touch screen a finger moves a line by its hidden grip, down one or un
   await expect.poll(() => shape(page)).toEqual(['B', '  C', 'A'])
 })
 
+test('on a touch screen holding a chevron drags its list line or heading without tapping it first', async ({ browser }) => {
+  phoneOnly()
+  const page = await phone(browser)
+  await newNote(page, 'Outline', '# Fruit')
+  for (const text of ['Apples', '# Veg', 'Kale']) {
+    await page.keyboard.press('Enter')
+    await page.keyboard.type(text)
+  }
+  await page.keyboard.press('Enter')
+  await tool(page, 'Task list').tap()
+  await page.keyboard.type('Groceries')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('Milk')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.type('Hardware')
+  await body(page).blur()
+
+  const cdp = await page.context().newCDPSession(page)
+  const holdDrag = async (from: { x: number; y: number; width: number; height: number }, y1: number, check?: (y: number) => Promise<void>) => {
+    const x = from.x + from.width / 2
+    const y0 = from.y + from.height / 2
+    const touch = (type: string, y = 0) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+    await touch('touchStart', y0)
+    await page.waitForTimeout(400)
+    for (let step = 1; step <= 6; step++) await touch('touchMove', y0 + ((y1 - y0) * step) / 6)
+    await check?.(y1)
+    await touch('touchEnd')
+  }
+
+  // Holding a list item's chevron moves it and its nested lines, with the same floating box.
+  const ghost = page.locator('.line-ghost')
+  const groceriesFold = (await body(page).locator('li', { has: page.locator('p:text-is("Groceries")') }).last().locator('.line-fold').first().boundingBox())!
+  const hardware = (await line(page, 'Hardware').boundingBox())!
+  await holdDrag(groceriesFold, hardware.y + hardware.height * 0.85, async (finger) => {
+    await expect(ghost).toHaveText('Groceries')
+    const box = (await ghost.boundingBox())!
+    expect(box.y + box.height).toBeLessThan(finger)
+  })
+  await expect(ghost).toBeHidden()
+  await expect.poll(() => shape(page)).toEqual(['Hardware', 'Groceries', '  Milk'])
+
+  // Holding a folded heading's chevron moves its whole section and leaves it folded, without raising the keyboard first.
+  const heading = (text: string) => body(page).locator('h1', { hasText: text })
+  const fruitFold = heading('Fruit').locator('.line-fold')
+  const fruitBox = (await fruitFold.boundingBox())!
+  await page.touchscreen.tap(fruitBox.x + fruitBox.width / 2, fruitBox.y + fruitBox.height / 2)
+  await expect(body(page).locator('> p').getByText('Apples', { exact: true })).toBeHidden()
+  await expect(body(page)).not.toBeFocused()
+  await expect(page.locator('.drag-handle')).toBeHidden()
+
+  const kale = (await body(page).locator('> p').getByText('Kale', { exact: true }).boundingBox())!
+  await holdDrag((await fruitFold.boundingBox())!, kale.y + kale.height + 4, async (finger) => {
+    await expect(ghost).toHaveText('Fruit')
+    const box = (await ghost.boundingBox())!
+    expect(box.y + box.height).toBeLessThan(finger)
+  })
+  await expect(ghost).toBeHidden()
+  const blocks = body(page).locator('> :is(h1, p):not(:has(br.ProseMirror-trailingBreak:only-child))')
+  await expect(blocks.locator('visible=true')).toHaveText(['Veg', 'Kale', 'Fruit'])
+  await expect(fruitFold).toHaveAttribute('aria-label', 'Expand')
+  await expect(body(page).locator('> p').getByText('Apples', { exact: true })).toBeHidden()
+
+  // Holding an unfolded heading's chevron moves the heading alone.
+  const openBox = (await fruitFold.boundingBox())!
+  await page.touchscreen.tap(openBox.x + openBox.width / 2, openBox.y + openBox.height / 2)
+  await expect(blocks).toHaveText(['Veg', 'Kale', 'Fruit', 'Apples'])
+  await expect(body(page).locator('> p').getByText('Apples', { exact: true })).toBeVisible()
+  await body(page).blur()
+  const vegFold = (await heading('Veg').locator('.line-fold').boundingBox())!
+  const apples = (await body(page).locator('> p').getByText('Apples', { exact: true }).boundingBox())!
+  await holdDrag(vegFold, apples.y + apples.height + 4)
+  await expect(blocks).toHaveText(['Kale', 'Fruit', 'Apples', 'Veg'])
+})
+
 test('a finger that moves off a grip at once scrolls the note, and a tap on the grip ticks its line', async ({
   browser,
 }) => {
