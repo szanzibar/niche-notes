@@ -202,13 +202,18 @@ the installed app. In WSL it is the Windows app, built with `cargo-xwin`, which 
 #### Platform install notes
 
 - **macOS & Windows:** builds carry no paid certificate, so macOS asks for *Open Anyway* in System Settings once, and Windows shows SmartScreen once (and needs Smart App Control off).
-- **Arch Linux:** the desktop release doubles as a pacman repo. Add your fork's release URL last in `/etc/pacman.conf` and run `sudo pacman -Sy niche-notes`:
+- **Arch Linux:** the desktop release doubles as a pacman repo. Import and trust its signing key from a clone (or pipe `https://raw.githubusercontent.com/<your-user>/niche-notes/main/tauri/arch/nichenotes.asc` to `sudo pacman-key --add -`):
+  ```bash
+  sudo pacman-key --add tauri/arch/nichenotes.asc
+  sudo pacman-key --lsign-key 0419891C2935BDEB40C60380E0AC1E8DC1DADBC0
+  ```
+  Then add your fork's release URL last in `/etc/pacman.conf` and run `sudo pacman -Sy niche-notes`:
   ```ini
   [nichenotes]
-  SigLevel = Never
+  SigLevel = Required DatabaseRequired
   Server = https://github.com/<your-user>/niche-notes/releases/download/desktop
   ```
-  Spell check uses the system's hunspell dictionaries (e.g. `hunspell-en_us`, `hunspell-de`).
+  Switch an existing machine to `Required DatabaseRequired` only after the first signed release is out. Spell check uses the system's hunspell dictionaries (e.g. `hunspell-en_us`, `hunspell-de`).
 - **Android:** the first self-update asks permission to install unknown apps.
 
 </details>

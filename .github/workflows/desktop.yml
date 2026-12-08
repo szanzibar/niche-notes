@@ -13,24 +13,10 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-
-env:
-  GH_TOKEN: ${{ github.token }}
-  GH_REPO: ${{ github.repository }}
+  contents: read
 
 jobs:
-  # One release holds the newest build, so an installed app finds its update at an address that never changes.
-  # It is never the latest release, because the Android app looks for its APK there.
-  release:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          gh release view desktop > /dev/null 2>&1 ||
-            gh release create desktop --latest=false --title "Niche Notes desktop" --notes "The desktop app for macOS and Windows. It updates itself from here."
-
   build:
-    needs: release
     strategy:
       matrix:
         include:
@@ -70,11 +56,16 @@ jobs:
           ./build.sh
 
       # Names without a version, so each build replaces the last one and the download links stay the same.
-      - name: Publish
+      - name: Collect
         working-directory: tauri/target/release/bundle
         run: |
           ${{ matrix.collect }}
-          gh release upload desktop --clobber niche-notes-*
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ matrix.os }}
+          path: tauri/target/release/bundle/niche-notes-*
+          if-no-files-found: error
 
   # The release doubles as the pacman repo `nichenotes`, so `pacman -Syu` updates the Arch app with the system.
   arch:
@@ -83,41 +74,108 @@ jobs:
     container: archlinux:base-devel
     steps:
       # Before checkout, which without git fetches no history to count.
-      - run: pacman -Syu --noconfirm git github-cli
+      - run: pacman -Syu --noconfirm git
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-ubuntu-24.04
+          path: tauri/arch
 
       # makepkg refuses to run as root.
       - working-directory: tauri/arch
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           version=$(git rev-list --count HEAD)
-          gh release download desktop --pattern niche-notes-linux.deb
           useradd build && chown -R build .
           su build -c "PKGVER=$version makepkg --nodeps"
-          package=niche-notes-$version-1-x86_64.pkg.tar.zst
-          repo-add nichenotes.db.tar.gz "$package"
-          mv -f nichenotes.db.tar.gz nichenotes.db
-          gh release upload desktop --clobber "$package" nichenotes.db
-          gh release view desktop --json assets -q '.assets[].name' | grep '\.pkg\.tar\.zst$' | grep -vx "$package" |
-            xargs -rn1 gh release delete-asset desktop -y
 
-  # Last, so an installed app hears of the new version only once both downloads are there.
-  updates:
-    needs: build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arch-package
+          path: tauri/arch/niche-notes-*-x86_64.pkg.tar.zst
+          if-no-files-found: error
+
+  sign-arch:
+    needs: arch
     runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: arch-package
+          path: arch-repo
+
+      - name: Sign package and database
+        working-directory: arch-repo
+        env:
+          ARCH_SIGNING_KEY: ${{ secrets.ARCH_SIGNING_KEY }}
+          KEY_FPR: 0419891C2935BDEB40C60380E0AC1E8DC1DADBC0
+        run: |
+          : "${ARCH_SIGNING_KEY:?add the ARCH_SIGNING_KEY secret}"
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          printf '%s\n' "$ARCH_SIGNING_KEY" | gpg --batch --import
+          for pkg in ./*.pkg.tar.zst; do
+            gpg --batch --yes --detach-sign --local-user "$KEY_FPR" --output "$pkg.sig" "$pkg"
+          done
+          repo-add -s -k "$KEY_FPR" nichenotes.db.tar.gz ./*.pkg.tar.zst
+          mv -f nichenotes.db.tar.gz nichenotes.db
+          mv -f nichenotes.db.tar.gz.sig nichenotes.db.sig
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arch-repo
+          path: |
+            arch-repo/*.pkg.tar.zst
+            arch-repo/*.pkg.tar.zst.sig
+            arch-repo/nichenotes.db
+            arch-repo/nichenotes.db.sig
+          if-no-files-found: error
+
+  # One release holds the newest build, so an installed app finds its update at an address that never changes.
+  # It is never the latest release, because the Android app looks for its APK there.
+  publish:
+    needs: [build, sign-arch]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - run: |
-          version=$(git rev-list --count HEAD).0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: arch-repo
+          path: dist
+
+      - name: Publish release
+        working-directory: dist
+        run: |
+          gh release view desktop > /dev/null 2>&1 ||
+            gh release create desktop --latest=false --title "Niche Notes desktop" --notes "The desktop app for macOS and Windows. It updates itself from here."
+          gh release upload desktop --clobber niche-notes-*
+          gh release upload desktop --clobber nichenotes.db nichenotes.db.sig
+          version=$(git rev-list --count HEAD)
+          package=niche-notes-$version-1-x86_64.pkg.tar.zst
+          gh release view desktop --json assets -q '.assets[].name' |
+            { grep -E '\.pkg\.tar\.zst(\.sig)?$' | grep -vxF -e "$package" -e "$package.sig" || true; } |
+            xargs -rn1 gh release delete-asset desktop -y
           download=https://github.com/$GH_REPO/releases/download/desktop
-          gh release download desktop --pattern "*.sig"
-          jq -n --arg version "$version" --arg download "$download" \
+          jq -n --arg version "$version.0.0" --arg download "$download" \
             --rawfile mac niche-notes-mac.app.tar.gz.sig --rawfile windows niche-notes-windows-setup.exe.sig '{
               version: $version,
               platforms: {
@@ -125,5 +183,6 @@ jobs:
                 "windows-x86_64": {signature: $windows, url: "\($download)/niche-notes-windows-setup.exe"}
               }
             }' > latest.json
+          # Last, so an installed app hears of the new version only once both downloads are there.
           gh release upload desktop --clobber latest.json
-          gh release edit desktop --title "Niche Notes desktop ${version%%.*}"
+          gh release edit desktop --title "Niche Notes desktop $version"
