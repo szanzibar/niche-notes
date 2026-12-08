@@ -125,8 +125,11 @@ class MainActivity : TauriActivity() {
     part.renameTo(apk)
   }
 
+  // After Android ends the app's process, a link to its task arrives here before the page is back, and the page
+  // reads the activity's link once it is.
   override fun onNewIntent(intent: Intent) {
-    super.onNewIntent(withLine(intent))
+    setIntent(withLine(intent))
+    super.onNewIntent(intent)
     raiseKeyboard(intent.data)
   }
 
