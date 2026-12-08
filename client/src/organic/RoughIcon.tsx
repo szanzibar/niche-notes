@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react'
 import rough from 'roughjs'
 import { hashStr } from './noise'
 
@@ -34,7 +33,7 @@ function pen(d: string, filled: boolean) {
   return drawn.get(key)!
 }
 
-export function RoughIcon({ d, fill = false, className, style }: { d: string; fill?: boolean; className: string; style?: CSSProperties }) {
+export function RoughIcon({ d, fill = false, className }: { d: string; fill?: boolean; className: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -43,7 +42,6 @@ export function RoughIcon({ d, fill = false, className, style }: { d: string; fi
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
-      style={style}
       aria-hidden
       dangerouslySetInnerHTML={pen(d, fill)}
     />

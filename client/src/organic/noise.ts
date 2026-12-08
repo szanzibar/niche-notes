@@ -36,9 +36,8 @@ function loopNoise(r: Rng, n: number) {
   }
 }
 export const fx1 = (v: number) => Math.round(v * 10) / 10
-export const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 
-export function spline(p: Point[], closed: boolean, start = 'M') {
+function spline(p: Point[], closed: boolean, start = 'M') {
   const n = p.length
   let d = `${start}${fx1(p[0].x)} ${fx1(p[0].y)}`
   for (let i = 0; i < (closed ? n : n - 1); i++) {
@@ -151,10 +150,9 @@ export function tickPath(key: string) {
   return spline([{ x: 4 + j(), y: 12 + j() }, { x: 7.5, y: 15 + j() }, { x: 10 + j() / 2, y: 18.5 }, { x: 15 + j(), y: 10 + j() }, { x: 21, y: 3 }], false)
 }
 
-// ---- Leaves. An ink outline with side veins, its fill set a hair off the line like a quick marker sketch, and
-// the note's color showing as a variegated middle that fades as the leaf turns in autumn.
-export type Leaf = { d: string; len: number; wid: number }
-export function leafShape(kind: 'oval' | 'heart' | 'maple' | 'round', len: number, wid: number, r: Rng): Leaf {
+// ---- Leaves. An ink outline with side veins, its fill set a hair off the line like a quick marker sketch.
+type Leaf = { d: string; len: number; wid: number }
+function leafShape(len: number, wid: number, r: Rng): Leaf {
   const nU = loopNoise(r, 5)
   const nL = loopNoise(r, 5)
   const up: Point[] = []
@@ -162,28 +160,15 @@ export function leafShape(kind: 'oval' | 'heart' | 'maple' | 'round', len: numbe
   for (let i = 0; i <= 10; i++) {
     const u = i / 10
     const s = Math.sin(Math.PI * u)
-    const prof =
-      kind === 'heart'
-        ? Math.pow(s, 0.7) * (1.25 - 0.6 * u)
-        : kind === 'maple'
-          ? s * (1 + 0.3 * Math.sin(u * Math.PI * 6))
-          : kind === 'round'
-            ? Math.sqrt(s)
-            : s
-    up.push({ x: u * len, y: -wid * prof * (1 + 0.1 * nU(u)) })
-    lo.push({ x: u * len, y: wid * prof * (1 + 0.1 * nL(u)) })
+    up.push({ x: u * len, y: -wid * s * (1 + 0.1 * nU(u)) })
+    lo.push({ x: u * len, y: wid * s * (1 + 0.1 * nL(u)) })
   }
   return { d: spline(up, false) + spline(lo.reverse(), false, 'L') + 'Z', len, wid }
 }
 
-// `ink` and `note` are CSS colors, which are variables inside the page and plain colors in an image.
-export function leafG(sh: Leaf, x: number, y: number, deg: number, sc: number, color: string, fade = 0, ink = 'var(--ink)', note = 'var(--note)') {
+// `ink` is a CSS color, which is a variable inside the page and a plain color in an image.
+export function leafG(sh: Leaf, x: number, y: number, deg: number, sc: number, color: string, ink = 'var(--ink)') {
   const w = (v: number) => (v / sc).toFixed(2)
-  const keep = Math.round(100 * (1 - clamp01(fade)))
-  const inner =
-    keep > 0
-      ? `<path d="${sh.d}" transform="translate(${fx1(sh.len * 0.16)} 0) scale(.64 .44)" style="fill:color-mix(in oklab, ${note} ${Math.round(keep * 0.72)}%, ${color})"/>`
-      : ''
   let veins = ''
   if (sh.len >= 8) {
     veins = `M1 0L${fx1(sh.len * 0.84)} 0`
@@ -192,10 +177,9 @@ export function leafG(sh: Leaf, x: number, y: number, deg: number, sc: number, c
         veins += `M${fx1(sh.len * u)} 0l${fx1(sh.len * 0.17)} ${fx1(-sh.wid * 0.58)}M${fx1(sh.len * u)} 0l${fx1(sh.len * 0.17)} ${fx1(sh.wid * 0.58)}`
     veins = `<path d="${veins}" fill="none" style="stroke:${ink}" stroke-width="${w(0.5)}" stroke-linecap="round" opacity="0.6"/>`
   }
-  return `<g transform="translate(${fx1(x)} ${fx1(y)}) rotate(${Math.round(deg)}) scale(${sc.toFixed(2)})"><path d="${sh.d}" fill="${color}" transform="translate(.6 .8)"/>${inner}<path d="${sh.d}" fill="none" style="stroke:${ink}" stroke-width="${w(0.8)}"/>${veins}</g>`
+  return `<g transform="translate(${fx1(x)} ${fx1(y)}) rotate(${Math.round(deg)}) scale(${sc.toFixed(2)})"><path d="${sh.d}" fill="${color}" transform="translate(.6 .8)"/><path d="${sh.d}" fill="none" style="stroke:${ink}" stroke-width="${w(0.8)}"/>${veins}</g>`
 }
 
 export const LEAF_GREEN = '#5fa745'
-export const LINE_LEAF = leafShape('oval', 12, 4.4, rng(11))
-export const LINE_LEAF2 = leafShape('oval', 10, 3.8, rng(13))
-export const SMALL_LEAF = leafShape('oval', 9, 3.4, rng(12))
+export const LINE_LEAF = leafShape(12, 4.4, rng(11))
+export const LINE_LEAF2 = leafShape(10, 3.8, rng(13))

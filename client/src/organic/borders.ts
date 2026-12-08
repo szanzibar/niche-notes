@@ -52,7 +52,7 @@ function twigs(len: number, key: string, amp: number, ink: string) {
     const ex = p.x + Math.cos(a) * reach
     const ey = p.y + Math.sin(a) * reach
     out += `<path d="M${fx1(p.x)} ${fx1(p.y)}Q${fx1((p.x + ex) / 2 + Math.sin(a) * 2)} ${fx1((p.y + ey) / 2 - Math.cos(a) * 2)} ${fx1(ex)} ${fx1(ey)}" fill="none" stroke="#6b5a3a" stroke-width="1.4" stroke-linecap="round"/>`
-    out += leafG(LINE_LEAF, ex, ey, base - 34, 1, LEAF_GREEN, 1, ink) + leafG(LINE_LEAF2, ex, ey, base + 32, 0.9, '#6fb64f', 1, ink)
+    out += leafG(LINE_LEAF, ex, ey, base - 34, 1, LEAF_GREEN, ink) + leafG(LINE_LEAF2, ex, ey, base + 32, 0.9, '#6fb64f', ink)
   }
   return out
 }
