@@ -333,6 +333,9 @@ export function overdue(due: string) {
   return time ? new Date(due) < new Date() : day < dayOf(new Date())
 }
 
+// What a line's date chip says, with a mark for a repeating one.
+export const chipLabel = (due: string, repeat: string | null | undefined) => `${parseRule(repeat) ? '↻ ' : ''}${dueLabel(due)}`
+
 // Near days by name, the coming week by weekday, the rest by date.
 export function dueLabel(due: string) {
   const [day, time] = due.split('T')

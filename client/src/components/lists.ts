@@ -11,7 +11,7 @@ import { dismissAlerts, enableAlerts } from '../lib/alerts'
 import type { User } from '../lib/types'
 import { store } from '../sync/store'
 import { folds, settings } from '../sync/tree'
-import { describeRule, dueLabel, nextDue, overdue, parseDay, parseRule, type Typed, typedDates, withTyped } from './dates'
+import { chipLabel, describeRule, nextDue, overdue, parseDay, parseRule, type Typed, typedDates, withTyped } from './dates'
 import { CHEVRON_DOWN, CHEVRON_RIGHT, GRIP } from './icons'
 
 export type ListType = 'taskList' | 'bulletList' | 'orderedList'
@@ -748,7 +748,6 @@ interface Checked {
 const checkedTasks = (state: EditorState) => ySyncPluginKey.getState(state)!.doc.getMap<Checked>('checked')
 const keyOf = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase()
 
-const chipLabel = (due: string, repeat: string | null) => `${parseRule(repeat) ? '↻ ' : ''}${dueLabel(due)}`
 let metaAnchors = 0
 
 export const TaskItem = TipTapTaskItem.extend({

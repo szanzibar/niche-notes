@@ -47,7 +47,7 @@ import {
   type Spot,
 } from '../sync/tree'
 import { Button, IconButton, KeyChip, MenuItem } from './Button'
-import { dayOf, dueLabel, inDays, overdue } from './dates'
+import { chipLabel, dayOf, inDays, overdue } from './dates'
 import {
   CalendarIcon,
   CheckedIcon,
@@ -601,7 +601,7 @@ export function Tree({ open }: { open?: string }) {
                                       data-late={overdue(line.due) || undefined}
                                       className={`shrink-0 text-xs font-bold ${overdue(line.due) ? 'text-accent-ink' : 'text-ink-muted'}`}
                                     >
-                                      {dueLabel(line.due)}
+                                      {chipLabel(line.due, line.repeat)}
                                     </span>
                                   </button>
                                 </div>

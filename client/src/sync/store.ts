@@ -96,6 +96,7 @@ export function getAwareness(id: string) {
 export interface Dated {
   item: string
   due: string
+  repeat?: string | null
   text: string
   assignee?: string | null
 }
@@ -122,7 +123,13 @@ function plain(content: Y.XmlFragment): Text {
     const words: string[] = []
     walk(item.get(0), words)
     return [
-      { item: itemOf(item), due, text: words.join(''), assignee: (item.getAttribute('assignee') as string | undefined) ?? null },
+      {
+        item: itemOf(item),
+        due,
+        repeat: (item.getAttribute('repeat') as string | undefined) ?? null,
+        text: words.join(''),
+        assignee: (item.getAttribute('assignee') as string | undefined) ?? null,
+      },
     ]
   })
   return { text: text.join(' '), checked: checked.join(' '), dated }

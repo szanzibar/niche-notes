@@ -413,6 +413,9 @@ test('words typed as a date turn into the date of their line once it is left', a
   await page.locator('.editor-body p').getByText('Milk', { exact: true }).click()
   await expect(line(page, 'brush teeth')).toHaveAttribute('data-repeat', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU')
   await expect(line(page, 'brush teeth')).toHaveAttribute('data-due', /T09:00$/)
+  await page.getByRole('button', { name: /^Due \(/ }).click()
+  await expect(page.locator('aside').locator('button', { hasText: 'brush teeth' })).toContainText(/↻ (Today|Tomorrow) 9:00 AM/)
+  await page.getByRole('button', { name: /^Due \(/ }).click()
 
   // Words typed onto a dated line change only what they say.
   await page.locator('.editor-body p').getByText('buy coffee', { exact: true }).click()
