@@ -47,7 +47,7 @@ if [[ $action == save ]]; then
   done
   rm -f "$zip"
   zip=$(realpath -m "$zip")
-  (cd "$staging" && zip -qr "$zip" claude repo)
+  (umask 077 && cd "$staging" && zip -qr "$zip" claude repo)
   echo "wrote $zip"
 else
   unzip -q "$zip" -d "$staging"

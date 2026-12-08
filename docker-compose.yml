@@ -4,6 +4,10 @@ services:
     restart: unless-stopped
     # The host user owns ./data, so backups can read the SQLite file without root.
     user: "1000:1000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:${PORT:-4000}:4000"
     volumes:

@@ -12,3 +12,4 @@ client/playwright-report/
 /data/
 *.zip
 .guest-cookie
+restore-test/

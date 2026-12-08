@@ -11,3 +11,9 @@ server/priv/static
 server/test
 **/.DS_Store
 vs
+.env
+.guest-cookie
+data/
+tauri/
+*.zip
+restore-test/
