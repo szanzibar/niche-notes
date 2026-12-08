@@ -12,7 +12,7 @@ html[data-look="organic"] {
   --leaf: light-dark(#4f9a3a, #7cc062);
   --note: var(--accent);
 
-  --bg: light-dark(color-mix(in oklab, var(--accent) 12%, #fffdf8), oklch(from color-mix(in oklab, var(--accent) 16%, #1d1b19) l min(c, 0.026) h));
+  --bg: light-dark(color-mix(in srgb, var(--accent) 12%, #fffdf8), oklch(from color-mix(in oklab, var(--accent) 16%, #1d1b19) l min(c, 0.026) h));
   --tint: var(--bg);
   --surface: light-dark(#ffffff, #26231f);
   --sunken: var(--bg);
@@ -41,7 +41,7 @@ html[data-look="organic"] {
   --tick-bleed: 3px;
   --chip-pad: 0.65rem;
   --typed-radius: 12px 8px 14px 9px;
-  --code-bg: color-mix(in oklab, var(--note) 12%, var(--paper));
+  --code-bg: color-mix(in srgb, var(--note) 12%, var(--paper));
   --code-border: 1.5px dashed var(--ink-muted);
   --pre-border: 1.5px dashed var(--ink-muted);
   --code-radius: 10px 7px 11px 8px;

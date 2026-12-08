@@ -11,9 +11,9 @@
   --accent-dark: color-mix(in srgb, var(--accent), #000 15%);
   /* The color as text or a thin line on the page darkens in light mode and lightens in dark mode until it reads. */
   --accent-ink: light-dark(oklch(from var(--accent) min(l, 0.6) c h), oklch(from var(--accent) max(l, 0.75) c h));
-  /* Tints sit at one lightness per mode, so a pale theme tints as much as a strong one. */
-  --bg: light-dark(oklch(from var(--accent) 0.94 0.035 h), oklch(from var(--accent) 0.22 0.03 h));
-  --tint: light-dark(oklch(from var(--accent) 0.97 0.02 h), oklch(from var(--accent) 0.25 0.025 h));
+  /* Light tints mix in srgb because oklch and oklab results a hair past white paint wrong in Android WebView. */
+  --bg: light-dark(color-mix(in srgb, var(--accent) 16%, white), oklch(from var(--accent) 0.22 0.03 h));
+  --tint: light-dark(color-mix(in srgb, var(--accent) 8%, white), oklch(from var(--accent) 0.25 0.025 h));
   --surface: light-dark(#FFFFFF, #1E1E1E);
   --sunken: light-dark(#ECECE7, #0C0C0C);
   --ink: light-dark(#111111, #F2F2EE);
