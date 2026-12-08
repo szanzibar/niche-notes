@@ -141,14 +141,14 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
-            <!-- The picker hands a note over as Chrome's intent:// link, which the window passes on as it is. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="intent" android:host="widget" />
-            </intent-filter>
         <!-- Closed with a space before the bracket, since the deep-link plugin writes its links before every line that closes an activity. -->
         </activity >
+
+        <activity
+            android:name=".WidgetTapActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>

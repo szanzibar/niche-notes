@@ -123,12 +123,13 @@ function useShowNote() {
 }
 
 // The token lets the widget read from the server while the app is closed. The tree is the user's own doc, and a
-// widget given it shows all their notes.
+// widget given it shows all their notes. Only the Android app reads the hand-off, so a browser page never mints one.
 function handOff(widget: string, id: string) {
+  if (!('nicheNotesApp' in window)) return
   const tree = id === store.me!.id
   void api.widgetToken(id).then(({ token }) => {
     const query = new URLSearchParams({ id: widget, note: tree ? 'tree' : id, title: tree ? 'Notes' : titleOf(id), token })
-    window.location.href = `intent://widget?${query}#Intent;scheme=nichenotes;end`
+    window.location.href = `intent://widget?${query}`
   })
 }
 

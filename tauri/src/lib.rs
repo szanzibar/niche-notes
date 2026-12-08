@@ -18,6 +18,9 @@ use tauri_plugin_opener::OpenerExt;
 
 const ORIGIN: &str = env!("ORIGIN");
 
+#[cfg(target_os = "android")]
+struct WidgetPlugin(tauri::plugin::PluginHandle<tauri::Wry>);
+
 /// Whether the window's first page has started loading, and the link waiting for it. Android starts that page only
 /// once the window is on screen, after it has handed over the link the app was opened with, so that link waits.
 #[cfg(mobile)]
@@ -32,6 +35,30 @@ fn replace_page(window: &tauri::WebviewWindow, url: Url) {
 
 fn page(path: &str) -> Url {
     Url::parse(ORIGIN).unwrap().join(path).unwrap()
+}
+
+fn can_open_externally(url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https" | "mailto")
+}
+
+#[cfg(any(target_os = "android", test))]
+fn is_widget_pick(url: &Url) -> bool {
+    url.scheme() == "intent" && url.host_str() == Some("widget")
+}
+
+fn open_note_url(link: &Url) -> Option<Url> {
+    if link.scheme() != "nichenotes" || link.host_str() != Some("open") {
+        return None;
+    }
+    // Windows hands `nichenotes://open/n/<id>` over as `nichenotes://open/n/<id>/`.
+    let id = link.path().trim_end_matches('/').strip_prefix("/n/")?;
+    let is_uuid = id.len() == 36
+        && id.bytes().enumerate().all(|(i, b)| match i {
+            8 | 13 | 18 | 23 => b == b'-',
+            _ => b.is_ascii_hexdigit(),
+        });
+    let query = link.query().map(|q| format!("?{q}")).unwrap_or_default();
+    is_uuid.then(|| page(&format!("/n/{id}{query}")))
 }
 
 /// Brings the window forward, on `url` when there is one. Closing the window ended its webview, so this
@@ -80,10 +107,21 @@ pub fn show_window(app: &AppHandle, url: Option<Url>) {
                     "window.nicheNotesApp = {{ version: {} }}",
                     app.package_info().version.major
                 ))
-                // Another site opens in the default browser, where a passkey works, and another app's link in that app.
+                // Another site opens in the default browser, where a passkey works, and the widget picker hands off in-process on Android.
                 .on_navigation(move |to| {
                     let ours = to.origin() == home || to.scheme() == "about";
-                    if !ours {
+                    #[cfg(target_os = "android")]
+                    if is_widget_pick(to) {
+                        let (app, url) = (browser.clone(), to.to_string());
+                        std::thread::spawn(move || {
+                            let _ = app.state::<WidgetPlugin>().0.run_mobile_plugin::<()>(
+                                "pick",
+                                serde_json::json!({ "url": url }),
+                            );
+                        });
+                        return false;
+                    }
+                    if !ours && can_open_externally(to) {
                         // Off this thread, which on Android is the one the opener waits for.
                         let (browser, to) = (browser.clone(), to.to_string());
                         std::thread::spawn(move || browser.opener().open_url(to, None::<&str>));
@@ -91,9 +129,11 @@ pub fn show_window(app: &AppHandle, url: Option<Url>) {
                     ours
                 })
                 .on_new_window(move |to, _| {
-                    let _ = new_window_browser
-                        .opener()
-                        .open_url(to.as_str(), None::<&str>);
+                    if can_open_externally(&to) {
+                        let _ = new_window_browser
+                            .opener()
+                            .open_url(to.as_str(), None::<&str>);
+                    }
                     NewWindowResponse::Deny
                 });
         #[cfg(desktop)]
@@ -138,6 +178,16 @@ pub fn run() {
     // First, so a second launch hands over and ends before anything else starts.
     #[cfg(desktop)]
     let builder = desktop::plugins(builder);
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<tauri::Wry>::new("widget")
+            .setup(|app, api| {
+                let handle = api.register_android_plugin("app.nichenotes", "WidgetPlugin")?;
+                app.manage(WidgetPlugin(handle));
+                Ok(())
+            })
+            .build(),
+    );
     let app = builder
         .plugin(tauri_plugin_deep_link::init())
         // Without its click script, which has the page call the shell and so swallows every new-tab link.
@@ -158,14 +208,13 @@ pub fn run() {
                         show_window(&handle, Some(link));
                         continue;
                     }
-                    // Windows hands `nichenotes://callback?…` over as `nichenotes://callback/?…`.
-                    let path = link.path().trim_end_matches('/');
                     // A note's link opened in the browser this app signed in through.
-                    if link.host_str() == Some("open") && path.starts_with("/n/") {
-                        let query = link.query().map(|q| format!("?{q}")).unwrap_or_default();
-                        show_window(&handle, Some(page(&format!("{path}{query}"))));
+                    if let Some(target) = open_note_url(&link) {
+                        show_window(&handle, Some(target));
                         continue;
                     }
+                    // Windows hands `nichenotes://callback?…` over as `nichenotes://callback/?…`.
+                    let path = link.path().trim_end_matches('/');
                     // Pocket ID's or Google's answer to a login the window started, handed on by the browser
                     // that got it.
                     let callback = format!("{}{path}", link.host_str().unwrap_or_default());
@@ -191,4 +240,76 @@ pub fn run() {
     app.run(desktop::on_event);
     #[cfg(mobile)]
     app.run(|_, _| {});
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opener_scheme_allowlist() {
+        for ok in [
+            "https://example.com/a",
+            "http://example.com",
+            "mailto:alice@example.com",
+        ] {
+            assert!(can_open_externally(&Url::parse(ok).unwrap()), "{ok}");
+        }
+        for bad in [
+            "search-ms:query=foo",
+            "ms-word:ofe|u|https://evil.test/x.docx",
+            "smb://evil.test/share",
+            "vscode://file/etc/passwd",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "intent://widget?id=1",
+        ] {
+            assert!(!can_open_externally(&Url::parse(bad).unwrap()), "{bad}");
+        }
+    }
+
+    #[test]
+    fn widget_pick_link() {
+        assert!(is_widget_pick(
+            &Url::parse("intent://widget?id=7&note=tree&token=abc#Intent;scheme=nichenotes;end")
+                .unwrap()
+        ));
+        for bad in [
+            "intent://other?id=7",
+            "https://widget?id=7",
+            "nichenotes://widget?id=7",
+        ] {
+            assert!(!is_widget_pick(&Url::parse(bad).unwrap()), "{bad}");
+        }
+    }
+
+    #[test]
+    fn open_note_deep_link() {
+        let id = "550e8400-e29b-41d4-a716-446655440000";
+        assert_eq!(
+            open_note_url(&Url::parse(&format!("nichenotes://open/n/{id}")).unwrap()),
+            Some(page(&format!("/n/{id}")))
+        );
+        assert_eq!(
+            open_note_url(&Url::parse(&format!("nichenotes://open/n/{id}?line=Rent")).unwrap()),
+            Some(page(&format!("/n/{id}?line=Rent")))
+        );
+        assert_eq!(
+            open_note_url(&Url::parse(&format!("nichenotes://open/n/{id}/")).unwrap()),
+            Some(page(&format!("/n/{id}")))
+        );
+        for bad in [
+            r"nichenotes://open/n/\..\..\s\token",
+            "nichenotes://open/n/../s/token",
+            &format!("nichenotes://open/n/{id}/../../s/token"),
+            &format!(r"nichenotes://open/n/{id}\..\x"),
+            &format!("nichenotes://open/n/{id}/extra"),
+            "nichenotes://open/n/not-a-uuid",
+            "nichenotes://open/s/token",
+            &format!("nichenotes://other/n/{id}"),
+            &format!("https://open/n/{id}"),
+        ] {
+            assert_eq!(open_note_url(&Url::parse(bad).unwrap()), None, "{bad}");
+        }
+    }
 }

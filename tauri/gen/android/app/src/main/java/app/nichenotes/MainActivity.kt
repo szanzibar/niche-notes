@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
@@ -25,6 +26,7 @@ import androidx.core.view.updatePadding
 import com.google.firebase.messaging.FirebaseMessaging
 import java.io.File
 import java.net.URL
+import java.security.MessageDigest
 import org.json.JSONObject
 
 class MainActivity : TauriActivity() {
@@ -81,10 +83,26 @@ class MainActivity : TauriActivity() {
   // newer release is offered at once. With notifications off, none is offered.
   private fun update() {
     val apk = File(cacheDir, "update.apk")
-    // Zero when nothing usable was downloaded.
-    val ready = if (apk.exists()) packageManager.getPackageArchiveInfo(apk.path, 0)?.longVersionCode ?: 0 else 0
+    // Zero when nothing usable or signed by our key was downloaded.
+    val ready = if (apk.exists()) {
+      val signers = { info: PackageInfo? ->
+        val sha = MessageDigest.getInstance("SHA-256")
+        info?.signingInfo?.apkContentsSigners?.map { sha.digest(it.toByteArray()).toList() }?.toSet().orEmpty()
+      }
+      @Suppress("DEPRECATION")
+      val archive = packageManager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
+      @Suppress("DEPRECATION")
+      val mine = signers(packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES))
+      if (archive != null && archive.packageName == packageName && mine.isNotEmpty() && signers(archive) == mine) {
+        archive.longVersionCode
+      } else {
+        0L
+      }
+    } else {
+      0L
+    }
     val have = BuildConfig.VERSION_CODE.toLong()
-    // An update that is installed is gone, so a normal start has nothing to read.
+    // An update that is installed or failed verification is gone, so a normal start has nothing to read.
     if (ready <= have) apk.delete()
     BuildConfig.RELEASES?.let { releases -> Thread { download(releases, apk, maxOf(ready, have)) }.start() }
     val offered = getPreferences(MODE_PRIVATE)

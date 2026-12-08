@@ -15,6 +15,7 @@ test('the widget picker is the tree: choosing a note hands it to the app instead
   await newNote(page, 'Chores')
   const chores = page.url().split('/n/')[1]
 
+  await page.addInitScript(() => Object.assign(window, { nicheNotesApp: { version: 0 } }))
   await page.goto('/widget/7')
   await expect(page.getByText('Tap a note to show it in the widget')).toBeVisible()
   const fromRow = handOff(page)
@@ -51,6 +52,7 @@ test('a widget reads its note as lines with the token from the hand-off, without
       ? '#111111'
       : '#FFFFFF'
 
+  await page.addInitScript(() => Object.assign(window, { nicheNotesApp: { version: 0 } }))
   await page.goto('/widget/7')
   const picked = handOff(page)
   await row(page, 'Groceries').click()
@@ -81,6 +83,7 @@ test('the notes widget gets all the notes as the tree shows them, with nothing t
   // Wait for the new note's updates to be acknowledged before leaving the page.
   await expect.poll(() => localRows(page)).toMatchObject({ unsent: 0 })
 
+  await page.addInitScript(() => Object.assign(window, { nicheNotesApp: { version: 0 } }))
   const picked = handOff(page)
   await page.goto('/widget/7?tree')
   const query = await picked
@@ -93,6 +96,22 @@ test('the notes widget gets all the notes as the tree shows them, with nothing t
       { line: 'Chores', depth: 0, note: chores },
       { line: 'Groceries', depth: 0, note: groceries },
     ])
+})
+
+test('the widget picker does not mint or hand off a token outside the app', async ({ browser }) => {
+  phoneOnly()
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Groceries')
+  const leaked: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/widget_token') || r.url().startsWith('intent://')) leaked.push(r.url())
+  })
+
+  await page.goto('/widget/7?tree')
+  await expect(row(page, 'Groceries')).toBeVisible()
+  await row(page, 'Groceries').click()
+  await page.waitForTimeout(200)
+  expect(leaked).toEqual([])
 })
 
 test('a Due widget reads the dated lines with the app\'s sign-in, its box ticks one the way Done does, and it folds the app\'s sections', async ({ browser }) => {

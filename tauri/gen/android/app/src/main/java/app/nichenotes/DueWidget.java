@@ -34,9 +34,9 @@ public class DueWidget extends NoteWidget {
     private static final long STILL_MS = 2000;
     private static volatile long lastTick;
 
-    // The rows of a list share one tap, so they all go through WidgetActivity, which ticks without opening the app.
+    // The rows of a list share one tap, so they all go through WidgetTapActivity, which ticks without opening the app.
     static PendingIntent taps(Context context, int widget) {
-        return PendingIntent.getActivity(context, widget, new Intent(context, WidgetActivity.class),
+        return PendingIntent.getActivity(context, widget, new Intent(context, WidgetTapActivity.class),
                 PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
@@ -115,6 +115,8 @@ public class DueWidget extends NoteWidget {
         if (!TAP.equals(intent.getAction())) return;
         int[] widgets = AppWidgetManager.getInstance(context).getAppWidgetIds(new ComponentName(context, DueWidget.class));
         String section = intent.getStringExtra("section");
+        String note = intent.getStringExtra("note");
+        if (section == null && !isUuid(note)) return;
         long tapped = System.currentTimeMillis();
         JSONObject change = new JSONObject();
         try {
@@ -137,7 +139,7 @@ public class DueWidget extends NoteWidget {
                     // Offline the fold stays only here, until a refresh brings back the app's. Known and accepted.
                     Alerts.Companion.send(context, "PATCH", "/api/widget/due", change);
                 } else {
-                    int status = Alerts.Companion.send(context, "PATCH", "/api/docs/" + intent.getStringExtra("note") + "/line", change);
+                    int status = Alerts.Companion.send(context, "PATCH", "/api/docs/" + note + "/line", change);
                     if (status < 200 || (status > 299 && status != 404)) mark(context, widgets, intent, false);
                     Thread.sleep(Math.max(0, tapped + STILL_MS - System.currentTimeMillis()));
                 }

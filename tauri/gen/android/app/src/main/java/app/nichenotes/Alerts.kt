@@ -106,6 +106,8 @@ class Alerts : FirebaseMessagingService() {
 class AlertAction : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val alert = intent.extras!!
+    val note = alert.getString("note")
+    if (!NoteWidget.isUuid(note)) return
     val change = JSONObject().put("due", alert.getString("due")).put("text", alert.getString("text"))
     val to =
       if (intent.action == Alerts.SNOOZE) {
@@ -116,7 +118,7 @@ class AlertAction : BroadcastReceiver() {
     if (to != null) change.put("move_to", to).put("done", intent.action != Alerts.SNOOZE) else change.put("checked", true)
     val finished = goAsync()
     Thread {
-      val status = Alerts.send(context, "PATCH", "/api/docs/${alert.getString("note")}/line", change)
+      val status = Alerts.send(context, "PATCH", "/api/docs/$note/line", change)
       if (status in 200..299 || status == 404) {
         context.getSystemService(NotificationManager::class.java).cancel(alert.getString("tag"), 0)
         NoteWidget.refreshAll(context)
