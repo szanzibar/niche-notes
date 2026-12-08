@@ -726,22 +726,22 @@ function TrashRow({ id, selected }: { id: string; selected?: string }) {
     <div
       data-row
       data-active={active || undefined}
-      className={`relative flex items-center gap-3 px-4 ${active ? 'bg-accent text-on-accent' : 'hover:bg-bg'}`}
+      className={`relative flex flex-wrap items-center px-4 ${active ? 'bg-accent text-on-accent' : 'hover:bg-bg'}`}
       style={{ '--note': noteTheme(id).color } as React.CSSProperties}
     >
       <button
         type="button"
         aria-current={active ? 'page' : undefined}
-        className="flex min-w-0 flex-1 items-baseline gap-2 py-3 text-left"
+        className="flex w-full min-w-0 items-baseline gap-2 pb-1 pt-3 text-left"
         onClick={() => showNote(id)}
       >
         <NoteTitle id={id} active={active} />
       </button>
-      <Button className="text-sm" onClick={() => restoreNote(id)}>
+      <Button className="py-2 text-sm" onClick={() => restoreNote(id)}>
         Restore
       </Button>
       <Button
-        className="text-sm"
+        className="ml-auto py-2 text-sm"
         disabled={!s.online}
         onClick={() => {
           void purgeNote(id)
