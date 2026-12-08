@@ -5,7 +5,7 @@
 # Niche Notes
 
 **The perfect app to fit my niche: todo lists, shopping lists, random unstructured lists, notes about anything.**  
-*Offline first + real time collaboration. Simple & self hosted. Colorful, fun, data dense, sometimes even unhinged UX.*
+*Offline first + real time collaboration. Simple & self hosted. Colorful, fun, data dense UX.*
 
 [Why](#why-i-built-it) · [Notes](#real-notes-not-just-checklists) · [Due](#every-due-task-in-one-place) · [Themes](#three-themes-plus-dark-mode) · [Phone & Desktop](#everywhere-you-are) · [Self-Host](#self-hosting)
 
@@ -22,7 +22,7 @@
 - **Notes about anything + real to-dos.** Write full notes with headings, tables, quotes, code blocks, and collapsible sections — or drop checkboxes anywhere and type `tomorrow at 5pm` or `every Monday` to get due dates, reminders, and Google Calendar sync.
 - **Offline first + real time collaboration.** Works on a plane or in the grocery store backrooms where radio signals exist only in your mind. When you're back online, edits merge and sync live — edit the same shopping list together, assign tasks with `@name`, or share a guest link with someone who has no account.
 - **Easy organization.** No folders — any note can hold other notes. Pick a color for each one, pin favorites, and search everything instantly.
-- **Colorful, fun, data dense, sometimes even unhinged UX.** Flat borders, bold note colors, compact density, zero clutter, and three themes you can switch between on a whim.
+- **Colorful, fun, data dense UX.** Flat borders, bold note colors, compact density, zero clutter, and three themes you can switch between on a whim.
 - **Simple & self hosted.** Built for my wife, me, and close friends & family. No subscription, no bloat.
 
 ---
