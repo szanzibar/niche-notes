@@ -231,12 +231,12 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
         </a>
       </BubbleMenu>
       <BubbleMenu editor={editor} pluginKey="personBox" shouldShow={typingPerson} options={LINK_BOX} className="z-10 w-max">
-        <div data-box className="flex border-2 border-border bg-surface p-1">
+        <div data-box className="flex flex-col border-2 border-border bg-surface p-1 [&>button]:justify-start">
           {typed?.matches.map((user, i) => (
             <Tool
               key={user.id}
               label={user.name.split(' ')[0]}
-              active={i === 0}
+              active={i === typed.chosen}
               onClick={() => assign(editor.view, typed.line, user.id, typed)}
             >
               {user.name.split(' ')[0]}

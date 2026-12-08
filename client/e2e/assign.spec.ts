@@ -95,6 +95,37 @@ test('@ and a name assign the line and leave the text, and Escape keeps the word
   expect(await alice.evaluate(() => (window as unknown as { assignedBy: object }).assignedBy)).toEqual({ Chips: user.id })
 })
 
+test('the arrows move the highlighted name, and Enter or Tab assigns it and typing goes on', async ({ browser }) => {
+  const a = `alice-${uid()}`
+  const b = `bob-${uid()}`
+  const [, alice] = await Promise.all([signIn(browser, b), signIn(browser, a)])
+  await newNote(alice, 'Trip')
+  await shareWith(alice, b)
+  await alice.locator('.editor-body').click()
+  await tool(alice, 'Task list').click()
+
+  await alice.keyboard.type('Ice @')
+  const [first, second] = await alice.locator('[data-box] > button').all()
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await alice.keyboard.press('ArrowUp')
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await alice.keyboard.press('ArrowDown')
+  await expect(second).toHaveAttribute('aria-pressed', 'true')
+  const name = (await second.textContent())!
+  await alice.keyboard.press('Enter')
+  await expect(person(alice, 'Ice')).toHaveAttribute('data-label', name)
+  await alice.keyboard.type(' cream')
+  await expect(line(alice, 'Ice cream')).toBeVisible()
+
+  await alice.keyboard.press('Enter')
+  await alice.keyboard.type('Tea @')
+  await alice.keyboard.press('ArrowDown')
+  await alice.keyboard.press('ArrowUp')
+  await alice.keyboard.press('Tab')
+  await expect(person(alice, 'Tea')).not.toHaveAttribute('data-label', name)
+  await expect(alice.locator('.editor-body li li')).toHaveCount(0)
+})
+
 test("a guest sees a task's person only when it is the owner, and can't assign", async ({ browser }) => {
   const a = `alice-${uid()}`
   const b = `bob-${uid()}`

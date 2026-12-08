@@ -1091,6 +1091,8 @@ interface TypedPerson {
   to: number
   line: number
   matches: User[]
+  // The one Enter or Tab assigns, moved by the arrows.
+  chosen: number
 }
 type People = { at: TypedPerson | null; kept: number | null }
 export const typedPerson = new PluginKey<People>('typedPerson')
@@ -1100,8 +1102,8 @@ export const typedPerson = new PluginKey<People>('typedPerson')
 export const Assignees = (people: () => User[]) =>
   Extension.create({
     name: 'assignees',
-    // Ahead of the list's Enter, which would split the line instead of picking the person.
-    priority: 101,
+    // Ahead of the suggestions and the list's Enter and Tab, which would take the key instead of picking the person.
+    priority: 1002,
     addProseMirrorPlugins() {
       return [
         new Plugin<People>({
@@ -1122,16 +1124,26 @@ export const Assignees = (people: () => User[]) =>
               const all = people()
               const query = typed[1].toLowerCase()
               const matches = all.length > 1 ? all.filter((u) => u.name.toLowerCase().startsWith(query)) : []
-              return { at: matches.length ? { from, to: $from.pos, line: $from.before(-1), matches } : null, kept: null }
+              const meta = tr.getMeta(typedPerson)
+              const same = was.at?.from === from && was.at.matches.map((u) => u.id).join() === matches.map((u) => u.id).join()
+              const chosen = typeof meta === 'number' ? meta : same ? was.at!.chosen : 0
+              return {
+                at: matches.length ? { from, to: $from.pos, line: $from.before(-1), matches, chosen } : null,
+                kept: null,
+              }
             },
           },
           props: {
             handleKeyDown: (view, e) => {
               if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false
               const { at } = typedPerson.getState(view.state)!
-              if (!at || (e.key !== 'Escape' && e.key !== 'Enter')) return false
+              if (!at) return false
+              const choose = (chosen: number) => view.dispatch(view.state.tr.setMeta(typedPerson, chosen))
               if (e.key === 'Escape') view.dispatch(view.state.tr.setMeta(typedPerson, 'keep'))
-              else assign(view, at.line, at.matches[0].id, at)
+              else if (e.key === 'ArrowDown') choose(Math.min(at.chosen + 1, at.matches.length - 1))
+              else if (e.key === 'ArrowUp') choose(Math.max(at.chosen - 1, 0))
+              else if (e.key === 'Enter' || e.key === 'Tab') assign(view, at.line, at.matches[at.chosen].id, at)
+              else return false
               return true
             },
             decorations: (state) => {
