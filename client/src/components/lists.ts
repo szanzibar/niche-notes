@@ -1353,11 +1353,13 @@ export const HideChecked = (hiding: () => boolean) =>
             return DecorationSet.create(state.doc, found)
           },
         },
-        appendTransaction: (_transactions, _old, state) => {
+        appendTransaction: (_transactions, old, state) => {
           const { $from } = state.selection
           const depth = hiding() ? doneDepth($from) : 0
           if (!depth) return null
-          const to = visibleFrom(state, $from.before(depth), -1) ?? visibleFrom(state, $from.after(depth), 1)
+          const above = visibleFrom(state, $from.before(depth), -1)
+          const below = visibleFrom(state, $from.after(depth), 1)
+          const to = $from.pos > old.selection.from ? (below ?? above) : (above ?? below)
           return to && state.tr.setSelection(to)
         },
         // A tap, a key, a scroll or an edit from anyone counts as the note moving.

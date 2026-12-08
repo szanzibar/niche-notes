@@ -434,6 +434,20 @@ for (const width of widths) {
       expect(await caret(page)).toEqual(lines)
     })
 
+    test('the arrow keys carry the caret through a task that is checked but not yet hidden', async ({ browser }) => {
+      const page = await open(browser, width, 'A', 'B', 'C')
+      await page.getByRole('button', { name: 'More' }).click()
+      await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
+      await page.keyboard.press('Escape')
+      await page.clock.install({ time: Date.now() })
+      await tick(page, 'B')
+      await tapLineEnd(page, 'A')
+      await page.keyboard.press('ArrowDown')
+      expect(await caret(page)).toEqual(['A', 'B', mark + 'C'])
+      await page.keyboard.press('ArrowUp')
+      expect(await caret(page)).toEqual(['A' + mark, 'B', 'C'])
+    })
+
     test('Backspace at the start of the line below a hidden task joins it to the line in view above', async ({ browser }) => {
       const page = await open(browser, width, 'Milk')
       await page.keyboard.press('Enter')
