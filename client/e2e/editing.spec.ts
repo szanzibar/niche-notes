@@ -216,6 +216,15 @@ for (const width of widths) {
       await tool(page, 'Assign').click()
       await tool(page, bob[0].toUpperCase() + bob.slice(1).toLowerCase()).click()
       await page.keyboard.press('Escape')
+      // The server takes `assignedBy` off about two seconds later, and that update rebuilds the open note under the caret.
+      await expect
+        .poll(() => page.evaluate(() => {
+          const editor = (document.querySelector('.editor-body') as HTMLElement & { editor: Editor }).editor
+          let pending = false
+          editor.state.doc.descendants((node) => void (pending ||= node.attrs.assignedBy != null))
+          return pending
+        }))
+        .toBe(false)
       await tapLine(page, 'ffff')
       await page.keyboard.press('Tab')
       await tapLine(page, 'ffff')
