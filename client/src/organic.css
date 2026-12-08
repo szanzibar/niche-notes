@@ -66,7 +66,7 @@ html[data-look="organic"] body {
 html[data-look="organic"] ::selection { background: var(--selection-bg); }
 
 /* Titles, headings and bars take the hand axes, and the text of a note stays calm. */
-html[data-look="organic"] :is(.note-header, aside > header, aside > footer, [data-toolbar], [data-push], [data-menu-item], [data-popover] p, [data-window] [data-heading], [data-section-head], [data-row] [data-name]) {
+html[data-look="organic"] :is(.note-header, aside > header, aside > footer, [data-toolbar], [data-push], [data-menu-item], [data-popover] p, [data-section-head], [data-row] [data-name]) {
   font-variation-settings: var(--hand-axes);
 }
 

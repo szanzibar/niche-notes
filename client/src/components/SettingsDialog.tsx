@@ -112,8 +112,8 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
               </IconButton>
             </Dialog.Close>
           </div>
-          <section data-group>
-            <p data-heading className="mb-2 font-medium">Appearance</p>
+          <section data-group data-section className="border-t-2 border-border pt-2">
+            <p data-section-label className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Appearance</p>
             <div className="flex flex-wrap gap-2">
               {APPEARANCES.map(([name, value]) => (
                 <Button
@@ -126,8 +126,8 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
               ))}
             </div>
           </section>
-          <section data-group className="mt-5">
-            <p data-heading className="mb-2 font-medium">Theme</p>
+          <section data-group data-section className="mt-4 border-t-2 border-border pt-2">
+            <p data-section-label className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Theme</p>
             <div className="flex flex-wrap gap-2">
               {LOOKS.map(([name, value]) => (
                 <Button
@@ -140,8 +140,8 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
               ))}
             </div>
           </section>
-          <section data-group className="mt-5">
-            <p data-heading className="mb-2 font-medium">Density</p>
+          <section data-group data-section className="mt-4 border-t-2 border-border pt-2">
+            <p data-section-label className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Density</p>
             <div className="flex flex-wrap gap-2">
               {DENSITIES.map(([name, value]) => (
                 <Button
@@ -155,9 +155,9 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
             </div>
           </section>
           {alerts && (
-            <section data-group className="mt-5">
+            <section data-group data-section className="mt-4 border-t-2 border-border pt-2">
               <div className="mb-2 flex items-center">
-                <p data-heading className="font-medium">Alerts</p>
+                <p data-section-label className="text-xs font-bold uppercase tracking-wide text-ink-muted">Alerts</p>
                 {alerts === 'denied' && (
                   <Info label="About alerts">
                     Allow notifications for Niche Notes in your phone's settings, then close the app and open it again.
@@ -176,9 +176,9 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
               {alerts === 'denied' && <p className="text-sm text-ink-muted">Blocked on this device.</p>}
             </section>
           )}
-          <section data-group className="mt-5">
+          <section data-group data-section className="mt-4 border-t-2 border-border pt-2">
             <div className="mb-2 flex items-center">
-              <p data-heading className="font-medium">Nightly reminder</p>
+              <p data-section-label className="text-xs font-bold uppercase tracking-wide text-ink-muted">Nightly reminder</p>
               <Info label="About the nightly reminder">
                 An alert at this time while tasks are due that day or overdue, to finish or move them. It turns itself
                 off after three nights in a row that find tasks overdue.
@@ -203,9 +203,9 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
               )}
             </div>
           </section>
-          <section data-group className="mt-5">
+          <section data-group data-section className="mt-4 border-t-2 border-border pt-2">
             <div className="mb-2 flex items-center">
-              <p data-heading className="font-medium">Calendar</p>
+              <p data-section-label className="text-xs font-bold uppercase tracking-wide text-ink-muted">Calendar</p>
               <Info label="About the calendar">
                 Dated tasks go to a Niche Notes calendar in your Google Calendar, a minute after each change.
                 Edit them here, since changes made in Google Calendar don't come back.
@@ -230,15 +230,15 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
               </Button>
             )}
           </section>
-          <section data-group className="mt-5">
-            <p data-heading className="mb-2 font-medium">Account</p>
+          <section data-group data-section className="mt-4 border-t-2 border-border pt-2">
+            <p data-section-label className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Account</p>
             <p className="mb-2 text-sm text-ink-muted">{s.me!.name}</p>
             <Button onClick={() => void signOut()}>Sign out</Button>
           </section>
           {/* Android's WebView drops downloads. */}
           {!inAndroidApp() && (
-            <section data-group className="mt-5">
-              <p data-heading className="mb-2 font-medium">Advanced</p>
+            <section data-group data-section className="mt-4 border-t-2 border-border pt-2">
+              <p data-section-label className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Advanced</p>
               <div className="flex flex-wrap gap-x-3">
                 <Dialog.Close asChild>
                   <Button onClick={onExportNote}>Export note</Button>
@@ -249,8 +249,8 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
               </div>
             </section>
           )}
-          <section data-group className="mt-5">
-            <p data-heading className="mb-2 font-medium">Version</p>
+          <section data-group data-section className="mt-4 border-t-2 border-border pt-2">
+            <p data-section-label className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Version</p>
             <div className="flex flex-wrap items-baseline gap-x-3">
               <p className="text-sm text-ink-muted">
                 Server {import.meta.env.VITE_BUILD || 'dev'}

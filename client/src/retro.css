@@ -587,7 +587,7 @@ html[data-look="retro"] [data-group] > :first-child {
   color: var(--ink);
   font-weight: 700;
 }
-html[data-look="retro"] [data-group] [data-heading] { font-weight: 700; }
+html[data-look="retro"] [data-group] [data-section-label] { color: var(--ink); }
 
 /* ---- Versions ---- */
 
