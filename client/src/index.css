@@ -97,8 +97,6 @@ body {
 .editor-body :is(.due-chip, .person-chip, .task-count)::after { content: attr(data-label); }
 /* The count sits with the chips without their border, and a tap on it lands in the text. */
 .editor-body .task-count { font-size: 0.8rem; font-weight: 700; line-height: 1.4; color: var(--ink-muted); white-space: nowrap; pointer-events: none; }
-/* A folded heading counts the lines it hides, like a parent task counts its nested ones. */
-.editor-body :is(h1, h2, h3)[data-hides]::after { content: attr(data-hides); margin-left: 0.6rem; font-size: 0.8rem; font-weight: 700; line-height: 1.4; color: var(--ink-muted); white-space: nowrap; }
 .editor-body .due-chip[data-overdue] { color: var(--overdue-ink, var(--accent-ink)); border-color: var(--overdue-ink, var(--accent-ink)); }
 .editor-body li[data-checked="true"] > .line-meta > :is(.due-chip, .person-chip) { color: var(--ink-muted); border-color: var(--ink-muted); }
 /* Words typed as a date and the date they are about to become wear the same fill, so one reads as the other. */
@@ -130,6 +128,8 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
 .line-fold svg { display: var(--fold-svg, block); width: 1rem; height: 1rem; }
 .line-fold::before { content: ""; display: var(--fold-art, none); flex: none; box-sizing: border-box; width: var(--fold-size, 9px); height: var(--fold-size, 9px); border: var(--fold-border, 0); background: var(--fold-open); }
 .line-fold[aria-expanded="false"]::before { background: var(--fold-shut); }
+.editor-body .fold-hidden { position: relative; display: flex; align-items: center; height: 2rem; font-size: 0.8rem; font-weight: 700; color: var(--ink-muted); cursor: pointer; user-select: none; }
+.fold-hidden svg { position: absolute; left: -2.75rem; width: 1.25rem; height: 1rem; }
 .line-fold:hover { color: var(--accent-ink); }
 .editor-body :is(ul:not([data-type="taskList"]), ol) > li > .line-fold { left: calc(-1.5rem - 2.75rem); }
 .editor-body li[data-folded] > .line-fold, .editor-body li[data-folded] > div > .line-fold { opacity: 1; }

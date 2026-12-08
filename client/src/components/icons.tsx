@@ -58,11 +58,12 @@ export const ChevronRightIcon = icon(CHEVRON_RIGHT, 'chevronRight')
 export const CHEVRON_DOWN = 'M6 9l6 6 6-6'
 export const ChevronDownIcon = icon(CHEVRON_DOWN, 'chevronDown')
 export const ChevronUpIcon = icon('M18 15l-6-6-6 6', 'chevronUp')
+export const MORE = 'M5 12h.01M12 12h.01M19 12h.01'
 export function MoreIcon({ className = SIZE }: { className?: string }) {
   if (useContext(Look) === 'retro') return <PixelIcon name="more" className={className} />
   return (
     <svg {...base} strokeWidth={3.5} className={className} fill="none" aria-hidden>
-      <path d="M5 12h.01M12 12h.01M19 12h.01" />
+      <path d={MORE} />
     </svg>
   )
 }

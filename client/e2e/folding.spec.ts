@@ -376,17 +376,29 @@ const heading = (page: Page, text: string) => body(page).locator('h1, h2', { has
 const fold = (page: Page, text: string) => heading(page, text).locator('.line-fold')
 const para = (page: Page, text: string) => body(page).locator('> p').getByText(text, { exact: true })
 
-test('a folded heading shows how many lines it hides, beside it and not in the text', async ({ browser }) => {
+test('a folded heading shows how many lines it hides in a row under it, and not in the text', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await outline(page)
-  const count = (text: string) =>
-    heading(page, text).evaluate((h) => getComputedStyle(h, '::after').content)
+  const row = body(page).locator('.fold-hidden')
   await fold(page, 'Fruit').click()
-  expect(await count('Fruit')).toBe('"3"')
+  await expect(row).toHaveText('3 lines hidden')
   await expect(heading(page, 'Fruit')).toHaveText('Fruit')
-  await fold(page, 'Fruit').click()
-  expect(await count('Fruit')).toBe('none')
-  await expect(heading(page, 'Fruit')).not.toHaveAttribute('data-hides')
+  await expect(row.locator('xpath=preceding-sibling::*[1]')).toHaveText('Fruit')
+  await expect(body(page).locator('h1, h2, p', { hasText: 'hidden' })).toHaveCount(0)
+
+  await heading(page, 'Fruit').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.type('x')
+  await expect(heading(page, 'Veg')).toHaveText('Vegx')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.type('y')
+  await expect(body(page).locator('h1').first()).toContainText('y')
+
+  await row.click()
+  await expect(row).toHaveCount(0)
+  await expect(para(page, 'Lemons')).toBeVisible()
 })
 
 test('a heading folds everything down to the next heading of its level or higher, per person and per device', async ({

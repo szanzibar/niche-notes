@@ -12,7 +12,7 @@ import type { User } from '../lib/types'
 import { store } from '../sync/store'
 import { folds, settings } from '../sync/tree'
 import { chipLabel, describeRule, nextDue, overdue, parseDay, parseRule, type Typed, typedDates, withTyped } from './dates'
-import { CHEVRON_DOWN, CHEVRON_RIGHT, GRIP } from './icons'
+import { CHEVRON_DOWN, CHEVRON_RIGHT, GRIP, MORE } from './icons'
 
 export type ListType = 'taskList' | 'bulletList' | 'orderedList'
 const ITEM: Record<ListType, string> = { taskList: 'taskItem', bulletList: 'listItem', orderedList: 'listItem' }
@@ -1590,6 +1590,20 @@ export const FoldLines = (note: string) =>
         })
         return el
       }
+      const hiddenRow = (count: number) => (view: EditorView, getPos: () => number | undefined) => {
+        const el = document.createElement('div')
+        el.className = 'fold-hidden'
+        el.contentEditable = 'false'
+        el.role = 'button'
+        el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${MORE}"/></svg>${count} ${count === 1 ? 'line' : 'lines'} hidden`
+        el.addEventListener('mousedown', (e) => e.preventDefault())
+        el.addEventListener('click', () => {
+          const pos = getPos()
+          const heading = pos != null && view.state.doc.resolve(pos).nodeBefore
+          if (heading) toggle(note, view, pos - heading.nodeSize)
+        })
+        return el
+      }
       return [
         new Plugin<Set<string>>({
           key: foldedLines,
@@ -1692,7 +1706,13 @@ export const FoldLines = (note: string) =>
                 state.doc.nodesBetween(range.from, range.to, (hidden) => {
                   if (hidden.isTextblock) hiddenLines++
                 })
-                found.push(Decoration.node(pos, pos + node.nodeSize, { 'data-folded': '', 'data-hides': String(hiddenLines) }))
+                found.push(Decoration.node(pos, pos + node.nodeSize, { 'data-folded': '' }))
+                found.push(
+                  Decoration.widget(range.from, hiddenRow(hiddenLines), {
+                    key: `hidden-${hiddenLines}`,
+                    ignoreSelection: true,
+                  }),
+                )
                 state.doc.nodesBetween(range.from, range.to, (hidden, at) => {
                   found.push(
                     Decoration.node(
