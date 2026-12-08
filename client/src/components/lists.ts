@@ -1689,7 +1689,11 @@ export const FoldLines = (note: string) =>
                 const open = !folded.has(node.attrs.id)
                 found.push(widget(pos, open))
                 if (open) return
-                found.push(Decoration.node(pos, pos + node.nodeSize, { 'data-folded': '' }))
+                let hiddenLines = 0
+                state.doc.nodesBetween(range.from, range.to, (hidden) => {
+                  if (hidden.isTextblock) hiddenLines++
+                })
+                found.push(Decoration.node(pos, pos + node.nodeSize, { 'data-folded': '', 'data-hides': String(hiddenLines) }))
                 state.doc.nodesBetween(range.from, range.to, (hidden, at) => {
                   found.push(
                     Decoration.node(

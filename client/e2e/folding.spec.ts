@@ -376,6 +376,19 @@ const heading = (page: Page, text: string) => body(page).locator('h1, h2', { has
 const fold = (page: Page, text: string) => heading(page, text).locator('.line-fold')
 const para = (page: Page, text: string) => body(page).locator('> p').getByText(text, { exact: true })
 
+test('a folded heading shows how many lines it hides, beside it and not in the text', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await outline(page)
+  const count = (text: string) =>
+    heading(page, text).evaluate((h) => getComputedStyle(h, '::after').content)
+  await fold(page, 'Fruit').click()
+  expect(await count('Fruit')).toBe('"3"')
+  await expect(heading(page, 'Fruit')).toHaveText('Fruit')
+  await fold(page, 'Fruit').click()
+  expect(await count('Fruit')).toBe('none')
+  await expect(heading(page, 'Fruit')).not.toHaveAttribute('data-hides')
+})
+
 test('a heading folds everything down to the next heading of its level or higher, per person and per device', async ({
   browser,
 }) => {
