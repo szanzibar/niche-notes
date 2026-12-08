@@ -260,12 +260,11 @@ export function typedDates(text: string, now = new Date()): Typed[] {
     else if (clock) {
       let hour = clock[3] ? (Number(clock[1]) % 12) + (clock[3] === 'p' ? 12 : 0) : Number(clock[1])
       const minute = clock[2] ?? '00'
-      const named = g.day ?? g.pday
       // A bare 1 to 6 is the afternoon, since nobody means "dentist at 3" as 3 AM. Tonight is the evening, and
       // a bare morning hour that has gone by today means the one tonight.
       if (!clock[3] && /^[1-6]$/.test(clock[1])) hour += 12
       const gone = hour * 60 + Number(minute) < now.getHours() * 60 + now.getMinutes()
-      if (!clock[3] && hour >= 1 && hour < 12 && (named === 'tonight' || (named === 'today' && gone))) hour += 12
+      if (!clock[3] && hour >= 1 && hour < 12 && (dayWord === 'tonight' || (dayWord === 'today' && gone))) hour += 12
       typed.time = `${pad(hour)}:${minute}`
     }
     found.push(typed)
