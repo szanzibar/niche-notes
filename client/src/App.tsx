@@ -167,6 +167,6 @@ if (/^\/n\/|[?&](n=|new\b)/.test(location.pathname + location.search)) void load
 function Note({ id }: { id?: string }) {
   const [editor, setEditor] = useState<Awaited<ReturnType<typeof loadEditor>>>()
   useEffect(() => void loadEditor().then(setEditor), [])
-  if (!id) return <p className="m-auto text-ink-muted">Pick a note, or make a new one.</p>
+  if (!id) return null
   return editor && <editor.NoteView key={id} id={id} />
 }

@@ -105,7 +105,7 @@ test('a note opened while another is open takes its place, so back returns to th
   await newNote(page, 'Second')
   await row(page, 'First').click()
   await page.goBack()
-  await expect(page.getByText('Pick a note, or make a new one.')).toBeVisible()
+  await expect(page.getByPlaceholder('Title')).toHaveCount(0)
 })
 
 test('Recent leaves out the open note, so its top row goes back to the note before', async ({ browser }) => {
@@ -345,7 +345,7 @@ test('the new-note link starts a note on top in its title, and opens that note a
   await expect(page).not.toHaveURL(blank)
   await expect.poll(() => rowTitles(page)).toEqual(['Untitled', 'Hardware', 'Groceries'])
   await page.goBack()
-  await expect(page.getByText('Pick a note, or make a new one.')).toBeVisible()
+  await expect(page.getByPlaceholder('Title')).toHaveCount(0)
 })
 
 test('under Retro, a trashed note’s Restore and Delete forever keep their padding and a button’s height', async ({
