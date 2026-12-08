@@ -1,6 +1,6 @@
 import { TaskItem as TipTapTaskItem } from '@tiptap/extension-list'
 import { NodeRangeSelection } from '@tiptap/extension-node-range'
-import { DOMSerializer, Fragment, type Node, type ResolvedPos } from '@tiptap/pm/model'
+import { DOMSerializer, Fragment, type Node, type ResolvedPos, Slice } from '@tiptap/pm/model'
 import { type EditorState, NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
 import { Decoration, DecorationSet, type EditorView, type NodeViewConstructor } from '@tiptap/pm/view'
@@ -283,6 +283,21 @@ export const ListKeys = Extension.create({
         'Alt-Shift-ArrowDown': () => move(1),
       }
     },
+    addProseMirrorPlugins: () => [
+      new Plugin({
+        props: {
+          // Plain text parses to paragraphs, which a line would take as extra paragraphs of its own.
+          transformPasted(slice, view) {
+            const { $from } = view.state.selection
+            const line = $from.depth > 1 ? $from.node(-1) : null
+            if (!line || !isLine(line) || slice.content.childCount < 2) return slice
+            if (!slice.content.content.every((node) => node.type.name === 'paragraph')) return slice
+            const lines = slice.content.content.map((node) => line.type.create(null, node))
+            return new Slice(Fragment.from($from.node(-2).type.create(null, lines)), 3, 3)
+          },
+        },
+      }),
+    ],
   })
 
 // Two lists of one type side by side read as one list with a gap, and Indent can't cross the gap, so an edit

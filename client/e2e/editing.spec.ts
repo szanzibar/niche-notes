@@ -261,10 +261,12 @@ for (const width of widths) {
     })
 
     test('pasting three lines of plain text into a task list makes three tasks', async ({ browser }) => {
-      // The three lines land as paragraphs inside one task, since a task holds more than one paragraph.
-      test.fail()
       const page = await open(browser, width, 'x')
       await page.keyboard.press('Backspace')
+      // Android's Backspace reaches the editor a moment after the page shows it.
+      await expect
+        .poll(() => page.evaluate(() => (document.querySelector('.editor-body') as HTMLElement & { editor: Editor }).editor.state.doc.textContent))
+        .toBe('')
       await page.evaluate(() => {
         const data = new DataTransfer()
         data.setData('text/plain', 'one\ntwo\nthree')
