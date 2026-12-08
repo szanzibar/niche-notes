@@ -16,10 +16,11 @@ manifest=gen/android/app/src/main/AndroidManifest.xml
 if [ "${1:-}" = --dev ]; then
   shift
   dev=1
-  # Without the real app's links, so it never takes them. Tauri then writes a manifest without them, so the committed
-  # one goes back afterwards.
+  # Vite's links in place of the real app's, since a widget or an alert opens a note only through a link the app
+  # claims, and it must never take the real app's. Tauri writes them into the manifest, so the committed one goes
+  # back afterwards.
   unset PHX_HOST ANDROID_APP_ID
-  set -- --debug --config '{"identifier":"app.nichenotes","plugins":{"deep-link":{"mobile":[]}}}' "$@"
+  set -- --debug --config '{"identifier":"app.nichenotes","plugins":{"deep-link":{"mobile":[{"scheme":["http"],"host":"localhost"}]}}}' "$@"
   keep=$(mktemp)
   cp "$manifest" "$keep"
   trap 'cp "$keep" "$manifest"; rm -f "$keep"' EXIT
