@@ -156,7 +156,6 @@ html[data-look="organic"] [data-drop-into] { outline: 2px dashed var(--accent-in
 html[data-look="organic"] [data-row][data-active] {
   color: var(--on-accent);
   --sk-fill-color: var(--note);
-  --sk-ink-color: light-dark(var(--ink), var(--note-text));
 }
 html[data-look="organic"] [data-row] .note-ink { color: light-dark(oklch(from var(--note) min(l, 0.6) c h), var(--note-text)); }
 html[data-look="organic"] [data-row] :is([data-meta], [data-gutter]) { color: light-dark(var(--ink-muted), var(--note-text)); }

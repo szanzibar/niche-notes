@@ -75,6 +75,16 @@ test("in dark, a row that isn't open keeps its color solid, since a see-through 
   await expect.poll(fill).toMatch(/^rgb\([^/]+\)$/)
 })
 
+test("the open note's row keeps its ring at the edge and its fill a gap inside", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Garden')
+  await chooseTheme(page, 'Organic')
+  const mask = (name: string) =>
+    page.locator('[data-row][data-active]').evaluate((row, n) => decodeURIComponent(row.style.getPropertyValue(`--sk-${n}`)), name)
+  await expect.poll(() => mask('fill')).toContain('translate(6 6)')
+  expect(await mask('ink')).toContain('translate(2 2)')
+})
+
 test("the editor bar keeps no scrollbar under Organic's own scrollbars", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Bar', 'text')

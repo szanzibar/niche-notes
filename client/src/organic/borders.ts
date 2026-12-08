@@ -9,13 +9,15 @@ interface Spec {
   // Distance from the element's bottom edge when it shouldn't bleed below, as for the note's header.
   bottom?: number
   amp?: number
+  // How far the fill sits inside the ring.
+  gap?: number
 }
 
 // What each of the app's hooks draws around it. The element's size and key decide the drawing.
 const TARGETS: [string, (el: HTMLElement) => Spec][] = [
   ['[data-window], [data-popover], [data-box]', () => ({ kind: 'card', r: 16 })],
   ['[data-field]', () => ({ kind: 'card', r: 10 })],
-  ['[data-row], [data-ghost]', (el) => ({ kind: el.hasAttribute('data-active') || el.getAttribute('aria-selected') === 'true' ? 'card' : 'blob', r: 12 })],
+  ['[data-row], [data-ghost]', (el) => el.hasAttribute('data-active') || el.getAttribute('aria-selected') === 'true' ? { kind: 'card', r: 12, gap: 4 } : { kind: 'blob', r: 12 }],
   ['[data-tabs] [aria-pressed="true"]', () => ({ kind: 'ring', r: 16 })],
   ['.note-header', () => ({ kind: 'blob', r: 4, out: 6, bottom: 1, amp: 2.4 })],
   ['aside', () => ({ kind: 'side' })],
@@ -75,7 +77,11 @@ function drawing(el: HTMLElement, spec: Spec, key: string, w: number, h: number)
   // A window scrolls its content, so its card is a background that stays put.
   if (spec.kind === 'card' && el.matches('[data-window]'))
     return { card: url(svg(W, H, `<g fill="${dark ? '#26231f' : '#fff'}">${blob}</g><g fill="${ink}">${ring}</g>`)) }
-  if (spec.kind === 'card') return { fill: url(svg(W, H, blob)), ink: url(svg(W, H, ring)) }
+  if (spec.kind === 'card') {
+    const g = spec.gap ?? 0
+    const inset = g ? `<g transform="translate(${2 + g} ${2 + g})"><path d="${blobPath(W - 4 - 2 * g, H - 4 - 2 * g, key, { amp, r: Math.max(r - g, 2), out: 0 })}"/></g>` : blob
+    return { fill: url(svg(W, H, inset)), ink: url(svg(W, H, ring)) }
+  }
   if (spec.kind === 'side')
     return { ink: url(svg(w, h, `<path d="${linePath(h, key, { amp: amp * 0.8, width: 2.2 })}" transform="translate(${w - 2} 0) rotate(90)"/>`)) }
   const y = spec.kind === 'under' ? h - 3 : 3
@@ -95,7 +101,7 @@ function draw(el: HTMLElement) {
   if (!w || !h) return
   const spec = target[1](el)
   const key = el.dataset.id ?? el.getAttribute('aria-label') ?? el.textContent.slice(0, 40)
-  const cached = [spec.kind, key, w, h, spec.r, spec.out, spec.bottom, isDark()].join('|')
+  const cached = [spec.kind, key, w, h, spec.r, spec.out, spec.bottom, spec.gap, isDark()].join('|')
   if (drawn.size > 4000) drawn.clear()
   if (!drawn.has(cached)) drawn.set(cached, drawing(el, spec, key, w, h))
   if (getComputedStyle(el).position === 'static') el.style.position = 'relative'
