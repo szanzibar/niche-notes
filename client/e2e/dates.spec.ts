@@ -929,6 +929,17 @@ test('typed words read as the dates they say', () => {
   expect(read('dentist friday at 3am')).toEqual({ words: 'friday at 3am', due: '2026-11-20T03:00', repeat: null })
   expect(read('dentist friday at 3:30')).toEqual({ words: 'friday at 3:30', due: '2026-11-20T15:30', repeat: null })
   expect(read('dentist friday at 14')).toEqual({ words: 'friday at 14', due: '2026-11-20T14:00', repeat: null })
+  // The time may come first, joined to the day by "on" or nothing.
+  expect(read('meet dan at 3 on friday')).toEqual({ words: 'at 3 on friday', due: '2026-11-20T15:00', repeat: null })
+  expect(read('meet dan at 9:30 friday')).toEqual({ words: 'at 9:30 friday', due: '2026-11-20T09:30', repeat: null })
+  // Tonight is today's evening, and a bare hour that has gone by today means the evening.
+  expect(read('movie tonight at 8')).toEqual({ words: 'tonight at 8', due: '2026-11-16T20:00', repeat: null })
+  expect(read('movie tonight')).toEqual({ words: 'tonight', due: '2026-11-16', repeat: null })
+  expect(read('call today at 9')).toEqual({ words: 'today at 9', due: '2026-11-16T21:00', repeat: null })
+  expect(read('call today at 9am')).toEqual({ words: 'today at 9am', due: '2026-11-16T09:00', repeat: null })
+  const early = new Date(2026, 10, 16, 8)
+  const [today9] = typedDates('call today at 9', early)
+  expect(withTyped({}, today9, early).due).toBe('2026-11-16T09:00')
   expect(read('lunch at noon')).toEqual({ words: 'at noon', due: '2026-11-17T12:00', repeat: null })
   expect(read('call friday noon')).toEqual({ words: 'friday noon', due: '2026-11-20T12:00', repeat: null })
   expect(read('lock up every day at midnight')).toEqual({ words: 'every day at midnight', due: '2026-11-17T00:00', repeat: daily })

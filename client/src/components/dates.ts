@@ -153,7 +153,7 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 const WEEKDAY = WEEKDAYS.join('|')
 const MONTH =
   'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?'
-const NEAR: Record<string, number> = { today: 0, tomorrow: 1, 'next week': 7 }
+const NEAR: Record<string, number> = { today: 0, tonight: 0, tomorrow: 1, 'next week': 7 }
 const EACH: Record<string, string> = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }
 const NTH = ['first', 'second', 'third', 'fourth', 'last']
 const HOUR = '(?:[01]?\\d|2[0-3])'
@@ -162,7 +162,7 @@ const HOUR = '(?:[01]?\\d|2[0-3])'
 const CLOCK = `(?:at (?:${HOUR}[0-5]\\d|noon|midnight)|(?:at )?(?:${HOUR}:[0-5]\\d(?: ?[ap]m)?|${HOUR} ?[ap]m))`
 const TIME = `${CLOCK}|at ${HOUR}|noon|midnight`
 const DAY = [
-  'today|tomorrow|next week',
+  'today|tonight|tomorrow|next week',
   `(?:next )?(?:${WEEKDAY})`,
   `(?:${MONTH}) \\d{1,2}(?:st|nd|rd|th)?(?:,? 20\\d\\d)?`,
   `\\d{1,2}(?:st|nd|rd|th)? (?:${MONTH})(?: 20\\d\\d)?`,
@@ -176,6 +176,7 @@ const REPEAT =
 const TYPED = new RegExp(
   `(?<![\\w'’-])(?:` +
     `(?<day>${DAY})(?: (?<dtime>${TIME}))?|` +
+    `(?<ptime>${TIME}) (?:on )?(?<pday>${DAY})|` +
     `(?:${REPEAT})(?: (?<rtime>${TIME})(?: until (?<runtil>${DAY}))?| until (?<runtil2>${DAY})(?: (?<rtime2>${TIME}))?)?|` +
     `(?<alone>${CLOCK})` +
     `)(?![\\w'’:-])`,
@@ -215,8 +216,9 @@ export function typedDates(text: string, now = new Date()): Typed[] {
     const g = Object.fromEntries(Object.entries(match.groups!).map(([name, value]) => [name, value?.toLowerCase()]))
     const typed: Typed = { from: match.index, to: match.index + match[0].length }
 
-    if (g.day) {
-      const day = parseTypedDay(g.day, now)
+    const dayWord = g.day ?? g.pday
+    if (dayWord) {
+      const day = parseTypedDay(dayWord, now)
       if (!day) continue
       typed.day = day
     }
@@ -251,15 +253,20 @@ export function typedDates(text: string, now = new Date()): Typed[] {
       }
     }
 
-    const words = g.dtime ?? g.rtime ?? g.rtime2 ?? g.alone ?? ''
+    const words = g.dtime ?? g.ptime ?? g.rtime ?? g.rtime2 ?? g.alone ?? ''
     const clock = /^at (\d{1,2})(\d\d)$/.exec(words) ?? /(\d{1,2})(?::(\d\d))?(?: ?([ap])m)?$/.exec(words)
     if (words.endsWith('noon')) typed.time = '12:00'
     else if (words.endsWith('midnight')) typed.time = '00:00'
     else if (clock) {
-      // A bare 1 to 6 is the afternoon, since nobody means "dentist at 3" as 3 AM.
-      const afternoon = !clock[3] && /^[1-6]$/.test(clock[1])
-      const hour = clock[3] ? (Number(clock[1]) % 12) + (clock[3] === 'p' ? 12 : 0) : Number(clock[1]) + (afternoon ? 12 : 0)
-      typed.time = `${pad(hour)}:${clock[2] ?? '00'}`
+      let hour = clock[3] ? (Number(clock[1]) % 12) + (clock[3] === 'p' ? 12 : 0) : Number(clock[1])
+      const minute = clock[2] ?? '00'
+      const named = g.day ?? g.pday
+      // A bare 1 to 6 is the afternoon, since nobody means "dentist at 3" as 3 AM. Tonight is the evening, and
+      // a bare morning hour that has gone by today means the one tonight.
+      if (!clock[3] && /^[1-6]$/.test(clock[1])) hour += 12
+      const gone = hour * 60 + Number(minute) < now.getHours() * 60 + now.getMinutes()
+      if (!clock[3] && hour >= 1 && hour < 12 && (named === 'tonight' || (named === 'today' && gone))) hour += 12
+      typed.time = `${pad(hour)}:${minute}`
     }
     found.push(typed)
   }
