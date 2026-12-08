@@ -17,7 +17,7 @@ html[data-look="organic"] {
   --surface: light-dark(#ffffff, #26231f);
   --sunken: var(--bg);
   --border: var(--ink);
-  --accent-ink: light-dark(color-mix(in oklab, var(--accent) 62%, #000), color-mix(in oklab, var(--accent) 70%, #fff));
+  --accent-ink: light-dark(color-mix(in oklab, var(--accent) 62%, #000), color-mix(in srgb, var(--accent) 70%, #fff));
 
   --hand: "Shantell Sans Variable", system-ui, sans-serif;
   --hand-axes: "INFM" 100, "BNCE" 45;
@@ -25,7 +25,7 @@ html[data-look="organic"] {
 
   --editor-leading: 1.55;
   --link-underline: wavy;
-  --mark-bg: color-mix(in oklab, var(--note) 55%, var(--paper));
+  --mark-bg: color-mix(in srgb, var(--note) 55%, var(--paper));
   --mark-radius: 12px 7px 11px 8px / 8px 11px 7px 12px;
   --selection-bg: color-mix(in oklab, var(--note) 40%, transparent);
   --bullet-ink: var(--accent-ink);
@@ -151,7 +151,7 @@ html[data-look="organic"] [data-row] {
 }
 html[data-look="organic"] [data-row]:active:not([data-active]) { --sk-fill-color: light-dark(color-mix(in oklab, var(--note) 50%, transparent), oklch(from var(--note) 0.5 c h)); }
 html[data-look="organic"] [data-row][aria-selected="true"] { outline: 0; }
-html[data-look="organic"] [data-ghost] { border: 0; --sk-fill-color: light-dark(color-mix(in oklab, var(--note) 45%, var(--paper)), oklch(from var(--note) 0.42 c h)); }
+html[data-look="organic"] [data-ghost] { border: 0; --sk-fill-color: light-dark(color-mix(in srgb, var(--note) 45%, var(--paper)), oklch(from var(--note) 0.42 c h)); }
 html[data-look="organic"] [data-drop-into] { outline: 2px dashed var(--accent-ink); outline-offset: -2px; border-radius: 14px 9px 12px 8px / 9px 13px 8px 12px; }
 html[data-look="organic"] [data-row][data-active] {
   color: var(--on-accent);

@@ -194,7 +194,7 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
 
 /* The note header is filled with the theme's color, so what is accent or muted elsewhere takes its text color there. */
 .note-header .text-accent-ink { color: inherit; }
-.note-header .text-ink-muted, .note-header input::placeholder { color: color-mix(in oklab, var(--on-accent) 70%, var(--accent)); }
+.note-header .text-ink-muted, .note-header input::placeholder { color: color-mix(in srgb, var(--on-accent) 70%, var(--accent)); }
 /* A note's own color as a symbol on its row, adjusted to read in light and dark like --accent-ink. */
 .note-ink { color: light-dark(oklch(from var(--note) min(l, 0.6) c h), oklch(from var(--note) max(l, 0.75) c h)); }
 
