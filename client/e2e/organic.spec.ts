@@ -72,7 +72,7 @@ test("in dark, a row that isn't open keeps its color solid, since a see-through 
 
   const fill = () =>
     page.locator('[data-row][data-sk]', { hasText: 'Garden' }).evaluate((row) => getComputedStyle(row, '::before').backgroundColor)
-  await expect.poll(fill).toMatch(/^oklch\([^/]+\)$/)
+  await expect.poll(fill).toMatch(/^rgb\([^/]+\)$/)
 })
 
 test("the editor bar keeps no scrollbar under Organic's own scrollbars", async ({ browser }) => {

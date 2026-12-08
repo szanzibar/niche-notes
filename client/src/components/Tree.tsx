@@ -488,7 +488,7 @@ export function Tree({ open }: { open?: string }) {
                     data-active={active || undefined}
                     aria-selected={i === cursor}
                     className={`relative flex items-start pr-4 ${active ? 'bg-accent text-on-accent' : i === cursor ? 'bg-bg' : 'hover:bg-bg'} ${i === cursor ? 'outline-2 -outline-offset-2 outline-accent-ink' : ''}`}
-                    style={{ paddingLeft: 4 + result.depth * INDENT, '--indent': `${result.depth * INDENT}px`, '--note': noteTheme(result.id).color } as React.CSSProperties}
+                    style={{ paddingLeft: 4 + result.depth * INDENT, '--indent': `${result.depth * INDENT}px`, '--note': noteTheme(result.id).color, '--note-text': noteTheme(result.id).text } as React.CSSProperties}
                   >
                     {children(result.id).length > 0 ? (
                       <button
@@ -573,7 +573,7 @@ export function Tree({ open }: { open?: string }) {
                               type="button"
                               data-row
                               className="relative flex w-full items-baseline gap-2 px-4 py-3 text-left hover:bg-bg"
-                              style={{ '--note': noteTheme(id).color } as React.CSSProperties}
+                              style={{ '--note': noteTheme(id).color, '--note-text': noteTheme(id).text } as React.CSSProperties}
                               onClick={() => showNote(id)}
                             >
                               <NoteTitle id={id} />
@@ -644,7 +644,7 @@ export function Tree({ open }: { open?: string }) {
                   type="button"
                   data-row
                   className="relative flex w-full min-w-0 items-baseline gap-2 px-4 py-3 text-left hover:bg-bg"
-                  style={{ '--note': noteTheme(id).color } as React.CSSProperties}
+                  style={{ '--note': noteTheme(id).color, '--note-text': noteTheme(id).text } as React.CSSProperties}
                   onClick={() => openNote(id)}
                 >
                   <NoteTitle id={id} />
@@ -703,7 +703,7 @@ export function Tree({ open }: { open?: string }) {
             <div
               data-ghost
               className="truncate border-2 border-border bg-surface px-3 py-2 font-medium"
-              style={{ '--note': noteTheme(dragging).color } as React.CSSProperties}
+              style={{ '--note': noteTheme(dragging).color, '--note-text': noteTheme(dragging).text } as React.CSSProperties}
             >
               {look === 'retro' && <NoteBitmap id={dragging} />}
               {moving(dragging).length > 1 ? `${moving(dragging).length} notes` : titleOf(dragging)}
@@ -727,7 +727,7 @@ function TrashRow({ id, selected }: { id: string; selected?: string }) {
       data-row
       data-active={active || undefined}
       className={`relative flex flex-wrap items-center px-4 ${active ? 'bg-accent text-on-accent' : 'hover:bg-bg'}`}
-      style={{ '--note': noteTheme(id).color } as React.CSSProperties}
+      style={{ '--note': noteTheme(id).color, '--note-text': noteTheme(id).text } as React.CSSProperties}
     >
       <button
         type="button"
@@ -838,7 +838,7 @@ function Row({
         data-id={id}
         data-active={active || undefined}
         className={`relative flex select-none items-center pr-1 ${active ? 'bg-accent text-on-accent' : 'hover:bg-bg'} ${isDragging ? 'opacity-40' : ''} ${into ? `outline-2 -outline-offset-2 ${active ? 'outline-ink' : 'outline-accent-ink'}` : ''}`}
-        style={{ paddingLeft: 4 + depth * INDENT, '--indent': `${depth * INDENT}px`, '--note': noteTheme(id).color } as React.CSSProperties}
+        style={{ paddingLeft: 4 + depth * INDENT, '--indent': `${depth * INDENT}px`, '--note': noteTheme(id).color, '--note-text': noteTheme(id).text } as React.CSSProperties}
         data-drop-into={into || undefined}
       >
         {line && (
