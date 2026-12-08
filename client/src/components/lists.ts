@@ -1596,12 +1596,14 @@ export const FoldLines = (note: string) =>
         el.contentEditable = 'false'
         el.role = 'button'
         el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${MORE}"/></svg>${count} ${count === 1 ? 'line' : 'lines'} hidden`
-        el.addEventListener('mousedown', (e) => e.preventDefault())
-        el.addEventListener('click', () => {
+        const unfold = () => {
           const pos = getPos()
           const heading = pos != null && view.state.doc.resolve(pos).nodeBefore
           if (heading) toggle(note, view, pos - heading.nodeSize)
-        })
+        }
+        el.addEventListener('mousedown', (e) => e.preventDefault())
+        el.addEventListener('click', unfold)
+        dragByTouch(el, unfold, () => null)
         return el
       }
       return [
