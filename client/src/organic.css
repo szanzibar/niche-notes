@@ -141,26 +141,19 @@ html[data-look="organic"] aside nav { padding-right: 6px; }
 
 html[data-look="organic"] [data-row] {
   background: none;
-  color: light-dark(var(--ink), var(--note-text));
+  color: var(--note-text);
   margin-block: 1.5px;
-  /* A see-through color goes grey over the dark page, so dark takes the color itself. */
-  --sk-fill-color: light-dark(color-mix(in oklab, var(--note) 34%, transparent), var(--note));
-}
-@media (hover: hover) {
-  html[data-look="organic"] [data-row]:hover:not([data-active]) { --sk-fill-color: light-dark(color-mix(in oklab, var(--note) 50%, transparent), color-mix(in srgb, var(--note) 85%, #fff)); }
-}
-html[data-look="organic"] [data-row]:active:not([data-active]) { --sk-fill-color: light-dark(color-mix(in oklab, var(--note) 50%, transparent), color-mix(in srgb, var(--note) 85%, #fff)); }
-html[data-look="organic"] [data-row][aria-selected="true"] { outline: 0; }
-html[data-look="organic"] [data-ghost] { border: 0; color: light-dark(var(--ink), var(--note-text)); --sk-fill-color: light-dark(color-mix(in srgb, var(--note) 45%, var(--paper)), var(--note)); }
-html[data-look="organic"] [data-drop-into] { outline: 2px dashed var(--accent-ink); outline-offset: -2px; border-radius: 14px 9px 12px 8px / 9px 13px 8px 12px; }
-html[data-look="organic"] [data-row][data-active] {
-  color: var(--on-accent);
   --sk-fill-color: var(--note);
 }
-html[data-look="organic"] [data-row] .note-ink { color: light-dark(oklch(from var(--note) min(l, 0.6) c h), var(--note-text)); }
-html[data-look="organic"] [data-row] :is([data-meta], [data-gutter]) { color: light-dark(var(--ink-muted), var(--note-text)); }
-html[data-look="organic"] [data-row][data-active] .note-ink { color: inherit; }
-html[data-look="organic"] [data-row][data-active] :is([data-meta], [data-gutter]) { color: inherit; }
+@media (hover: hover) {
+  html[data-look="organic"] [data-row]:hover:not([data-active]) { --sk-fill-color: color-mix(in srgb, var(--note) 85%, #fff); }
+}
+html[data-look="organic"] [data-row]:active:not([data-active]) { --sk-fill-color: color-mix(in srgb, var(--note) 85%, #fff); }
+html[data-look="organic"] [data-row][aria-selected="true"] { outline: 0; }
+html[data-look="organic"] [data-ghost] { border: 0; color: var(--note-text); --sk-fill-color: var(--note); }
+html[data-look="organic"] [data-drop-into] { outline: 2px dashed var(--accent-ink); outline-offset: -2px; border-radius: 14px 9px 12px 8px / 9px 13px 8px 12px; }
+html[data-look="organic"] [data-row] .note-ink { color: var(--note-text); }
+html[data-look="organic"] [data-row] :is([data-meta], [data-gutter]) { color: var(--note-text); }
 html[data-look="organic"] [data-row] [data-stripe] { display: none; }
 html[data-look="organic"] [data-row] [data-name] { font-weight: 500; }
 
