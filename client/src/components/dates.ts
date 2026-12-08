@@ -256,7 +256,9 @@ export function typedDates(text: string, now = new Date()): Typed[] {
     if (words.endsWith('noon')) typed.time = '12:00'
     else if (words.endsWith('midnight')) typed.time = '00:00'
     else if (clock) {
-      const hour = clock[3] ? (Number(clock[1]) % 12) + (clock[3] === 'p' ? 12 : 0) : Number(clock[1])
+      // A bare 1 to 6 is the afternoon, since nobody means "dentist at 3" as 3 AM.
+      const afternoon = !clock[3] && /^[1-6]$/.test(clock[1])
+      const hour = clock[3] ? (Number(clock[1]) % 12) + (clock[3] === 'p' ? 12 : 0) : Number(clock[1]) + (afternoon ? 12 : 0)
       typed.time = `${pad(hour)}:${clock[2] ?? '00'}`
     }
     found.push(typed)

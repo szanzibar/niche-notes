@@ -922,6 +922,13 @@ test('typed words read as the dates they say', () => {
   expect(read('meet nov 20 1800')).toEqual({ words: 'nov 20', due: '2026-11-20', repeat: null })
   expect(read('dentist friday 1830')).toEqual({ words: 'friday', due: '2026-11-20', repeat: null })
   expect(read('go shopping at 1400')).toEqual({ words: 'at 1400', due: '2026-11-16T14:00', repeat: null })
+  // A bare hour from 1 to 6 is pm, 7 and later stay as written.
+  expect(read('dentist friday at 3')).toEqual({ words: 'friday at 3', due: '2026-11-20T15:00', repeat: null })
+  expect(read('dentist friday at 6')).toEqual({ words: 'friday at 6', due: '2026-11-20T18:00', repeat: null })
+  expect(read('dentist friday at 7')).toEqual({ words: 'friday at 7', due: '2026-11-20T07:00', repeat: null })
+  expect(read('dentist friday at 3am')).toEqual({ words: 'friday at 3am', due: '2026-11-20T03:00', repeat: null })
+  expect(read('dentist friday at 3:30')).toEqual({ words: 'friday at 3:30', due: '2026-11-20T15:30', repeat: null })
+  expect(read('dentist friday at 14')).toEqual({ words: 'friday at 14', due: '2026-11-20T14:00', repeat: null })
   expect(read('lunch at noon')).toEqual({ words: 'at noon', due: '2026-11-17T12:00', repeat: null })
   expect(read('call friday noon')).toEqual({ words: 'friday noon', due: '2026-11-20T12:00', repeat: null })
   expect(read('lock up every day at midnight')).toEqual({ words: 'every day at midnight', due: '2026-11-17T00:00', repeat: daily })
