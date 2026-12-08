@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { useEffect, useState } from 'react'
-import { alertState, turnOffAlerts, turnOnAlerts } from '../lib/alerts'
+import { alertState, turnOffAlerts, turnOnAlerts, unsubscribeAlerts } from '../lib/alerts'
 import { api } from '../lib/api'
 import { inAndroidApp } from '../lib/keys'
 import { useStore, useY } from '../sync/hooks'
@@ -81,6 +81,7 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
   }
 
   const signOut = async () => {
+    await unsubscribeAlerts().catch(() => {})
     await api.logout()
     await wipeLocal()
     // The app starts again signed out and goes to the login from there. A login that opens in another window,

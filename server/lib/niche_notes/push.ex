@@ -165,7 +165,8 @@ defmodule NicheNotes.Push do
 
     Req.post(
       subscription.endpoint,
-      [body: body, headers: headers] ++ Application.get_env(:niche_notes, :push_req, [])
+      [body: body, headers: headers, redirect: false] ++
+        Application.get_env(:niche_notes, :push_req, [])
     )
   end
 

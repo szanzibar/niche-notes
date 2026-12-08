@@ -41,11 +41,31 @@ test('a launch draws the note from the device while the server has not answered'
   await expect(page.locator('.editor-body')).toContainText('milk')
 })
 
-test('signing in as someone else on the same browser shows their tree', async ({ browser }) => {
+test('signing in as someone else on the same browser wipes the previous user’s local notes', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
-  await newNote(page, 'Alice only')
+  const aliceId = await page.evaluate(() => JSON.parse(localStorage.getItem('session')!).user.id as string)
+  await newNote(page, 'Alice only', 'secret body')
+  const aliceNote = page.url().split('/n/')[1]
+
   await page.goto(`/auth/login?as=bob-${uid()}`)
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('session')!).user.id)).not.toBe(aliceId)
+  await expect(page.getByPlaceholder('Search notes')).toBeVisible()
   await expect(row(page, 'Alice only')).toHaveCount(0)
+
+  const leaked = await page.evaluate(
+    (id) =>
+      new Promise<boolean>((resolve) => {
+        const open = indexedDB.open('niche-notes')
+        open.onsuccess = () => {
+          const tx = open.result.transaction(['docs', 'updates'])
+          const doc = tx.objectStore('docs').get(id)
+          const updates = tx.objectStore('updates').index('doc').count(id)
+          tx.oncomplete = () => resolve(Boolean(doc.result) || updates.result > 0)
+        }
+      }),
+    aliceNote,
+  )
+  expect(leaked).toBe(false)
 })
 
 test('Sign out ends the session and takes the notes off the device', async ({ browser }) => {

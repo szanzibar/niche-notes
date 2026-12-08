@@ -25,6 +25,12 @@ export async function turnOffAlerts() {
   await (await pushManager.getSubscription())?.unsubscribe()
 }
 
+// Uses getRegistration instead of .ready, since .ready never resolves without a service worker.
+export async function unsubscribeAlerts() {
+  const registration = await navigator.serviceWorker?.getRegistration()
+  await (await registration?.pushManager?.getSubscription())?.unsubscribe()
+}
+
 // Every launch sends this device's subscription again, so the server knows its current time zone.
 export async function registerAlerts() {
   if (alertState() !== 'granted') return

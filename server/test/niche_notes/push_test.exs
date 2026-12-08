@@ -80,6 +80,18 @@ defmodule NicheNotes.PushTest do
 
     assert %{"aud" => "https://push.example"} = Jason.decode!(decode(claims))
 
+    Req.Test.stub(Push, fn conn ->
+      send(test, conn.host)
+
+      conn
+      |> Plug.Conn.put_resp_header("location", "http://127.0.0.1/internal")
+      |> send_resp(302, "")
+    end)
+
+    ExUnit.CaptureLog.capture_log(fn -> Push.send(device, %{title: "Pay rent"}) end)
+    assert_received "push.example"
+    refute_received "127.0.0.1"
+
     Req.Test.stub(Push, &send_resp(&1, 410, ""))
     Push.send(device, %{title: "Pay rent"})
     assert Push.subscriptions([me.id]) == []

@@ -5,11 +5,14 @@ defmodule NicheNotesWeb.DocControllerTest do
   import NicheNotesWeb.ChannelCase, only: [edit!: 2, user!: 1]
   alias NicheNotes.Docs
 
-  test "a note's history is every row with its time, for whoever may open the note", %{conn: conn} do
+  test "a note's history is every row with its time, for whoever may edit the note", %{conn: conn} do
     [me, other, stranger] = for name <- ~w(me other stranger), do: user!(name)
+    {:ok, guest} = NicheNotes.Accounts.create_guest()
     note = Ecto.UUID.generate()
     {:ok, _} = Docs.open(note, me.id)
     {:ok, _} = Docs.share(note, me.id, other.id)
+    :ok = Docs.create_link(note, me.id, "a-view-link-token", true)
+    :ok = "a-view-link-token" |> Docs.by_link() |> Docs.join(guest.id)
     one = edit!(note, &Yex.Map.set(Yex.Doc.get_map(&1, "meta"), "title", "one"))
     two = edit!(note, &Yex.Map.set(Yex.Doc.get_map(&1, "meta"), "title", "two"))
 
@@ -28,6 +31,7 @@ defmodule NicheNotesWeb.DocControllerTest do
 
     assert json_response(history.(me), 200) == %{"rows" => rows}
     assert json_response(history.(other), 200) == %{"rows" => rows}
+    assert json_response(history.(guest), 403)
     assert json_response(history.(stranger), 403)
   end
 end

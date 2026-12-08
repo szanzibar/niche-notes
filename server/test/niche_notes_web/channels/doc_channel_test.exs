@@ -81,11 +81,14 @@ defmodule NicheNotesWeb.DocChannelTest do
         "doc:#{note}"
       )
 
-    ref = push(mine, "update", %{"update" => Base.encode64("one")})
+    one = update!("one")
+    two = update!("two")
+
+    ref = push(mine, "update", %{"update" => Base.encode64(one)})
     assert_reply ref, :ok, %{seq: seq1}
     assert_push "update", %{seq: ^seq1, update: _}
 
-    ref = push(theirs, "update", %{"update" => Base.encode64("two")})
+    ref = push(theirs, "update", %{"update" => Base.encode64(two)})
     assert_reply ref, :ok, %{seq: seq2}
     assert seq2 > seq1
 
@@ -93,7 +96,9 @@ defmodule NicheNotesWeb.DocChannelTest do
     assert_push "awareness", %{update: "cursor"}
     refute_reply ref, :ok
 
-    two = Base.encode64("two")
+    # In the minute before `seq2` so join's fold keeps the two rows apart.
+    stamp!(%{id: seq1}, DateTime.add(DateTime.utc_now() |> DateTime.truncate(:second), -60))
+    two = Base.encode64(two)
 
     assert {:ok, %{updates: [[^seq2, ^two]], seq: ^seq2}, _} =
              subscribe_and_join(
@@ -117,18 +122,33 @@ defmodule NicheNotesWeb.DocChannelTest do
         "doc:#{note}"
       )
 
-    ref = push(mine, "update", %{"update" => Base.encode64("one")})
+    one = Base.encode64(update!("one"))
+    ref = push(mine, "update", %{"update" => one})
     assert_reply ref, :ok, %{seq: seq}
     assert_push "update", %{seq: ^seq}
 
-    ref = push(mine, "update", %{"update" => Base.encode64("one")})
+    ref = push(mine, "update", %{"update" => one})
     assert_reply ref, :ok, %{seq: ^seq}
     refute_push "update", _
     assert Repo.aggregate(from(u in DocUpdate, where: u.doc_id == ^note), :count) == 1
   end
 
+  test "an update Y.js can't decode is refused, nothing is stored, and Docs.setting/2 still works",
+       %{me: me} do
+    {:ok, _, tree} = join_doc(me, me.id, 0)
+
+    for bad <- [Base.encode64(<<255>>), Base.encode64("garbage")] do
+      ref = push(tree, "update", %{"update" => bad})
+      assert_reply ref, :error, %{reason: "invalid"}
+    end
+
+    assert {[], 0} = Docs.updates_since(me.id, 0)
+    assert Docs.setting(me.id, "nightly") == nil
+  end
+
   test "a device that places a note without having seen the place its person chose gets them an alert",
        %{me: me, note: note} do
+    {:ok, _} = Docs.open(note, me.id)
     {public, _} = :crypto.generate_key(:ecdh, :prime256v1)
 
     keys = %{
@@ -186,6 +206,39 @@ defmodule NicheNotesWeb.DocChannelTest do
     ref = push(tree, "update", %{"update" => Base.encode64(whole)})
     assert_reply ref, :ok, _
     refute_received :alert
+  end
+
+  test "a tree update placing a note the user cannot open gets no alert and leaks no title", %{
+    me: me,
+    other: other
+  } do
+    secret = Ecto.UUID.generate()
+    {:ok, _} = Docs.open(secret, other.id)
+    title!(secret, "Top Secret")
+    :ok = NicheNotes.Push.listen(me.id, "Europe/Zurich")
+    {:ok, _, tree} = join_doc(me, me.id, 0)
+
+    place = fn device, node ->
+      {:ok, before} = Yex.encode_state_vector(device)
+      Yex.Map.set(Yex.Doc.get_map(device, "nodes"), secret, node)
+      {:ok, update} = Yex.encode_state_as_update(device, before)
+      ref = push(tree, "update", %{"update" => Base.encode64(update)})
+      assert_reply ref, :ok, _
+    end
+
+    desk = Yex.Doc.new()
+    place.(desk, %{"parent" => "kids", "order" => 1})
+    phone = Yex.Doc.new()
+    place.(phone, %{"parent" => nil, "order" => 2})
+
+    refute_received {:alert, _}
+  end
+
+  defp update!(title) do
+    doc = Yex.Doc.new()
+    Yex.Map.set(Yex.Doc.get_map(doc, "meta"), "title", title)
+    {:ok, update} = Yex.encode_state_as_update(doc)
+    update
   end
 
   defp title!(note, title),
@@ -332,15 +385,16 @@ defmodule NicheNotesWeb.DocChannelTest do
 
   test "nothing a device sends takes rows out of the log", %{me: me, note: note} do
     {:ok, _, mine} = join_doc(me, note, 0)
-    ref = push(mine, "update", %{"update" => Base.encode64("one")})
+    one = update!("one")
+    ref = push(mine, "update", %{"update" => Base.encode64(one)})
     assert_reply ref, :ok, %{seq: seq}
 
     snapshot = %{"update" => Base.encode64("mine"), "upto" => 9_223_372_036_854_775_807}
     ref = push(mine, "snapshot", snapshot)
     assert_reply ref, :ok
 
-    assert {[{^seq, "one"}], ^seq} = Docs.updates_since(note, 0)
-    ref = push(mine, "update", %{"update" => Base.encode64("two")})
+    assert {[{^seq, ^one}], ^seq} = Docs.updates_since(note, 0)
+    ref = push(mine, "update", %{"update" => Base.encode64(update!("two"))})
     assert_reply ref, :ok, %{seq: _}
   end
 

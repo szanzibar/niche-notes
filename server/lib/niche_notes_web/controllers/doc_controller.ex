@@ -4,7 +4,7 @@ defmodule NicheNotesWeb.DocController do
   alias NicheNotes.Docs
 
   def history(conn, %{"id" => doc_id}) do
-    if Docs.can_access?(doc_id, conn.assigns.current_user_id) do
+    if Docs.can_edit?(doc_id, conn.assigns.current_user_id) do
       rows = for {seq, at, update} <- Docs.history(doc_id), do: [seq, at, Base.encode64(update)]
       json(conn, %{rows: rows})
     else

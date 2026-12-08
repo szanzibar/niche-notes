@@ -410,6 +410,7 @@ async function pullBatch(ids: string[]) {
 }
 
 export async function wipeLocal() {
+  if (socket) socket.disconnect()
   await db.delete()
   localStorage.removeItem('session')
   localStorage.removeItem('recent')

@@ -137,6 +137,33 @@ test('Settings turns alerts off for this device and back on, and a launch in bet
   expect(await unsubscribed()).toBeNull()
 })
 
+test('Sign out unsubscribes Web Push on this browser', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await page.addInitScript(() => {
+    const subscription = {
+      unsubscribe: async () => {
+        localStorage.setItem('unsubscribed', 'yes')
+        return true
+      },
+    }
+    const pushManager = {
+      getSubscription: async () => (localStorage.getItem('unsubscribed') ? null : subscription),
+    }
+    Object.defineProperty(navigator.serviceWorker, 'getRegistration', {
+      value: async () => ({ pushManager }),
+    })
+  })
+  await page.reload()
+  await page.route('**/auth/login', (route) => route.fulfill({ body: 'signed out' }))
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByText('signed out')).toBeVisible()
+  expect(
+    await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()),
+  ).toBeNull()
+})
+
 test("Settings ends with the server's build, and the app's in the Android or desktop app", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await page.getByRole('button', { name: 'Settings' }).click()

@@ -705,6 +705,8 @@ defmodule NicheNotes.Docs do
       for id <- placed.(new),
           node = nodes[id],
           Enum.any?(~w(parent pinned collapsed color leftAt), &node[&1]),
+          match?({:ok, _}, Ecto.UUID.cast(id)),
+          can_access?(id, doc_id),
           do: id
     else
       _ -> []

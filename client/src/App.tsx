@@ -22,7 +22,7 @@ declare global {
   }
 }
 import { useStore, useY } from './sync/hooks'
-import { start, synced } from './sync/store'
+import { start, synced, wipeLocal } from './sync/store'
 import { blankNote, nodes, purgeExpired, settings } from './sync/tree'
 
 export default function App() {
@@ -41,13 +41,18 @@ export default function App() {
     if (cached) void draw(JSON.parse(cached) as Session)
     api
       .me()
-      .then((session) => {
+      .then(async (session) => {
+        // Someone else signed in on this browser.
+        if (cached && session.user.id !== (JSON.parse(cached) as Session).user.id) {
+          await wipeLocal()
+          localStorage.setItem('session', JSON.stringify(session))
+          window.location.reload()
+          return
+        }
         localStorage.setItem('session', JSON.stringify(session))
         registerAlerts().catch(() => {})
         if (!cached) return draw(session)
-        // Someone else signed in on this browser.
-        if (session.user.id !== (JSON.parse(cached) as Session).user.id) window.location.reload()
-        else void start(session.user, session.token)
+        void start(session.user, session.token)
       })
       .catch(() => {})
   }, [])
