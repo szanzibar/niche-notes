@@ -1,4 +1,5 @@
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { dragByTouch } from '../components/lists'
 import { Look } from '../components/look'
 import { noteTheme } from '../components/themes'
 import { useY } from '../sync/hooks'
@@ -10,16 +11,50 @@ import { seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg } from './plants'
 const dataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`
 
 function Water() {
+  const ref = useRef<HTMLButtonElement>(null)
   const [rain, setRain] = useState(0)
   const [plus, setPlus] = useState<{ id: number; x: number; y: number }>()
 
-  const tap = (e: MouseEvent<HTMLButtonElement>) => {
+  // x and y are where the tap landed on the button.
+  const water = (x: number, y: number) => {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setRain((n) => n + 1)
-    if (waterPlant()) setPlus((p) => ({ id: (p?.id ?? 0) + 1, x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY }))
+    if (waterPlant()) setPlus((p) => ({ id: (p?.id ?? 0) + 1, x, y }))
   }
 
+  // A tall plant stands over the note's right edge, so a drag or a wheel there scrolls the note as a drag on a grip does.
+  useEffect(() => {
+    const button = ref.current!
+    const note = button.parentElement!.querySelector<HTMLElement>(':scope > [data-body]')
+    if (!note) return
+    const wheel = (e: WheelEvent) => note.scrollBy({ top: e.deltaY })
+    button.addEventListener('wheel', wheel, { passive: true })
+    // The note's own scrollbar, where a desktop shows one, stays draggable.
+    const bar = new ResizeObserver(() => (button.style.right = `${note.offsetWidth - note.clientWidth}px`))
+    bar.observe(note)
+    const untouch = dragByTouch(
+      button,
+      (at) => {
+        const box = button.getBoundingClientRect()
+        water(at.clientX - box.left, at.clientY - box.top)
+      },
+      () => null,
+      note,
+    )
+    return () => {
+      button.removeEventListener('wheel', wheel)
+      bar.disconnect()
+      untouch?.()
+    }
+  }, [])
+
   return (
-    <button type="button" aria-label="Water the plant" className="plant-water" onClick={tap}>
+    <button
+      ref={ref}
+      type="button"
+      aria-label="Water the plant"
+      className="plant-water"
+      onClick={(e) => water(e.nativeEvent.offsetX, e.nativeEvent.offsetY)}
+    >
       {rain > 0 && <span key={`rain${rain}`} className="plant-rain" aria-hidden onAnimationEnd={() => setRain(0)} />}
       {plus && (
         <span

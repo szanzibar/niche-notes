@@ -337,8 +337,10 @@ const FLING_MS = 325
 // scrolls the note itself.
 export function dragByTouch(
   grip: HTMLElement | null,
-  onTap?: () => void,
+  onTap?: (at: Touch) => void,
   dragTarget: () => HTMLElement | null = () => grip,
+  // The note's scroller, for a grip that sits outside it.
+  noteScroller?: HTMLElement,
 ) {
   if (!grip) return
   const start = (down: TouchEvent) => {
@@ -353,7 +355,7 @@ export function dragByTouch(
     let speed = 0
     let lastY = first.clientY
     let lastAt = down.timeStamp
-    let scroller = grip.parentElement!
+    let scroller = noteScroller ?? grip.parentElement!
     while (getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement!
     // ProseMirror resolves drop points inside the text column, so a finger dragging down the margin stays inside it.
     const body = scroller.querySelector('.editor-body')
@@ -413,7 +415,7 @@ export function dragByTouch(
       if (dragging) {
         if (e.type === 'touchend') fire('drop', document.elementFromPoint(dragX(), at.clientY))
         fire('dragend', target)
-      } else if (!scrolling && e.type === 'touchend') onTap?.()
+      } else if (!scrolling && e.type === 'touchend') onTap?.(at)
       // A finger that stopped before it let go doesn't flick.
       else if (scrolling && e.timeStamp - lastAt < 50) fling()
       stop()

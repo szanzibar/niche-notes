@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import * as Y from 'yjs'
 import { SPECIES, tallSvg, VINES, vineSvg } from '../src/organic/plants'
-import { lineEnd, newNote, row, settle, signIn, test, uid } from './helpers'
+import { lineEnd, newNote, phoneOnly, row, settle, signIn, test, uid } from './helpers'
 
 async function chooseTheme(page: Page, name: string) {
   await page.getByRole('button', { name: 'Settings' }).click()
@@ -199,6 +199,46 @@ test('tapping anywhere along a tall plant waters it', async ({ browser }) => {
   await expect(page.locator('.plant-float')).toBeVisible()
   expect(await page.locator('.plant-rain').boundingBox()).toEqual(box)
   await expect.poll(async () => (await devicePlant(page))?.steps).toBe(1)
+})
+
+test('a finger or a wheel on a tall plant scrolls the note, and a tap waters it', async ({ browser }) => {
+  phoneOnly()
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 700 } })
+  const page = await context.newPage()
+  await page.goto(`/auth/login?as=alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await setSteps(page, 100)
+  await taskNote(page, 'Groceries', Array.from({ length: 40 }, (_, n) => `Task ${n + 1}`))
+  // The plant shows once the note opens with tasks.
+  await page.reload()
+  await expect(page.locator('.plant-box')).toBeVisible()
+  const note = page.locator('[data-body]')
+  const scrolled = () => note.evaluate((el) => el.scrollTop)
+  await note.locator('.ProseMirror').blur()
+
+  const box = (await page.locator('.plant-box').boundingBox())!
+  const x = box.x + box.width / 2
+  const cdp = await context.newCDPSession(page)
+  const touch = (type: string, y = 0) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  await touch('touchStart', box.y + 400)
+  for (let step = 1; step <= 6; step++) await touch('touchMove', box.y + 400 - step * 30)
+  await page.waitForTimeout(100)
+  await touch('touchEnd')
+  await expect.poll(scrolled).toBeGreaterThan(0)
+  await expect(page.locator('.plant-rain')).toHaveCount(0)
+  expect(await devicePlant(page)).toBeUndefined()
+
+  await note.evaluate((el) => el.scrollTo(0, 0))
+  await page.mouse.move(x, box.y + 300)
+  await page.mouse.wheel(0, 200)
+  await expect.poll(scrolled).toBeGreaterThan(0)
+
+  await page.touchscreen.tap(x, box.y + 300)
+  await expect(page.locator('.plant-rain')).toBeVisible()
+  await expect(page.locator('.plant-float')).toBeVisible()
+  await expect.poll(async () => (await devicePlant(page))?.steps).toBe(1)
+  await expect(note.locator('.ProseMirror')).not.toBeFocused()
 })
 
 test('nothing moves while a note is open, even when ticking past a life boundary', async ({ browser }) => {
