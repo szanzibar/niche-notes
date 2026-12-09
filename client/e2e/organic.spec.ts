@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import * as Y from 'yjs'
+import { SPECIES, tallSvg, VINES, vineSvg } from '../src/organic/plants'
 import { lineEnd, newNote, row, settle, signIn, test, uid } from './helpers'
 
 async function chooseTheme(page: Page, name: string) {
@@ -509,4 +510,45 @@ test("Organic's note header matches the tree header's height and never scrolls o
       }),
     )
     .toEqual({ top: 0, mainScroll: 0 })
+})
+
+test('every plant grows a little each step, with no step changing under a quarter or over three times the pixels of a usual one', async ({ page }) => {
+  for (const species of SPECIES) {
+    const [w, h] = VINES.has(species) ? [312, 56] : [45, 700]
+    const lives = ['a:0', 'b:3', 'n4:1'].map((seed) =>
+      Array.from({ length: 100 }, (_, step) =>
+        VINES.has(species) ? vineSvg(species, step, w, [53, 193], seed, '#2E7D5B') : tallSvg(species, step, w, h, seed, '#2E7D5B'),
+      ),
+    )
+    const changed = await page.evaluate(
+      async ({ lives, w, h }) => {
+        const canvas = new OffscreenCanvas(w, h)
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+        const totals = Array<number>(99).fill(0)
+        for (const svgs of lives) {
+          let prev: Uint8ClampedArray | null = null
+          for (const [step, svg] of svgs.entries()) {
+            const img = new Image()
+            img.src = 'data:image/svg+xml,' + encodeURIComponent(svg)
+            await img.decode()
+            ctx.fillStyle = '#fffdf8'
+            ctx.fillRect(0, 0, w, h)
+            ctx.drawImage(img, 0, 0)
+            const px = ctx.getImageData(0, 0, w, h).data
+            if (prev)
+              for (let i = 0; i < px.length; i += 4)
+                if (Math.max(Math.abs(px[i] - prev[i]), Math.abs(px[i + 1] - prev[i + 1]), Math.abs(px[i + 2] - prev[i + 2])) > 16)
+                  totals[step - 1]++
+            prev = px
+          }
+        }
+        return totals
+      },
+      { lives, w, h },
+    )
+    const median = [...changed].sort((a, b) => a - b)[49]
+    expect(Math.max(...changed), species).toBeLessThan(3 * median)
+    // A seedling a few pixels across can't change a quarter of a grown plant's usual step, so the floor starts at step 5.
+    expect(Math.min(...changed.slice(4)), species).toBeGreaterThanOrEqual(Math.max(40, median / 4))
+  }
 })
