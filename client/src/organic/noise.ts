@@ -25,7 +25,7 @@ interface Edge extends Point {
 }
 
 // Smooth noise that wraps around, so a closed outline meets itself.
-function loopNoise(r: Rng, n: number) {
+export function loopNoise(r: Rng, n: number) {
   const v = Array.from({ length: n }, () => r() * 2 - 1)
   return (t: number) => {
     const x = (((t % 1) + 1) % 1) * n
@@ -37,7 +37,7 @@ function loopNoise(r: Rng, n: number) {
 }
 export const fx1 = (v: number) => Math.round(v * 10) / 10
 
-function spline(p: Point[], closed: boolean, start = 'M') {
+export function spline(p: Point[], closed: boolean, start = 'M') {
   const n = p.length
   let d = `${start}${fx1(p[0].x)} ${fx1(p[0].y)}`
   for (let i = 0; i < (closed ? n : n - 1); i++) {
