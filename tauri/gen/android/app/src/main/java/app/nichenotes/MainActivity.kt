@@ -1,12 +1,7 @@
 package app.nichenotes
 
 import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Intent
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
@@ -19,14 +14,12 @@ import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
-import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.google.firebase.messaging.FirebaseMessaging
 import java.io.File
 import java.net.URL
-import java.security.MessageDigest
 import org.json.JSONObject
 
 class MainActivity : TauriActivity() {
@@ -35,10 +28,6 @@ class MainActivity : TauriActivity() {
     const val LINE = "line"
     const val AT = "at"
     const val NEW_NOTE = "/?new"
-    private const val UPDATES = "updates"
-    private const val OFFERED = "updateOffered"
-    private const val OFFERED_VERSION = "updateOfferedVersion"
-    private const val DAY_MS = 24 * 60 * 60 * 1000L
   }
 
   // Back goes back through the app's pages, then leaves it.
@@ -78,58 +67,15 @@ class MainActivity : TauriActivity() {
     )
   }
 
-  // Each start looks for a newer release. One an earlier start downloaded waits in a quiet notification, and a tap
-  // installs it, so an update never interrupts someone using the app. A dismissed offer comes back a day later, and a
-  // newer release is offered at once. With notifications off, none is offered.
+  // Each start fetches a newer release, and Android installs it while the phone sits idle, so an update never
+  // interrupts anyone.
   private fun update() {
     val apk = File(cacheDir, "update.apk")
-    // Zero when nothing usable or signed by our key was downloaded.
-    val ready = if (apk.exists()) {
-      val signers = { info: PackageInfo? ->
-        val sha = MessageDigest.getInstance("SHA-256")
-        info?.signingInfo?.apkContentsSigners?.map { sha.digest(it.toByteArray()).toList() }?.toSet().orEmpty()
-      }
-      @Suppress("DEPRECATION")
-      val archive = packageManager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
-      @Suppress("DEPRECATION")
-      val mine = signers(packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES))
-      if (archive != null && archive.packageName == packageName && mine.isNotEmpty() && signers(archive) == mine) {
-        archive.longVersionCode
-      } else {
-        0L
-      }
-    } else {
-      0L
-    }
+    @Suppress("DEPRECATION")
+    val ready = packageManager.getPackageArchiveInfo(apk.path, 0)?.longVersionCode ?: 0L
     val have = BuildConfig.VERSION_CODE.toLong()
-    // An update that is installed or failed verification is gone, so a normal start has nothing to read.
-    if (ready <= have) apk.delete()
+    if (ready <= have) apk.delete() else UpdateJob.schedule(this)
     BuildConfig.RELEASES?.let { releases -> Thread { download(releases, apk, maxOf(ready, have)) }.start() }
-    val offered = getPreferences(MODE_PRIVATE)
-    val now = System.currentTimeMillis()
-    if (ready <= have || ready == offered.getLong(OFFERED_VERSION, 0) && now - offered.getLong(OFFERED, 0) < DAY_MS) return
-    offered.edit().putLong(OFFERED, now).putLong(OFFERED_VERSION, ready).apply()
-    val install = Intent(Intent.ACTION_VIEW)
-      .setDataAndType(
-        FileProvider.getUriForFile(this, "$packageName.fileprovider", apk),
-        "application/vnd.android.package-archive",
-      )
-      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    val manager = getSystemService(NotificationManager::class.java)
-    manager.createNotificationChannel(
-      NotificationChannel(UPDATES, getString(R.string.updates), NotificationManager.IMPORTANCE_LOW)
-    )
-    manager.notify(
-      UPDATES,
-      0,
-      Notification.Builder(this, UPDATES)
-        .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle(getString(R.string.update_ready))
-        .setContentText(getString(R.string.update_install))
-        .setAutoCancel(true)
-        .setContentIntent(PendingIntent.getActivity(this, 0, install, PendingIntent.FLAG_IMMUTABLE))
-        .build(),
-    )
   }
 
   // Offline or a bad reply leaves it to the next start.
@@ -141,6 +87,7 @@ class MainActivity : TauriActivity() {
     val asset = release.getJSONArray("assets").getJSONObject(0).getString("browser_download_url")
     URL(asset).openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
     part.renameTo(apk)
+    UpdateJob.schedule(this)
   }
 
   // After Android ends the app's process, a link to its task arrives here before the page is back, and the page
