@@ -64,6 +64,7 @@ test('a widget reads its note as lines with the token from the hand-off, without
       color,
       ink,
       look: null,
+      plant: null,
       rows: [
         { line: 'milk', text: 'milk', depth: 0, checked: true },
         { line: '• eggs', text: 'eggs', depth: 1 },
