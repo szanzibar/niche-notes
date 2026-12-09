@@ -308,16 +308,43 @@ defmodule NicheNotes.Docs do
   ]
 
   # The note's color and the text on it, as the app's `noteTheme` picks them for this user, or coral when empty, and
-  # the look the user picked.
+  # the look and plant the user has.
   defp theme(_nodes, settings, nil) do
     {color, ink} = hd(@themes)
-    %{color: color, ink: ink, look: settings["look"]}
+    %{color: color, ink: ink, look: settings["look"], plant: plant(settings)}
   end
 
   defp theme(nodes, settings, doc_id) do
     {color, ink} = List.keyfind(@themes, nodes[doc_id]["color"], 0) || default_theme(doc_id)
-    %{color: color, ink: ink, look: settings["look"]}
+    %{color: color, ink: ink, look: settings["look"], plant: plant(settings)}
   end
+
+  @species ~w(pea redwood glory bamboo pumpkin hollyhock)
+
+  # Follows client/src/organic/plants.ts.
+  defp plant(%{"look" => "organic", "plantShows" => "hide"}), do: nil
+
+  defp plant(%{"look" => "organic"} = settings) do
+    total =
+      for({"plant:" <> _, %{"steps" => n}} <- settings, is_number(n), do: trunc(n))
+      |> Enum.sum()
+      |> max(0)
+
+    species = Enum.at(@species, rem(div(total, 100), length(@species)))
+    step = rem(total, 100)
+
+    season =
+      cond do
+        step < 15 -> "sprout"
+        step < 45 -> "grow"
+        step < 80 -> "bloom"
+        true -> "autumn"
+      end
+
+    "#{species}-#{season}"
+  end
+
+  defp plant(_settings), do: nil
 
   # The same 32-bit string hash the app picks by.
   defp default_theme(id) do

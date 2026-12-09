@@ -254,6 +254,33 @@ defmodule NicheNotesWeb.WidgetControllerTest do
     assert due.() == "retro"
   end
 
+  test "a widget carries the user's Organic plant unless hidden", %{
+    conn: conn,
+    me: me,
+    note: note
+  } do
+    {:ok, _} = Docs.open(me.id, me.id)
+    plant = fn -> json_response(read(token(conn, note)), 200)["plant"] end
+
+    set = fn key, value ->
+      edit!(me.id, &Yex.Map.set(Yex.Doc.get_map(&1, "settings"), key, value))
+    end
+
+    assert plant.() == nil
+    set.("look", "retro")
+    assert plant.() == nil
+
+    set.("look", "organic")
+    assert plant.() == "pea-sprout"
+
+    set.("plant:phone", %{"steps" => 120, "tick" => 1})
+    set.("plant:server", %{"steps" => 40, "tick" => 2})
+    assert plant.() == "redwood-bloom"
+
+    set.("plantShows", "hide")
+    assert plant.() == nil
+  end
+
   test "the user's own tree reads as their notes, the way their tree draws them", %{
     conn: conn,
     me: me,
@@ -400,6 +427,7 @@ defmodule NicheNotesWeb.WidgetControllerTest do
              "color" => "#6CC6FF",
              "ink" => "#111111",
              "look" => nil,
+             "plant" => nil,
              "collapsed" => [],
              "rows" => [
                %{

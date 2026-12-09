@@ -100,7 +100,8 @@ public class NoteWidget extends AppWidgetProvider {
 
     static SharedPreferences.Editor forget(SharedPreferences.Editor editor, int widget) {
         return editor.remove("note." + widget).remove("title." + widget).remove("token." + widget)
-                .remove("rows." + widget).remove("color." + widget).remove("ink." + widget).remove("look." + widget).remove("collapsed." + widget);
+                .remove("rows." + widget).remove("color." + widget).remove("ink." + widget).remove("look." + widget)
+                .remove("plant." + widget).remove("collapsed." + widget);
     }
 
     static boolean is(Context context, int widget, Class<? extends NoteWidget> kind) {
@@ -130,7 +131,17 @@ public class NoteWidget extends AppWidgetProvider {
         if (look == RETRO) ink = context.getColor(R.color.retro_ink);
         if (look == CONFETTI) views.setInt(R.id.header, "setBackgroundColor", color);
         else views.setInt(R.id.color, "setColorFilter", color);
-        if (look == ORGANIC) views.setViewVisibility(R.id.sprout, due ? View.GONE : View.VISIBLE);
+        if (look == ORGANIC) {
+            // The plant's season, its parts in the note's color tinted underneath, or the sprout when there is none.
+            String plant = "plant_" + picks.getString("plant." + widget, "").replace('-', '_');
+            int base = context.getResources().getIdentifier(plant, "drawable", context.getPackageName());
+            int tint = context.getResources().getIdentifier(plant + "_note", "drawable", context.getPackageName());
+            views.setViewVisibility(R.id.sprout, due ? View.GONE : View.VISIBLE);
+            views.setViewVisibility(R.id.sprout_note, due || tint == 0 ? View.GONE : View.VISIBLE);
+            views.setImageViewResource(R.id.sprout, base == 0 ? R.drawable.organic_sprout : base);
+            if (tint != 0) views.setImageViewResource(R.id.sprout_note, tint);
+            views.setInt(R.id.sprout_note, "setColorFilter", color);
+        }
         views.setTextColor(R.id.title, ink);
         views.setInt(R.id.refresh, "setColorFilter", ink);
         views.setTextViewText(R.id.title, due ? context.getString(R.string.due_widget)
@@ -224,6 +235,7 @@ public class NoteWidget extends AppWidgetProvider {
                             .putInt("color." + widget, Color.parseColor(read.getString("color")))
                             .putInt("ink." + widget, Color.parseColor(read.getString("ink")))
                             .putString("look." + widget, read.optString("look"))
+                            .putString("plant." + widget, read.optString("plant"))
                             .apply();
                 } else if (status == 401 || status == 404) {
                     // Deleted or no longer shared, so the widget offers the picker again. Signed out, a Due widget empties.

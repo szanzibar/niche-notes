@@ -68,13 +68,25 @@
             android:paddingVertical="6dp" />
     </LinearLayout>
 
-    <ImageView
-        android:id="@+id/sprout"
+    <FrameLayout
         android:layout_width="34dp"
-        android:layout_height="40dp"
+        android:layout_height="34dp"
         android:layout_gravity="bottom|end"
         android:layout_marginBottom="8dp"
-        android:layout_marginEnd="12dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/organic_sprout" />
+        android:layout_marginEnd="12dp">
+
+        <ImageView
+            android:id="@+id/sprout_note"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/sprout"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:src="@drawable/organic_sprout" />
+    </FrameLayout>
 </FrameLayout>
