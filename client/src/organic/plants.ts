@@ -605,7 +605,7 @@ function pumpkin(L: number, step: number, reach: [number, number], seed: string,
     if (fa < 1 && rTend < 0.4) out += tendril(x + 3, y - 1, rTendDir < 0.5 ? 1 : -1, 0.65 + 0.3 * rTendSc)
 
     const b = bloom(x)
-    const hasFlower = rFl < 0.9 * b * b && x < Math.min(end, bloomEnd) - 8
+    const hasFlower = rFl < 0.25 + 0.65 * b * b && x < Math.min(end, bloomEnd) - 8
     if (hasFlower) {
       if (s === 'grow') {
         front += `<path d="M${fx1(x + 5)} ${fx1(y)}L${fx1(x + 6)} ${fx1(y - 4.5)}" fill="none" stroke="${stemC}" stroke-width=".9"/>` + pointedBud(x + 6, y - 4.5, 10, '#f7c948', 0.95)
@@ -1052,9 +1052,8 @@ export function tickSvg(species: Species, season: Season, color: string): string
         `<path d="M12 1.6C14 3.2 15.4 4.5 16.6 5.8Q14.3 5.3 12 5.7Q9.7 5.3 7.4 5.8C8.6 4.5 10 3.2 12 1.6Z" fill="${tint}" stroke="${INK}" stroke-width=".8" stroke-linejoin="round"/>`
     } else {
       g =
-        `<path d="M11 8.4L18.4 3.2M11 8.4L6.2 5.4" fill="none" stroke="#6e4a2a" stroke-width="1.2" stroke-linecap="round"/>` +
-        `<path d="M13 7L12.6 4.1M15 5.6L14.8 2.8M16.8 4.4L17.2 2M14.2 6.2L17 7.1M16 4.9L19.1 5.4M8.5 6.8L8.2 4.1M7.3 6.1L4.6 6.8" fill="none" stroke="#469052" stroke-width="1.25" stroke-linecap="round"/>` +
-        `<path d="M11.5 7.6C15 8.6 17 12.2 16.7 16.5C16.4 19.8 14.3 21.8 11.5 21.8C8.7 21.8 6.6 19.8 6.3 16.5C6 12.2 8 8.6 11.5 7.6Z" fill="${mixHex(pal.note, 0.45, '#8a5a3a')}" stroke="${INK}" stroke-width=".95"/>` +
+        `<path d="M3 5Q10 3.2 20.5 5.6M11.5 4.3V8" fill="none" stroke="#6e4a2a" stroke-width="1.3" stroke-linecap="round"/>` +
+        `<path d="M11.5 7.6C15.5 8.2 17.2 11.6 16.4 15.2C15.7 18.4 13.4 21 11.5 22.2C9.6 21 7.3 18.4 6.6 15.2C5.8 11.6 7.5 8.2 11.5 7.6Z" fill="${mixHex(pal.note, 0.45, '#8a5a3a')}" stroke="${INK}" stroke-width=".95"/>` +
         `<path d="M8.7 9.5L16 16.7M7 12.1L15.3 20M6.7 15.8L12.1 21.4M14.3 9.5L7 16.7M16 12.1L7.7 20M16.3 15.8L10.9 21.4" fill="none" stroke="${INK}" stroke-width=".75" stroke-linecap="round"/>`
     }
   } else if (species === 'bamboo') {
