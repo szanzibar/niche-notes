@@ -120,8 +120,16 @@ const tendril = (x: number, y: number, dir: number, s = 1, c = '#5f9e3f') => {
 const wrapSvg = (w: number, h: number, body: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fx1(w)} ${fx1(h)}" width="${fx1(w)}" height="${fx1(h)}">${body}</svg>`
 
+const autStep = (r: number) => 80 + Math.floor(20 * r)
+// Golden-ratio stride keeps neighbors turning at different steps while preventing multi-step lulls on short vines.
+const autFade = (step: number, i: number, r: number) =>
+  step < 80 ? 0 : step >= 99 ? 1 : clamp01((step - (79 + 18 * ((i * 0.61803398875 + r * 0.04) % 1))) / 3)
+
+const pointedBud = (x: number, y: number, deg: number, fill: string, sc = 1) =>
+  `<g transform="translate(${fx1(x)} ${fx1(y)}) rotate(${Math.round(deg)}) scale(${f2(sc)})"><path d="M0 0C-2 -0.6 -2.2 -3.1 0 -5.8C2.2 -3.1 2 -0.6 0 0Z" fill="${fill}" stroke="${INK}" stroke-width=".65" stroke-linejoin="round"/><path d="M0 .7L-2.3 -1.9L-.7 -.8L0 -2.3L.7 -.8L2.3 -1.9Z" fill="#5fae45" stroke="${INK}" stroke-width=".55" stroke-linejoin="round"/></g>`
+
 const blossom = (x: number, y: number, c: string, sc = 1, deg = 0) =>
-  `<g transform="translate(${fx1(x)} ${fx1(y)}) rotate(${Math.round(deg)}) scale(${f2(sc)})"><path d="M-5.2 0C-6.4 -5.4 -2.4 -8.2 0 -6.2C2.4 -8.2 6.4 -5.4 5.2 0C3 1.2 -3 1.2 -5.2 0Z" fill="${c}" stroke="${INK}" stroke-width=".8"/><path d="M0 -5.6V-0.6" fill="none" stroke="${INK}" stroke-width=".4" opacity=".45"/><path d="M-0.6 0.4C-4.6 -0.6 -6.4 2.6 -3.4 3.6C-2 4 -0.8 3 -0.6 0.4ZM0.6 0.4C4.6 -0.6 6.4 2.6 3.4 3.6C2 4 0.8 3 0.6 0.4Z" fill="${mixHex(c, 0.75, INK)}" stroke="${INK}" stroke-width=".7"/><path d="M-1.6 0.6C-1.4 3.4 1.4 3.4 1.6 0.6Z" fill="${mixHex(c, 0.55, '#ffffff')}" stroke="${INK}" stroke-width=".6"/><path d="M-1.2 3.2Q0 5 1.2 3.2" fill="#7fbf5a" stroke="${INK}" stroke-width=".5"/></g>`
+  `<g transform="translate(${fx1(x)} ${fx1(y)}) rotate(${Math.round(deg)}) scale(${f2(sc)})"><path d="M-3.4 .8C-5.4 .6 -6.6 -.8 -6.2 -2.4C-5.9 -3.9 -4.7 -4.7 -3.8 -4.5C-3.2 -5.8 -1.8 -6.2 -1 -5.6C-.4 -6.4 .4 -6.4 1 -5.6C1.8 -6.2 3.2 -5.8 3.8 -4.5C4.7 -4.7 5.9 -3.9 6.2 -2.4C6.6 -.8 5.4 .6 3.4 .8Q0 1.4 -3.4 .8Z" fill="${c}" stroke="${INK}" stroke-width=".8" stroke-linejoin="round"/><path d="M0 .6L-3.6 -2.8M0 .6L-1.8 -4.2M0 .6L0 -4.5M0 .6L1.8 -4.2M0 .6L3.6 -2.8" fill="none" stroke="${mixHex(c, 0.5, INK)}" stroke-width=".4" stroke-linecap="round" opacity=".45"/><path d="M-.4 .6C-2.4 .4 -4.6 1.4 -5.2 3.1C-4.1 3.9 -1.9 3.1 -.3 1.7ZM.4 .6C2.4 .4 4.6 1.4 5.2 3.1C4.1 3.9 1.9 3.1 .3 1.7Z" fill="${mixHex(c, 0.78, INK)}" stroke="${INK}" stroke-width=".7" stroke-linejoin="round"/><path d="M-1.1 .8Q0 2.2 1.1 .8Q0 .2 -1.1 .8Z" fill="${mixHex(c, 0.45, '#ffffff')}" stroke="${INK}" stroke-width=".45"/><path d="M0 4.5L-2.3 2.1L-.8 2.8L0 1.6L.8 2.8L2.3 2.1Z" fill="#5fae45" stroke="${INK}" stroke-width=".55" stroke-linejoin="round"/></g>`
 
 const pod = (x: number, y: number, deg: number, s = 1) =>
   `<g transform="translate(${fx1(x)} ${fx1(y)}) rotate(${Math.round(deg)}) scale(${f2(s)})"><path d="M0 0C3 -2.6 9 -2.6 12 0C9 2.4 3 2.4 0 0Z" fill="#b9ad5c" stroke="${INK}" stroke-width=".8"/><circle cx="4" cy="0" r=".9" fill="#8f8640"/><circle cx="6.6" cy="0" r=".9" fill="#8f8640"/><circle cx="9" cy="0" r=".8" fill="#8f8640"/></g>`
@@ -136,10 +144,10 @@ const glory = (x: number, y: number, s: number, c: string) => {
 }
 
 const gloryBud = (x: number, y: number, deg: number, c: string) =>
-  `<g transform="translate(${fx1(x)} ${fx1(y)}) rotate(${Math.round(deg)})"><path d="M0 0C1.6 -1.6 4.4 -1.8 6.4 -0.4C4.4 1.2 1.6 1.4 0 0Z" fill="${c}" stroke="${INK}" stroke-width=".7"/><path d="M1.6 -0.9L4.8 0.3" fill="none" stroke="${INK}" stroke-width=".4"/></g>`
+  `<g transform="translate(${fx1(x)} ${fx1(y)}) rotate(${Math.round(deg)})"><path d="M0 0C1.6 -1.6 4.4 -1.8 6.4 -0.4C4.4 1.2 1.6 1.4 0 0Z" fill="${c}" stroke="${INK}" stroke-width=".7" stroke-linejoin="round"/><path d="M1.6 -0.9L4.8 0.3" fill="none" stroke="${INK}" stroke-width=".4"/><path d="M-.4 0L2.2 -1.6L1.2 -.4L2.4 0L1.2 .4L2.2 1.6Z" fill="#5fae45" stroke="${INK}" stroke-width=".5" stroke-linejoin="round"/></g>`
 
 const capsule = (x: number, y: number) =>
-  `<g transform="translate(${fx1(x)} ${fx1(y)})"><circle r="2.3" fill="#c7a96a" stroke="${INK}" stroke-width=".7"/><path d="M-2 -1.4L0 -3.2L2 -1.4" fill="none" stroke="#8a7a3a" stroke-width=".8"/></g>`
+  `<g transform="translate(${fx1(x)} ${fx1(y)})"><path d="M0 2C-2.2 1.8 -2.5 -.4 0 -3.2C2.5 -.4 2.2 1.8 0 2Z" fill="#c7a96a" stroke="${INK}" stroke-width=".7" stroke-linejoin="round"/><path d="M0 2.5L-2.5 .4L-.8 1.3L0 .1L.8 1.3L2.5 .4Z" fill="#8a7a3a" stroke="${INK}" stroke-width=".55" stroke-linejoin="round"/></g>`
 
 const star = (x: number, y: number, s: number, centerC: string) => {
   const pts: string[] = []
@@ -204,7 +212,6 @@ const sproutWrap = (rx: number, ry: number, step: number, body: string) => {
 }
 
 function sweetPea(L: number, step: number, reach: [number, number], seed: string, pal: Pal) {
-  const s = seasonOf(step)
   const r = rng(hashStr(`${seed}:pea:fields`))
   const gap = wave(r, 60)
   const bloom = wave(r, 90)
@@ -220,7 +227,7 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
   const twD = `M5 15.5Q${fx1(L / 2)} 22.5 ${fx1(L - 5)} 15.5`
   out += `<path d="${twD}" fill="none" stroke="${INK}" stroke-width="2.1"/><path d="${twD}" fill="none" stroke="#f3e6c8" stroke-width="1" stroke-dasharray="2.2 1.3"/>`
 
-  const stemC = s === 'autumn' ? '#a29a5a' : '#4f8f3a'
+  const stemC = step < 80 ? '#4f8f3a' : mixHex('#a29a5a', clamp01((step - 79) / 20), '#4f8f3a')
   if (step < 15) {
     const sr = rng(hashStr(`${seed}:pea:sprout`))
     const body =
@@ -234,6 +241,7 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
 
   const e = 0.06 + 0.94 * clamp01((step - 15) / 70)
   const end = 14 + (L - 28) * e
+  const bloomEnd = 14 + (L - 28) * (0.06 + 0.94 * (60 / 70))
   const yAt = (x: number) => twY(x) + 0.6 + (sway(x) - 0.5) * 2.6
   const st: Point[] = [{ x: 9, y: 31 }, { x: 10, y: 24 }, { x: 13, y: twY(13) + 2.5 }]
   for (let x = 18; x < end; x += 8) st.push({ x, y: yAt(x) })
@@ -261,20 +269,20 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
     const rFlDir = lr()
     const rFlCount = lr()
     const rFlH = lr()
-    const rPod = lr()
-    const rPodAng = lr()
-    const rPodSc = lr()
+    const rAut1 = lr()
+    const rAut2 = lr()
 
     const y = yAt(x)
     const sc = (0.75 + 0.45 * size(x)) * (0.5 + 0.5 * Math.min(1, (end - x) / 26))
-    const cols = s === 'autumn' ? autCols : GREENS
-    out += leaf('oval', 7.5, 2.7, x, y, -125 + (rAng1 - 0.5) * 40, choose(rCol1, cols), pal.note, lr, sc)
-    if (rHas2 < 0.75) out += leaf('oval', 7.5, 2.7, x, y, 30 + (rAng2 - 0.5) * 40, choose(rCol2, cols), pal.note, lr, sc)
-    if (s !== 'autumn' && rTend < 0.4) out += tendril(x + 1, y - 1.5, rTendDir < 0.5 ? 1 : -1, 0.55 + 0.35 * rTendSc)
+    const f1 = autFade(step, i * 2, rAut1)
+    const f2a = autFade(step, i * 2 + 1, rAut2)
+    out += leaf('oval', 7.5, 2.7, x, y, -125 + (rAng1 - 0.5) * 40, mixHex(choose(rCol1, autCols), f1, choose(rCol1, GREENS)), pal.note, lr, sc)
+    if (rHas2 < 0.75) out += leaf('oval', 7.5, 2.7, x, y, 30 + (rAng2 - 0.5) * 40, mixHex(choose(rCol2, autCols), f2a, choose(rCol2, GREENS)), pal.note, lr, sc)
+    if (f1 < 1 && rTend < 0.4) out += tendril(x + 1, y - 1.5, rTendDir < 0.5 ? 1 : -1, 0.55 + 0.35 * rTendSc)
 
     const b = bloom(x)
-    const hasFlower = rFl < b * b && x < end - 8
-    if (hasFlower && (s === 'bloom' || s === 'grow')) {
+    const hasFlower = rFl < b * b && x < Math.min(end, bloomEnd) - 8
+    if (hasFlower) {
       const fr = rng(hashStr(`${seed}:pea:fl:${i}`))
       const count = 1 + Math.floor(rFlCount * 4)
       const dir = x < 28 ? 1 : x > L - 26 ? -1 : rFlDir < 0.5 ? 1 : -1
@@ -293,7 +301,7 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
       const stalkPts = [0, 0.2, 0.4, 0.6, 0.8, 1].map(pt)
       const nearStalk = prevStalk.some((p) => stalkPts.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 12))
       if (!nearStalk) {
-        if (s === 'bloom') {
+        if (step >= 45) {
           const sc0 = 0.8 + 0.35 * fr()
           const hasBud = count >= 3 && fr() < (count === 4 ? 0.75 : 0.45)
           const lens = [0]
@@ -316,13 +324,20 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
             const bSc = sc0 * 0.85 ** k
             const bCol = choose(fr(), peaCols)
             const rDeg = fr()
+            const rFruit = fr()
+            const rPodAng = fr()
+            const rPodSc = fr()
+            const isPod = !isBud && step >= autStep(rFruit)
             if (count === 1) {
               const bx = ex
               const by = ey - 1.5
               const deg = (rDeg - 0.5) * 44
               const rad = (deg * Math.PI) / 180
+              const svg = isPod
+                ? pod(ex, ey, 72 + rPodAng * 36, 0.78 + 0.24 * rPodSc)
+                : blossom(bx, by, bCol, bSc, deg)
               items.push({
-                svg: blossom(bx, by, bCol, bSc, deg),
+                svg,
                 x: bx + Math.sin(rad) * 1.5 * bSc,
                 y: by - Math.cos(rad) * 1.5 * bSc,
                 r: 5.7 * bSc,
@@ -339,12 +354,16 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
               const by = p.y + (tdx / tl) * side * off - (isBud ? 1.0 : 0.6)
               const deg = side * (22 + rDeg * 12) + dir * 6
               const rad = (deg * Math.PI) / 180
-              const ped = `<path d="M${fx1(p.x)} ${fx1(p.y)}L${fx1(bx)} ${fx1(by)}" fill="none" stroke="#4f8f3a" stroke-width=".85"/>`
-              const sym = isBud
-                ? `<g transform="translate(${fx1(bx)} ${fx1(by)}) rotate(${Math.round(deg)})"><ellipse rx="1.7" ry="2.5" fill="${pal.light}" stroke="${INK}" stroke-width=".6"/></g>`
-                : blossom(bx, by, bCol, bSc, deg)
+              const ped = `<path d="M${fx1(p.x)} ${fx1(p.y)}L${fx1(bx)} ${fx1(by)}" fill="none" stroke="${stemC}" stroke-width=".85"/>`
+              const svg = isBud
+                ? step < 80
+                  ? ped + pointedBud(bx, by, deg, pal.light, 0.75)
+                  : ''
+                : isPod
+                  ? pod(p.x, p.y, 72 + rPodAng * 36, 0.74 + 0.22 * rPodSc)
+                  : ped + blossom(bx, by, bCol, bSc, deg)
               items.push({
-                svg: ped + sym,
+                svg,
                 x: isBud ? bx : bx + Math.sin(rad) * 1.5 * bSc,
                 y: isBud ? by : by - Math.cos(rad) * 1.5 * bSc,
                 r: isBud ? 2.1 : 5.7 * bSc,
@@ -353,7 +372,7 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
           }
           const overlaps = items.some((it) => placed.some((p) => Math.hypot(it.x - p.x, it.y - p.y) < it.r + p.r + 0.5))
           if (!overlaps) {
-            fl += `<path d="M${fx1(x)} ${fx1(y)}Q${fx1(cx)} ${fx1(cy)} ${fx1(ex)} ${fx1(ey)}" fill="none" stroke="#4f8f3a" stroke-width="1"/>`
+            fl += `<path d="M${fx1(x)} ${fx1(y)}Q${fx1(cx)} ${fx1(cy)} ${fx1(ex)} ${fx1(ey)}" fill="none" stroke="${stemC}" stroke-width="1"/>`
             for (const it of items) {
               fl += it.svg
               placed.push({ x: it.x, y: it.y, r: it.r })
@@ -361,30 +380,33 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
             prevStalk = stalkPts
           }
         } else {
-          fl += `<path d="M${fx1(x)} ${fx1(y)}Q${fx1(cx)} ${fx1(cy)} ${fx1(ex)} ${fx1(ey)}" fill="none" stroke="#4f8f3a" stroke-width="1"/>`
+          fl += `<path d="M${fx1(x)} ${fx1(y)}Q${fx1(cx)} ${fx1(cy)} ${fx1(ex)} ${fx1(ey)}" fill="none" stroke="${stemC}" stroke-width="1"/>`
           const buds = Math.min(2, count)
           for (let k = 0; k < buds; k++) {
-            const p = pt(buds === 1 ? 1 : 0.55 + k * 0.45)
-            fl += `<ellipse cx="${fx1(p.x)}" cy="${fx1(p.y - 1.6)}" rx="1.8" ry="2.5" fill="${pal.light}" stroke="${INK}" stroke-width=".6"/>`
+            const u = buds === 1 ? 1 : 0.55 + k * 0.45
+            const p = pt(u)
+            fl += pointedBud(p.x, p.y, dir * 18, pal.light, 0.8)
           }
           prevStalk = stalkPts
         }
       }
     }
-    if (s === 'autumn' && rPod < 0.5) fl += pod(x + 1, y + 1.5, 70 + rPodAng * 40, 0.8 + 0.3 * rPodSc)
     x += 7.5 + 11 * gap(x) * (0.6 + 0.8 * rGap)
   }
 
-  if (s === 'autumn') {
+  if (step >= 80) {
     for (let i = 0; ; i++) {
       const fr = rng(hashStr(`${seed}:pea:fall:${i}`))
       const fx = 20 + (i + fr()) * 40
       if (fx > L - 20) break
-      fl += leaf('oval', 6, 2.2, fx, 29.3, fr() < 0.5 ? -8 : 172, choose(fr(), ['#c8a24a', '#a98a4a', '#d9c458']), pal.note, fr, 0.9)
+      const rDir = fr()
+      const rCol = fr()
+      const rFall = fr()
+      if (step >= autStep(rFall))
+        fl += leaf('oval', 6, 2.2, fx, 29.3, rDir < 0.5 ? -8 : 172, choose(rCol, ['#c8a24a', '#a98a4a', '#d9c458']), pal.note, fr, 0.9)
     }
-  } else {
-    fl += leaf('oval', 5, 2, end, yAt(end), -30, '#72b84f', pal.note, rng(hashStr(`${seed}:pea:tip`)), 0.9)
   }
+  fl += leaf('oval', 5, 2, end, yAt(end), -30, step >= 86 ? '#c8b04a' : '#72b84f', pal.note, rng(hashStr(`${seed}:pea:tip`)), 0.9)
   return out + fl
 }
 
@@ -407,7 +429,7 @@ function morningGlory(L: number, step: number, reach: [number, number], seed: st
     if (i % 2 === 0) cane += `<rect x="${nx + 4}" y="${fx1(cy - 2.3)}" width="2.2" height="4.6" fill="${pal.light}" stroke="${INK}" stroke-width=".5"/>`
   }
 
-  const stemC = s === 'autumn' ? '#9c8a52' : '#4f8f3a'
+  const stemC = step < 80 ? '#4f8f3a' : mixHex('#9c8a52', clamp01((step - 79) / 20), '#4f8f3a')
   if (step < 15) {
     const sr = rng(hashStr(`${seed}:glory:sprout`))
     const body =
@@ -419,6 +441,7 @@ function morningGlory(L: number, step: number, reach: [number, number], seed: st
 
   const e = 0.06 + 0.94 * clamp01((step - 15) / 70)
   const end = 12 + (L - 22) * e
+  const bloomEnd = 12 + (L - 22) * (0.06 + 0.94 * (60 / 70))
   const ph = (x: number) => (2 * Math.PI * x) / 18 + 2.4 * (sway(x) - 0.5)
   const yAt = (x: number) => cy + (3.4 + 1.2 * size(x)) * Math.sin(ph(x))
   const pts: Point[] = [{ x: 7, y: 31 }, { x: 8, y: 25 }]
@@ -454,24 +477,25 @@ function morningGlory(L: number, step: number, reach: [number, number], seed: st
     const rDx = lr()
     const rFsc = lr()
     const rFcol = lr()
-    const rCap = lr()
+    const rAut = lr()
+    const rFruit = lr()
 
     const up = rUp < 0.55
     const y = yAt(x)
     const sc = (0.7 + 0.45 * size(x + 40)) * (0.5 + 0.5 * Math.min(1, (end - x) / 24))
     const tipY = up ? cy - 5 - rTip * 2 : cy + 5.5 + rTip * 2
-    const cols = s === 'autumn' ? autCols : GREENS
+    const fa = autFade(step, i, rAut)
     out += `<path d="M${fx1(x)} ${fx1(y)}L${fx1(x + 1)} ${fx1(tipY)}" fill="none" stroke="${stemC}" stroke-width=".9"/>`
-    out += leaf('heart', 10, 5, x + 1, tipY, up ? -90 + (rAng - 0.5) * 60 : 90 + (rAng - 0.5) * 60, choose(rCol, cols), pal.note, lr, sc)
+    out += leaf('heart', 10, 5, x + 1, tipY, up ? -90 + (rAng - 0.5) * 60 : 90 + (rAng - 0.5) * 60, mixHex(choose(rCol, autCols), fa, choose(rCol, GREENS)), pal.note, lr, sc)
 
     const budAt = (bx: number, by: number, deg: number) =>
-      `<path d="M${fx1(x + 1.5)} ${fx1(cy - 1)}L${fx1(bx)} ${fx1(by)}" fill="none" stroke="#4f8f3a" stroke-width=".85"/>` + gloryBud(bx, by, deg, pal.light)
+      `<path d="M${fx1(x + 1.5)} ${fx1(cy - 1)}L${fx1(bx)} ${fx1(by)}" fill="none" stroke="${stemC}" stroke-width=".85"/>` + gloryBud(bx, by, deg, pal.light)
     const b = bloom(x)
-    const hasFlower = rFl < b * b && x < end - 8
-    if (s === 'bloom') {
+    const hasFlower = rFl < b * b && x < Math.min(end, bloomEnd) - 8
+    if (step >= 45) {
       if (hasFlower) {
         if (rBud < 0.16) {
-          fl += budAt(x + 2, cy - 3.5 - rFy * 2.5, -55 - rDx * 35)
+          if (step < 80) fl += budAt(x + 2, cy - 3.5 - rFy * 2.5, -55 - rDx * 35)
         } else {
           const fsc = 0.8 + 0.3 * rFsc
           const rad = 6.2 * fsc
@@ -483,22 +507,24 @@ function morningGlory(L: number, step: number, reach: [number, number], seed: st
           if (hits(fy)) fy = fy > (minY + maxY) / 2 ? minY : maxY
           if (!hits(fy)) {
             placed.push({ x: fx, y: fy, r: rad })
-            fl += `<path d="M${fx1(x + 2)} ${fx1(cy - 1)}Q${fx1((x + 2 + fx) / 2)} ${fx1((cy + fy) / 2)} ${fx1(fx)} ${fx1(fy + 1.5)}" fill="none" stroke="#4f8f3a" stroke-width=".9"/>`
-            fl += glory(fx, fy, fsc, choose(rFcol, flCols))
+            if (step < autStep(rFruit)) {
+              fl += `<path d="M${fx1(x + 2)} ${fx1(cy - 1)}Q${fx1((x + 2 + fx) / 2)} ${fx1((cy + fy) / 2)} ${fx1(fx)} ${fx1(fy + 1.5)}" fill="none" stroke="${stemC}" stroke-width=".9"/>`
+              fl += glory(fx, fy, fsc, choose(rFcol, flCols))
+            } else {
+              fl += `<path d="M${fx1(x + 2)} ${fx1(cy - 1)}L${fx1(fx)} ${fx1(cy - 3.5)}" fill="none" stroke="${stemC}" stroke-width=".85"/>` + capsule(fx, cy - 5)
+            }
           }
         }
-      } else if (rStray < 0.12 * b && x < end - 6) {
+      } else if (step < 80 && rStray < 0.12 * b && x < end - 6) {
         fl += budAt(x + 2, cy - 4 - rFy * 2, -60 - rDx * 30)
       }
     } else if (s === 'grow' && (hasFlower || (rStray < 0.15 * b && x < end - 6))) {
       fl += budAt(x + 2, cy - 4 - rFy * 2, -60 - rDx * 30)
-    } else if (s === 'autumn' && rCap < 0.35) {
-      fl += capsule(x + 3, cy - 5)
     }
     x += 7.5 + 11 * gap(x) * (0.6 + 0.8 * rGap)
   }
 
-  if (s === 'autumn' && end > 26)
+  if (step >= 86 && end > 26)
     fl += `<path d="M${fx1(end - 18)} ${fx1(cy - 1)}L${fx1(end - 17)} 8" fill="none" stroke="#8a7a3a" stroke-width=".9"/>` + glory(end - 17, 6.5, 0.85, '#8fa2e8')
   return out + fl
 }
@@ -525,7 +551,7 @@ function pumpkin(L: number, step: number, reach: [number, number], seed: string,
     out += `<circle cx="${fx1(dx)}" cy="${fx1(27.5 + dr() * 2.5)}" r="${f2(0.4 + dr() * 0.5)}" fill="#8d6c4f"/>`
   }
 
-  const stemC = s === 'autumn' ? '#9c8a52' : '#4f8f3a'
+  const stemC = step < 80 ? '#4f8f3a' : mixHex('#9c8a52', clamp01((step - 79) / 20), '#4f8f3a')
   if (step < 15) {
     const sr = rng(hashStr(`${seed}:pumpkin:sprout`))
     const body =
@@ -538,6 +564,7 @@ function pumpkin(L: number, step: number, reach: [number, number], seed: string,
 
   const e = 0.06 + 0.94 * clamp01((step - 15) / 70)
   const end = 12 + (L - 22) * e
+  const bloomEnd = 12 + (L - 22) * (0.06 + 0.94 * (60 / 70))
   const vy = (x: number) => yt(x) - 1.3 + Math.sin(x / 9) * 0.6
   const vine: Point[] = [{ x: 9, y: yt(9) }]
   for (let x = 13; x < end; x += 6) vine.push({ x, y: vy(x) })
@@ -563,28 +590,32 @@ function pumpkin(L: number, step: number, reach: [number, number], seed: string,
     const rFsc = lr()
     const rYoung = lr()
     const rYsc = lr()
-    const rPum = lr()
     const rPsc = lr()
+    const rAut = lr()
+    const rFruit = lr()
 
     const y = vy(x)
     const sc = (0.65 + 0.5 * size(x)) * (0.55 + 0.45 * Math.min(1, (end - x) / 28))
     const ty = 13 + 6 * (1 - tall(x)) + rTy * 2 + (1 - sc) * 4
     const tx = x + (rTx - 0.5) * 5
-    const cols = s === 'autumn' ? autCols : GREENS
+    const fa = autFade(step, i, rAut)
+    const tilt = 25 + rTilt * 40 + fa * (25 + rTilt * 10)
     out += `<path d="M${fx1(x)} ${fx1(y)}Q${fx1(x + 1)} ${fx1((y + ty) / 2)} ${fx1(tx)} ${fx1(ty)}" fill="none" stroke="${INK}" stroke-width="2.2"/><path d="M${fx1(x)} ${fx1(y)}Q${fx1(x + 1)} ${fx1((y + ty) / 2)} ${fx1(tx)} ${fx1(ty)}" fill="none" stroke="${stemC}" stroke-width="1.1"/>`
-    out += leaf('heart', 12.5, 7, tx, ty + 1, (rSide < 0.5 ? -1 : 1) * (s === 'autumn' ? 50 + rTilt * 50 : 25 + rTilt * 40) - 90, choose(rCol, cols), pal.note, lr, sc)
-    if (s !== 'autumn' && rTend < 0.4) out += tendril(x + 3, y - 1, rTendDir < 0.5 ? 1 : -1, 0.65 + 0.3 * rTendSc)
+    out += leaf('heart', 12.5, 7, tx, ty + 1, (rSide < 0.5 ? -1 : 1) * tilt - 90, mixHex(choose(rCol, autCols), fa, choose(rCol, GREENS)), pal.note, lr, sc)
+    if (fa < 1 && rTend < 0.4) out += tendril(x + 3, y - 1, rTendDir < 0.5 ? 1 : -1, 0.65 + 0.3 * rTendSc)
 
     const b = bloom(x)
-    const hasFlower = rFl < 0.9 * b * b && x < end - 8
-    if (s === 'bloom') {
-      if (hasFlower) front += star(x + 5, y - 6 - rFy * 3, 0.85 + 0.3 * rFsc, pal.note)
-      if (rYoung < 0.18) front += pumpkinFruit(x - 4, y - 2, 0.38 + rYsc * 0.12, '#7fae4a')
-    } else if (s === 'grow' && hasFlower) {
-      front += `<path d="M${fx1(x + 5)} ${fx1(y)}L${fx1(x + 6)} ${fx1(y - 5)}" fill="none" stroke="#4f8f3a" stroke-width=".9"/><ellipse cx="${fx1(x + 6)}" cy="${fx1(y - 6.5)}" rx="1.5" ry="2.4" fill="#f7c948" stroke="${INK}" stroke-width=".6"/>`
-    } else if (s === 'autumn' && rPum < 0.5) {
-      const ps = 0.55 + 0.5 * size(x + 70) + rPsc * 0.15
-      front += pumpkinFruit(x + 5, yt(x + 5) - 4.1 * ps + 0.6, ps, pal.deep)
+    const hasFlower = rFl < 0.9 * b * b && x < Math.min(end, bloomEnd) - 8
+    if (hasFlower) {
+      if (s === 'grow') {
+        front += `<path d="M${fx1(x + 5)} ${fx1(y)}L${fx1(x + 6)} ${fx1(y - 4.5)}" fill="none" stroke="${stemC}" stroke-width=".9"/>` + pointedBud(x + 6, y - 4.5, 10, '#f7c948', 0.95)
+      } else if (step < autStep(rFruit)) {
+        front += star(x + 5, y - 6 - rFy * 3, 0.85 + 0.3 * rFsc, pal.note)
+        if (step >= 60 && step < 80 && rYoung < 0.4) front += pumpkinFruit(x - 4, y - 2, 0.38 + rYsc * 0.12, '#7fae4a')
+      } else {
+        const ps = 0.55 + 0.5 * size(x + 70) + rPsc * 0.15
+        front += pumpkinFruit(x + 5, yt(x + 5) - 4.1 * ps + 0.6, ps, pal.deep)
+      }
     }
     x += 10.5 + 13 * gap(x) * (0.6 + 0.8 * rGap)
   }
@@ -624,7 +655,7 @@ function redwood(W: number, H: number, step: number, seed: string, pal: Pal) {
   const s = W / 42
   const base = H - 4 * s
   const cx = W / 2 + 1
-  const frac = pw(step, [[0, 0.06], [30, 0.3], [62, 0.62], [92, 0.97]])
+  const frac = pw(step, [[0, 0.06], [30, 0.3], [62, 0.62], [99, 0.97]])
   const T = Math.max(26 * s, (H - 8 * s) * frac)
   const top = base - T
   let out = mound(W, H, s)
@@ -641,8 +672,8 @@ function redwood(W: number, H: number, step: number, seed: string, pal: Pal) {
     return out
   }
 
-  const bw = pw(step, [[15, 1.1 * s], [30, 1.6 * s], [62, Math.max(2.6, W * 0.07)], [92, Math.max(4, W * 0.11)]])
-  const crownFrac = pw(step, [[15, 0.12], [30, 0.18], [62, 0.3], [92, 0.4]])
+  const bw = pw(step, [[15, 1.1 * s], [30, 1.6 * s], [62, Math.max(2.6, W * 0.07)], [99, Math.max(4, W * 0.11)]])
+  const crownFrac = pw(step, [[15, 0.12], [30, 0.18], [62, 0.3], [99, 0.4]])
   const crownLow = base - T * crownFrac
   const maxHW = W / 2 - 3
 
@@ -650,7 +681,9 @@ function redwood(W: number, H: number, step: number, seed: string, pal: Pal) {
   const fernSc = s * (0.55 + 0.45 * clamp01((step - 15) / 47))
   for (let k = 0; k < 4; k++) {
     const fr = rng(hashStr(`${seed}:redwood:fern:${k}`))
-    ferns += leaf('oval', 11 + fr() * 4, 2.1, cx + (k < 2 ? -2 * s : 2 * s), base - s, k < 2 ? -150 + k * 25 : -55 - (k - 2) * 25, pick(GREENS, k), pal.note, fr, fernSc)
+    const rLen = fr()
+    const rAut = fr()
+    ferns += leaf('oval', 11 + rLen * 4, 2.1, cx + (k < 2 ? -2 * s : 2 * s), base - s, k < 2 ? -150 + k * 25 : -55 - (k - 2) * 25, step >= autStep(rAut) ? '#b99a3e' : pick(GREENS, k), pal.note, fr, fernSc)
   }
 
   const trunk = `<path d="M${fx1(cx - bw * 1.7)} ${fx1(base)}Q${fx1(cx - bw)} ${fx1(base - 3 * s)} ${fx1(cx - bw)} ${fx1(base - 10 * s)}L${fx1(cx - 0.5 * s)} ${fx1(top)}L${fx1(cx + 0.5 * s)} ${fx1(top)}L${fx1(cx + bw)} ${fx1(base - 10 * s)}Q${fx1(cx + bw)} ${fx1(base - 3 * s)} ${fx1(cx + bw * 1.7)} ${fx1(base)}Z" fill="#93502e" stroke="${INK}" stroke-width="${f2(0.8 * s)}"/>`
@@ -674,14 +707,21 @@ function redwood(W: number, H: number, step: number, seed: string, pal: Pal) {
     const droop = 2 * s + hw * 0.28
     const sides = i % 3 === 0 ? [-1, 1] : [i % 2 ? -1 : 1]
     for (const side of sides) {
+      const rAut = tr()
+      const rCone = tr()
       const x2 = cx + side * hw
       const d = `M${fx1(cx)} ${fx1(y)}C${fx1(cx + side * hw * 0.45)} ${fx1(y - 2.4 * s)} ${fx1(cx + side * hw * 0.85)} ${fx1(y - 0.6 * s)} ${fx1(x2)} ${fx1(y + droop)}C${fx1(cx + side * hw * 0.6)} ${fx1(y + droop * 0.6 + 2 * s)} ${fx1(cx + side * hw * 0.3)} ${fx1(y + 3.4 * s)} ${fx1(cx)} ${fx1(y + 3 * s)}Z`
-      const g = `<path d="${d}" fill="${pick(bCols, i + side)}" stroke="${INK}" stroke-width="${f2(0.7 * s)}"/><path d="M${fx1(x2 - side * 2 * s)} ${fx1(y + droop - 0.6 * s)}l${fx1(side * 2 * s)} ${fx1(0.8 * s)}" fill="none" stroke="${i % 2 ? pal.deep : '#7cc062'}" stroke-width="${f2(1.5 * s)}" stroke-linecap="round"/>`
+      const bAut = step >= autStep(rAut)
+      const baseCol = pick(bCols, i + side)
+      const fill = bAut ? mixHex('#7c6230', 0.42, baseCol) : baseCol
+      const tipCol = bAut ? '#c49048' : i % 2 ? pal.deep : '#7cc062'
+      const g = `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${f2(0.7 * s)}"/><path d="M${fx1(x2 - side * 2 * s)} ${fx1(y + droop - 0.6 * s)}l${fx1(side * 2 * s)} ${fx1(0.8 * s)}" fill="none" stroke="${tipCol}" stroke-width="${f2(1.5 * s)}" stroke-linecap="round"/>`
       if (side === (i % 2 ? 1 : -1)) back += g
       else front += g
-      if (step >= 80 && i % 4 === 2 && side === (i % 8 === 2 ? -1 : 1)) {
+      if (i % 4 === 2 && side === (i % 8 === 2 ? -1 : 1) && step >= autStep(rCone)) {
         const coneX = clamp(x2, 4 + 1.8 * s, W - 2 - 1.8 * s)
-        front += `<ellipse cx="${fx1(coneX)}" cy="${fx1(y + droop + 1.6 * s)}" rx="${f2(1.6 * s)}" ry="${f2(2.1 * s)}" fill="${pal.deep}" stroke="${INK}" stroke-width="${f2(0.5 * s)}"/>`
+        const coneY = y + droop + 1.6 * s
+        front += `<g transform="translate(${fx1(coneX)} ${fx1(coneY)}) scale(${f2(s)})"><path d="M0 -2.3C1.6 -1.4 2 .5 0 2.5C-2 .5 -1.6 -1.4 0 -2.3Z" fill="${pal.deep}" stroke="${INK}" stroke-width=".5" stroke-linejoin="round"/><path d="M-1.1 -.6L1.1 .8M1.1 -.6L-1.1 .8" fill="none" stroke="${INK}" stroke-width=".4"/></g>`
       }
     }
   }
@@ -728,6 +768,7 @@ function bamboo(W: number, H: number, step: number, seed: string, pal: Pal) {
   const culmTips: [number, number][][] = [[], [], []]
   const culmSvg: string[] = ['', '', '']
 
+  const bamAut = ['#e2c652', '#d4b342', '#c8a33a', '#e8d068']
   for (let ci = 0; ci < specs.length; ci++) {
     const [birth, xf, hf, ws] = specs[ci]
     if (step < birth) continue
@@ -735,7 +776,7 @@ function bamboo(W: number, H: number, step: number, seed: string, pal: Pal) {
     const leanR = cr()
     const colR = cr()
     const fullH = (H - 8 * s) * hf
-    const u = clamp01((step - birth) / 35)
+    const u = clamp01((step - birth) / (ci === 2 ? 37 : 35))
     const curH = ci === 0 ? Math.max(26 * s, fullH * easeOut(u)) : fullH * easeOut(u)
     if (curH < 5 * s) continue
 
@@ -756,7 +797,8 @@ function bamboo(W: number, H: number, step: number, seed: string, pal: Pal) {
     const nodes = fullNodes.filter((y) => y > top)
     nodes.push(top)
 
-    const culmC = choose(colR, ['#7fb04a', '#8bb852', '#73a544'])
+    const baseCulmC = choose(colR, ['#7fb04a', '#8bb852', '#73a544'])
+    const culmC = step < 80 ? baseCulmC : mixHex('#c8b44e', clamp01((step - 79) / 20) * 0.45, baseCulmC)
     let body = ''
     let rings = ''
     let leaves = ''
@@ -786,8 +828,9 @@ function bamboo(W: number, H: number, step: number, seed: string, pal: Pal) {
           const rJ = lr()
           const rLen = lr()
           const rCol = lr()
+          const rAut = lr()
           const len = (W - 6) * (0.31 + 0.1 * rLen)
-          leaves += hangLeaf(W, 'oval', len, len * 0.17, bx, by, 90 - side * (5 + (j / nLeaves) * 70 + rJ * 10), choose(rCol, BAMBOO), pal.note, lr)
+          leaves += hangLeaf(W, 'oval', len, len * 0.17, bx, by, 90 - side * (5 + (j / nLeaves) * 70 + rJ * 10), choose(rCol, step >= autStep(rAut) ? bamAut : BAMBOO), pal.note, lr)
         }
         culmTips[ci].push([bx, by])
       }
@@ -797,15 +840,16 @@ function bamboo(W: number, H: number, step: number, seed: string, pal: Pal) {
     for (let j = 0; j < 4; j++) {
       const rA = tr()
       const rCol = tr()
+      const rAut = tr()
       const len = (W - 6) * 0.31
-      leaves += hangLeaf(W, 'oval', len, len * 0.17, xAt(top), top + s, [-60, -120, 40, 140][j] + (rA - 0.5) * 30, choose(rCol, BAMBOO), pal.note, tr)
+      leaves += hangLeaf(W, 'oval', len, len * 0.17, xAt(top), top + s, [-60, -120, 40, 140][j] + (rA - 0.5) * 30, choose(rCol, step >= autStep(rAut) ? bamAut : BAMBOO), pal.note, tr)
     }
     culmSvg[ci] = body + rings + leaves
   }
 
   out += culmSvg[2] + culmSvg[1] + culmSvg[0]
 
-  const slipCount = step < 80 ? 0 : Math.min(4, 1 + Math.floor(((step - 80) / 15) * 3))
+  const slipCount = step < 80 ? 0 : Math.min(4, 1 + Math.floor(((step - 80) / 19) * 3))
   const slipColors = [pal.note, pal.light, pal.deep, pal.note]
   // Assign each slip to a fixed culm so earlier slips never jump as culm 2 finishes growing.
   const slipPools = [culmTips[0], culmTips[1], culmTips[0], culmTips[2].length ? culmTips[2] : culmTips[1]]
@@ -834,7 +878,7 @@ const hollyFlower = (x: number, y: number, R: number, c: string, rot = 0) => {
 }
 
 const hollyBud = (x: number, y: number, R: number, open: number, note: string) =>
-  `<g transform="translate(${fx1(x)} ${fx1(y)})"><ellipse rx="${f2(R * 0.3)}" ry="${f2(R * 0.4)}" fill="#7fb04a" stroke="${INK}" stroke-width=".6"/>${open > 0.5 ? `<path d="M${f2(-R * 0.18)} ${f2(-R * 0.2)}Q0 ${f2(-R * 0.62)} ${f2(R * 0.18)} ${f2(-R * 0.2)}Z" fill="${note}" stroke="${INK}" stroke-width=".5"/>` : ''}</g>`
+  `<g transform="translate(${fx1(x)} ${fx1(y)})"><path d="M0 ${f2(R * 0.32)}C${f2(-R * 0.3)} ${f2(R * 0.2)} ${f2(-R * 0.32)} ${f2(-R * 0.18)} 0 ${f2(-R * 0.6)}C${f2(R * 0.32)} ${f2(-R * 0.18)} ${f2(R * 0.3)} ${f2(R * 0.2)} 0 ${f2(R * 0.32)}Z" fill="${open > 0.5 ? note : '#7fb04a'}" stroke="${INK}" stroke-width=".6" stroke-linejoin="round"/><path d="M0 ${f2(R * 0.42)}L${f2(-R * 0.34)} ${f2(-R * 0.04)}L${f2(-R * 0.1)} ${f2(R * 0.14)}L0 ${f2(-R * 0.16)}L${f2(R * 0.1)} ${f2(R * 0.14)}L${f2(R * 0.34)} ${f2(-R * 0.04)}Z" fill="#5fae45" stroke="${INK}" stroke-width=".55" stroke-linejoin="round"/></g>`
 
 const seedWheel = (x: number, y: number, R: number) => {
   let dots = ''
@@ -859,9 +903,10 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal) {
     const rr = rng(hashStr(`${seed}:hollyhock:ros:${k}`))
     const rAng = rr()
     const rCol = rr()
+    const rAut = rr()
     const len = (W - 6) * 0.36 * rosSc
     const wid = (W - 6) * 0.25 * rosSc
-    rosette += hangLeaf(W, 'heart', len, wid, cx + (k < 2 ? -s : s), base - s, rosDeg[k] + (rAng - 0.5) * 14, choose(rCol, GREENS), pal.note, rr, 3)
+    rosette += hangLeaf(W, 'heart', len, wid, cx + (k < 2 ? -s : s), base - s, rosDeg[k] + (rAng - 0.5) * 14, choose(rCol, step >= autStep(rAut) ? ['#c9b24a', '#b99a3e'] : GREENS), pal.note, rr, 3)
   }
   if (step < 15) return out + rosette
 
@@ -876,7 +921,7 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal) {
     const sr = rng(hashStr(`${seed}:hollyhock:stalk:${si}`))
     const p0 = sr() * 6
     const fullH = (H - 8 * s) * hf
-    const uGrow = clamp01((step - birth) / 40)
+    const uGrow = clamp01((step - birth) / (si === 1 ? 44 : 40))
     const curH = si === 0 ? fullH * (0.06 + 0.94 * easeOut(uGrow)) : fullH * easeOut(uGrow)
     if (curH < 6 * s) continue
 
@@ -900,7 +945,7 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal) {
       if (yLeaf > top + 8 * s) {
         const t = (base - yLeaf) / fullH
         const side = k % 2 ? 1 : -1
-        const c = step >= 80 && t < 0.2 ? choose(rYel, ['#c9b24a', '#b99a3e']) : choose(rCol, GREENS)
+        const c = step >= 80 && t < ((step - 79) / 20) * 0.65 ? choose(rYel, ['#c9b24a', '#b99a3e']) : choose(rCol, GREENS)
         const len = (W - 6) * (0.34 - 0.22 * t)
         const wid = (W - 6) * (0.23 - 0.15 * t)
         leaves += hangLeaf(W, 'heart', len, wid, xAt(yLeaf), yLeaf, side > 0 ? -25 - rAng * 25 : -155 + rAng * 25, c, pal.note, lr, 3)
@@ -921,7 +966,7 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal) {
       const tipSc = clamp01((y - top) / (R * 1.4))
       const x = clamp(xAt(y) + (k % 2 ? 1 : -1) * R * 0.3, 4 + 1.02 * R, W - 2 - 1.02 * R)
       const fade = (0.7 + 0.3 * (1 - u)) * tipSc
-      if (step >= 80 && u < ((step - 80) / 20) * 0.3) {
+      if (step >= 80 && u < ((step - 79) / 20) * 0.85) {
         flowers += seedWheel(x, y, R * tipSc)
       } else if (step >= 40 + 45 * u) {
         flowers += hollyFlower(x, y, R * fade, rCol < 0.8 ? pal.note : pal.light, rRot * 72)
@@ -969,8 +1014,9 @@ export function tickSvg(species: Species, season: Season, color: string): string
       g = line([{ x: 10, y: 20 }, { x: 11, y: 14 }, { x: 13.5, y: 9 }], '#4f8f3a', 1.3) + leaf('oval', 7, 2.6, 11, 15, -150, '#5fae45', pal.note, r0()) + tendril(13.5, 9.5, 1, 0.7)
     else if (season === 'grow')
       g = line([{ x: 6, y: 18 }, { x: 18, y: 7 }], '#4f8f3a', 1.2) + leaf('oval', 9, 3.2, 10, 14, -110, '#5fae45', pal.note, r0()) + leaf('oval', 9, 3.2, 12, 12.5, 15, '#4f9a3a', pal.note, r0()) + tendril(16, 8.5, 1, 0.7)
-    else if (season === 'bloom') g = blossom(12, 15.5, pal.note, 1.45)
-    else g = pod(4, 15, -35, 1.4)
+    else if (season === 'bloom') g = blossom(12, 13.8, pal.note, 1.5)
+    else
+      g = `<g transform="translate(13 13.2) rotate(-32)"><path d="M-7.2 0C-9.2 -.6 -10.3 -2.4 -9.2 -3.9C-8.3 -5 -6.8 -4.3 -7.2 -3C-7.5 -2.1 -8.4 -2.3 -8.2 -3.1" fill="none" stroke="#5f8f3a" stroke-width="1.15" stroke-linecap="round"/><path d="M-7.4 0C-4.2 -4.4 4.4 -4.4 7.8 -.3C4.2 -1.4 -4.2 -1.4 -7.4 0Z" fill="#c8bd64" stroke="${INK}" stroke-width=".85" stroke-linejoin="round"/><path d="M-7 0C-3.8 -2.2 4 -2.2 7.4 -.2C4.2 3.4 -4.2 3.4 -7 0Z" fill="#e8e2a8"/><circle cx="-3.6" cy="-.1" r="2.05" fill="#5fae45" stroke="${INK}" stroke-width=".75"/><circle cx=".3" cy="-.2" r="2.15" fill="#4f9a3a" stroke="${INK}" stroke-width=".75"/><circle cx="4.1" cy="-.1" r="1.95" fill="#5fae45" stroke="${INK}" stroke-width=".75"/><circle cx="-4.1" cy="-.7" r=".5" fill="#b6e888"/><circle cx="-.2" cy="-.8" r=".55" fill="#b6e888"/><circle cx="3.6" cy="-.7" r=".5" fill="#b6e888"/><path d="M-7.4 0C-4.2 1.7 4.2 1.7 7.8 -.3C4.8 4.4 -4.8 4.4 -7.4 0Z" fill="#a9a248" stroke="${INK}" stroke-width=".85" stroke-linejoin="round"/></g>`
   } else if (species === 'glory') {
     if (season === 'sprout')
       g = line([{ x: 11, y: 20 }, { x: 11.5, y: 14 }, { x: 14, y: 9 }], '#4f8f3a', 1.3) + leaf('heart', 9, 4.4, 11.5, 14, -145, '#5fae45', pal.note, r0()) + tendril(14, 9.5, 1, 0.7)
@@ -996,12 +1042,20 @@ export function tickSvg(species: Species, season: Season, color: string): string
       for (const [y, w] of [[15.5, 6.5], [11.5, 5.2], [7.8, 3.8]])
         g += `<path d="M12 ${fx1(y - 6)}L${fx1(12 + w)} ${y}H${fx1(12 - w)}Z" fill="#3a7a43" stroke="${INK}" stroke-width=".8" stroke-linejoin="round"/>`
     } else if (season === 'bloom') {
-      g = leaf('oval', 17, 3, 4, 18, -50, '#3a7a43', pal.note, r0())
-      for (let k = 0; k < 6; k++)
-        g += leaf('oval', 5, 1.6, 6.5 + k * 2, 15.5 - k * 2.4, -110, '#5fae45', pal.note, r0()) + leaf('oval', 5, 1.6, 6.5 + k * 2, 15.5 - k * 2.4, 10, '#4f9a3a', pal.note, r0())
+      const tint = mixHex(pal.note, 0.35, '#469052')
+      g =
+        `<path d="M8.2 22.4Q10 19.6 10.2 14.5L10.6 9.5H13.4L13.8 14.5Q14 19.6 15.8 22.4Z" fill="#9c5632" stroke="${INK}" stroke-width=".85" stroke-linejoin="round"/>` +
+        `<path d="M11 21.6L11.3 14.5M13 21.6L12.7 14.5" fill="none" stroke="#5c2c18" stroke-width=".7" stroke-linecap="round"/>` +
+        `<path d="M12 10.2C16.5 12.2 19.5 13.8 21.6 15.6Q16.8 14.6 12 15.4Q7.2 14.6 2.4 15.6C4.5 13.8 7.5 12.2 12 10.2Z" fill="#347542" stroke="${INK}" stroke-width=".8" stroke-linejoin="round"/>` +
+        `<path d="M12 7.2C15.8 9 18.6 10.5 20.4 12.2Q16.2 11.3 12 12Q7.8 11.3 3.6 12.2C5.4 10.5 8.2 9 12 7.2Z" fill="${tint}" stroke="${INK}" stroke-width=".8" stroke-linejoin="round"/>` +
+        `<path d="M12 4.3C15 6 17.2 7.4 18.8 8.9Q15.4 8.2 12 8.7Q8.6 8.2 5.2 8.9C6.8 7.4 9 6 12 4.3Z" fill="#3f874c" stroke="${INK}" stroke-width=".8" stroke-linejoin="round"/>` +
+        `<path d="M12 1.6C14 3.2 15.4 4.5 16.6 5.8Q14.3 5.3 12 5.7Q9.7 5.3 7.4 5.8C8.6 4.5 10 3.2 12 1.6Z" fill="${tint}" stroke="${INK}" stroke-width=".8" stroke-linejoin="round"/>`
     } else {
-      const scales = [-3.5, -1, 1.5, 4].map((y) => `<path d="M-4 ${y}Q0 ${fx1(y + 1.6)} 4 ${y}" fill="none" stroke="${INK}" stroke-width=".6"/>`).join('')
-      g = `<g transform="translate(12 12) rotate(-30)"><ellipse rx="4.6" ry="6.6" fill="${mixHex(pal.note, 0.45, '#8a5a3a')}" stroke="${INK}" stroke-width=".9"/>${scales}</g>`
+      g =
+        `<path d="M11 8.4L18.4 3.2M11 8.4L6.2 5.4" fill="none" stroke="#6e4a2a" stroke-width="1.2" stroke-linecap="round"/>` +
+        `<path d="M13 7L12.6 4.1M15 5.6L14.8 2.8M16.8 4.4L17.2 2M14.2 6.2L17 7.1M16 4.9L19.1 5.4M8.5 6.8L8.2 4.1M7.3 6.1L4.6 6.8" fill="none" stroke="#469052" stroke-width="1.25" stroke-linecap="round"/>` +
+        `<path d="M11.5 7.6C15 8.6 17 12.2 16.7 16.5C16.4 19.8 14.3 21.8 11.5 21.8C8.7 21.8 6.6 19.8 6.3 16.5C6 12.2 8 8.6 11.5 7.6Z" fill="${mixHex(pal.note, 0.45, '#8a5a3a')}" stroke="${INK}" stroke-width=".95"/>` +
+        `<path d="M8.7 9.5L16 16.7M7 12.1L15.3 20M6.7 15.8L12.1 21.4M14.3 9.5L7 16.7M16 12.1L7.7 20M16.3 15.8L10.9 21.4" fill="none" stroke="${INK}" stroke-width=".75" stroke-linecap="round"/>`
     }
   } else if (species === 'bamboo') {
     if (season === 'sprout') g = shoot(12, 21, 4.6, 17)
@@ -1013,13 +1067,29 @@ export function tickSvg(species: Species, season: Season, color: string): string
       g =
         `<path d="M3 6Q7 4 9 6" fill="none" stroke="#5f8a34" stroke-width=".9"/>` +
         [25, 55, 85].map((d, k) => leaf('oval', 14, 2.5, 8.5, 6, d, GREENS[k], pal.note, r0())).join('')
-    else g = `<path d="M5 2.8H19" fill="none" stroke="#5f8a34" stroke-width="1.4" stroke-linecap="round"/>` + slip(12, 2.8, 1.38, pal.note, -6).replace('stroke-width=".5"', 'stroke-width=".7"')
+    else
+      g =
+        `<path d="M4.2 22V6.2L9.6 8.8V22Z" fill="#d8b648" stroke="${INK}" stroke-width=".85" stroke-linejoin="round"/><path d="M5.7 20.5V16.5M5.7 13.5V9.5" fill="none" stroke="#f5e28c" stroke-width="1" stroke-linecap="round"/><path d="M3.6 15H10.2" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>` +
+        `<g transform="translate(6.9 7.5) rotate(25)"><ellipse rx="2.9" ry="1.35" fill="#f3e094" stroke="${INK}" stroke-width=".8"/><ellipse rx="1.55" ry=".68" fill="#6b5424" stroke="${INK}" stroke-width=".5"/></g>` +
+        `<path d="M11.2 22V12.2H15.6V22Z" fill="#c8a23a" stroke="${INK}" stroke-width=".85" stroke-linejoin="round"/><ellipse cx="13.4" cy="12.2" rx="2.2" ry=".8" fill="#efe090" stroke="${INK}" stroke-width=".75"/><path d="M10.7 17.5H16.1" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>` +
+        leaf('oval', 8.5, 2.5, 14.5, 4.2, 42, '#f2c94c', pal.note, r0())
   } else {
     if (season === 'sprout') g = leaf('heart', 14.5, 9.8, 5.5, 18.5, -50, '#5fae45', pal.note, r0())
     else if (season === 'grow')
-      g = line([{ x: 12, y: 22 }, { x: 12.4, y: 14 }, { x: 12, y: 8 }], '#5f9a3a', 1.3) + hollyBud(12, 8, 12, 1, pal.note) + leaf('heart', 7, 5, 12.3, 16, -20, '#4f9a3a', pal.note, r0())
+      g = line([{ x: 12, y: 22 }, { x: 12.4, y: 14 }, { x: 12, y: 9.5 }], '#5f9a3a', 1.3) + hollyBud(12, 8.5, 11.5, 1, pal.note) + leaf('heart', 7, 5, 12.3, 16, -20, '#4f9a3a', pal.note, r0())
     else if (season === 'bloom') g = hollyFlower(12, 12, 9.5, pal.note)
-    else g = seedWheel(12, 12, 17)
+    else
+      g =
+        line([{ x: 11.8, y: 22.5 }, { x: 12.3, y: 14 }, { x: 11.8, y: 6.5 }], '#6f873c', 1.3) +
+        [
+          [8.8, 19.6],
+          [15.2, 16.8],
+          [8.8, 14],
+          [15, 11.2],
+        ]
+          .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.25" fill="#c4ad66" stroke="${INK}" stroke-width=".75"/><circle cx="${x}" cy="${y}" r=".75" fill="#7a6230"/>`)
+          .join('') +
+        hollyFlower(11.8, 6.2, 4.2, mixHex(pal.note, 0.58, '#f0e2c8'), 15)
   }
   return wrapSvg(24, 24, g)
 }
