@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Look } from '../components/look'
 import { noteTheme } from '../components/themes'
 import { useY } from '../sync/hooks'
@@ -9,26 +9,18 @@ import { seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg } from './plants'
 
 const dataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`
 
-function Water({ img }: { img: RefObject<HTMLImageElement | null> }) {
+function Water() {
+  const [rain, setRain] = useState(0)
   const [plus, setPlus] = useState<{ id: number; x: number; y: number }>()
 
   const tap = (e: MouseEvent<HTMLButtonElement>) => {
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
-      img.current?.animate(
-        [
-          { transform: 'rotate(0deg)' },
-          { transform: 'rotate(-2.5deg)' },
-          { transform: 'rotate(2.5deg)' },
-          { transform: 'rotate(-1deg)' },
-          { transform: 'rotate(0deg)' },
-        ],
-        { duration: 700, easing: 'ease-in-out' },
-      )
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setRain((n) => n + 1)
     if (waterPlant()) setPlus((p) => ({ id: (p?.id ?? 0) + 1, x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY }))
   }
 
   return (
     <button type="button" aria-label="Water the plant" className="plant-water" onClick={tap}>
+      {rain > 0 && <span key={`rain${rain}`} className="plant-rain" aria-hidden onAnimationEnd={() => setRain(0)} />}
       {plus && (
         <span
           key={plus.id}
@@ -94,7 +86,7 @@ export function VineBand(props: Props) {
   return (
     <>
       <img ref={ref} alt="" aria-hidden className="vine-band" src={src} />
-      <Water img={ref} />
+      <Water />
     </>
   )
 }
@@ -103,7 +95,6 @@ export function Planted({ id, life, hadTasks, children }: Props & { children: Re
   const { show, species, step, seed, color } = usePlant({ id, life, hadTasks })
   const tall = show && !VINES.has(species)
   const boxRef = useRef<HTMLDivElement>(null)
-  const imgRef = useRef<HTMLImageElement>(null)
   const [size, setSize] = useState<{ w: number; h: number }>()
 
   useLayoutEffect(() => {
@@ -147,11 +138,11 @@ export function Planted({ id, life, hadTasks, children }: Props & { children: Re
     <div className="relative flex min-h-0 flex-1 flex-col" data-tall={tall || undefined} style={tickStyle}>
       {tall && (
         <div ref={boxRef} className="plant-box" aria-hidden>
-          {tallSrc && size && <img ref={imgRef} alt="" src={tallSrc} style={{ width: size.w, height: size.h }} />}
+          {tallSrc && size && <img alt="" src={tallSrc} style={{ width: size.w, height: size.h }} />}
         </div>
       )}
       {children}
-      {tall && <Water img={imgRef} />}
+      {tall && <Water />}
     </div>
   )
 }

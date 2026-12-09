@@ -173,11 +173,15 @@ test('tapping a vine waters it once every 15 minutes without covering the title 
   const water = page.getByRole('button', { name: 'Water the plant' })
   await water.click()
   await expect(page.locator('.plant-float')).toBeVisible()
+  // It rains over the whole vine.
+  expect(await page.locator('.plant-rain').boundingBox()).toEqual(await page.locator('.vine-band').boundingBox())
   await expect.poll(async () => (await devicePlant(page))?.steps).toBe(1)
   await expect(page.locator('.plant-float')).toHaveCount(0)
+  await expect(page.locator('.plant-rain')).toHaveCount(0)
 
-  // A second tap right away adds nothing.
+  // A second tap right away rains again but adds nothing.
   await water.click()
+  await expect(page.locator('.plant-rain')).toBeVisible()
   await expect(page.locator('.plant-float')).toHaveCount(0)
   expect((await devicePlant(page))?.steps).toBe(1)
 })
@@ -193,6 +197,7 @@ test('tapping anywhere along a tall plant waters it', async ({ browser }) => {
   const box = (await page.locator('.plant-box').boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height - 96)
   await expect(page.locator('.plant-float')).toBeVisible()
+  expect(await page.locator('.plant-rain').boundingBox()).toEqual(box)
   await expect.poll(async () => (await devicePlant(page))?.steps).toBe(1)
 })
 
