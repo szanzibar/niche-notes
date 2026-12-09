@@ -140,9 +140,11 @@ export function Planted({ id, life, hadTasks, children }: Props & { children: Re
       const w = Math.round(rect.width)
       const h = Math.round(rect.height)
       if (!w || !h) return
-      // Keep the tallest height so the keyboard shrinking the box clips the top instead of jumping.
+      // On a touch screen the keyboard shortens the box without changing its width. The plant keeps its height and place
+      // then, so the keyboard covers its foot.
+      const touch = matchMedia('(pointer: coarse)').matches
       setSize((prev) => {
-        const nextH = Math.max(prev?.h ?? 0, h)
+        const nextH = touch && prev?.w === w ? Math.max(prev.h, h) : h
         return prev && prev.w === w && prev.h === nextH ? prev : { w, h: nextH }
       })
     }

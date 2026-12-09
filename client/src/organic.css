@@ -276,7 +276,7 @@ html[data-look="organic"] .plant-box {
 html[data-look="organic"] .plant-box > img {
   position: absolute;
   left: 0;
-  bottom: 0;
+  top: 0;
   max-width: none;
 }
 html[data-look="organic"] .plant-water {

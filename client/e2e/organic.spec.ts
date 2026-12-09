@@ -241,6 +241,38 @@ test('a finger or a wheel on a tall plant scrolls the note, and a tap waters it'
   await expect(note.locator('.ProseMirror')).not.toBeFocused()
 })
 
+test('a tall plant stays put while the keyboard opens, and redraws when the window or the phone turns', async ({ browser }) => {
+  phoneOnly()
+  for (const phone of [true, false]) {
+    const context = await browser.newContext({
+      ...(phone ? { hasTouch: true, isMobile: true } : {}),
+      viewport: { width: 390, height: 844 },
+    })
+    const page = await context.newPage()
+    await page.goto(`/auth/login?as=alice-${uid()}`)
+    await chooseTheme(page, 'Organic')
+    await setSteps(page, 100)
+    await taskNote(page, 'Groceries', ['Oat milk'])
+    await page.reload()
+    const plant = page.locator('.plant-box > img')
+    await expect(plant).toBeVisible()
+    const before = (await plant.boundingBox())!
+    const fits = async () => {
+      const [img, box] = await Promise.all([plant.boundingBox(), page.locator('.plant-box').boundingBox()])
+      return img!.height === box!.height && img!.y === box!.y
+    }
+
+    // The keyboard shortens the page by its height.
+    await page.setViewportSize({ width: 390, height: 500 })
+    await expect.poll(fits).toBe(!phone)
+    if (phone) expect(await plant.boundingBox()).toEqual(before)
+
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect.poll(fits).toBe(true)
+    await context.close()
+  }
+})
+
 test('nothing moves while a note is open, even when ticking past a life boundary', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
