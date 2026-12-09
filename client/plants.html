@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Organic plants</title>
+<style>
+  body { margin: 20px; font: 14px/1.4 system-ui, sans-serif; color: #27231f; }
+  .bar, .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+  .bar { margin-bottom: 18px; }
+  .row { align-items: flex-end; gap: 8px; }
+  .bar input { width: 260px; }
+  #swatches button { width: 22px; height: 22px; border: 2px solid #27231f; border-radius: 50%; padding: 0; cursor: pointer; }
+  #swatches [aria-pressed="true"] { outline: 2px solid #27231f; outline-offset: 2px; }
+  #widths button, #reseed { padding: 4px 10px; border: 2px solid #27231f; background: #fffdf8; color: #27231f; font: inherit; font-weight: 600; cursor: pointer; }
+  #widths [aria-pressed="true"] { background: #27231f; color: #fffdf8; }
+  .stage { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; margin-bottom: 20px; }
+  .hdr { position: relative; height: 5em; border: 2px solid #27231f; }
+  .ttl { height: 2.75em; display: flex; align-items: center; }
+  .ttl span { font-size: 1.25em; font-weight: 700; white-space: nowrap; }
+  .band { position: absolute; left: 0; bottom: -2px; width: 100%; height: 3.5em; display: block; pointer-events: none; }
+  .page { position: relative; height: 700px; overflow: hidden; border: 2px solid #27231f; }
+  .tasks { position: relative; z-index: 1; margin: 0; padding: 1.25em 0 1em 1em; list-style: none; display: flex; flex-direction: column; gap: 0.55em; line-height: 1.55; }
+  .tasks li { display: flex; gap: 0.5em; align-items: flex-start; }
+  .tasks .done { text-decoration: line-through; opacity: 0.6; }
+  .box { flex: none; width: 1.2em; height: 1.2em; margin-top: 0.17em; border: 2px solid #27231f; border-radius: 22%; background: #fffdf8; }
+  .tbox { border: 2px solid #27231f; background: #fffdf8; }
+  .thumb { display: flex; flex-direction: column; gap: 4px; font: 600 11px/1 monospace; cursor: pointer; }
+  .thumb > div { position: relative; border: 1.5px solid #27231f; overflow: hidden; }
+</style>
+<div class="bar">
+  <label><input id="step" type="range" min="0" max="599" value="65" autofocus /> <b id="label"></b></label>
+  <div id="swatches" class="row"></div>
+  <div id="widths" class="row"></div>
+  <span><button id="reseed" type="button">New seed</button> <code id="seed"></code></span>
+</div>
+<div class="stage"><div id="main"></div><div id="ticks" class="row"></div></div>
+<div id="strip" class="row"></div>
+<script type="module">
+  import { THEMES } from './src/components/themes.ts'
+  import { seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg } from './src/organic/plants.ts'
+
+  const WIDTHS = [["Kathrin's phone", 320, 20], ["Steven's phone", 500, 14.4], ['Desktop', 1000, 16]]
+  const TASKS = [[1, 'Oat milk'], [0, 'Pick up sourdough loaf and ripe tomatoes from the market'], [0, 'Call the plumber about the dripping kitchen tap before Friday afternoon'], [1, 'Water basil on the windowsill'], [0, 'Pack rain jackets, thermoses, spare socks and the trail map for Saturday morning'], [0, 'Reply to Anna']]
+  const uri = (svg) => `data:image/svg+xml,${encodeURIComponent(svg)}`
+  const $ = (id) => document.getElementById(id)
+
+  let theme = THEMES[0], width = WIDTHS[1], seed = 'note-1'
+  const swatches = THEMES.map((t) => $('swatches').appendChild(Object.assign(document.createElement('button'), { type: 'button', title: t.name, onclick: () => { theme = t; draw() } })))
+  swatches.forEach((b, i) => (b.style.background = THEMES[i].color))
+  const widths = WIDTHS.map((w) => $('widths').appendChild(Object.assign(document.createElement('button'), { type: 'button', textContent: `${w[0]} (${w[1]}px)`, onclick: () => { width = w; draw() } })))
+  $('reseed').onclick = () => { seed = Math.random().toString(36).slice(2, 8); draw() }
+  $('step').oninput = draw
+
+  function draw() {
+    const total = +$('step').value, life = Math.floor(total / 100), step = total % 100
+    const species = SPECIES[life % SPECIES.length], season = seasonOf(step), plantSeed = `${seed}:${life}`
+    const [, W, fs] = width, tick = uri(tickSvg(species, season, theme.color)), vine = VINES.has(species)
+    document.body.style.background = `color-mix(in srgb, ${theme.color} 12%, #fffdf8)`
+    $('label').textContent = `Life ${life + 1} · ${species} · step ${step} · ${season}`
+    $('seed').textContent = plantSeed
+    swatches.forEach((b, i) => b.setAttribute('aria-pressed', String(THEMES[i] === theme)))
+    widths.forEach((b, i) => b.setAttribute('aria-pressed', String(WIDTHS[i] === width)))
+
+    const main = $('main')
+    main.innerHTML = ''
+    if (vine) {
+      main.innerHTML = `<div class="hdr" style="width:${W}px;font-size:${fs}px;background:${theme.color};color:${theme.text}"><div class="ttl" style="padding-left:${W < 768 ? '3.25em' : '0.75em'}"><span>Saturday errands</span></div></div>`
+      const hdr = main.firstChild, hr = hdr.getBoundingClientRect(), tr = hdr.querySelector('span').getBoundingClientRect(), sc = 16 / fs
+      hdr.insertAdjacentHTML('beforeend', `<img class="band" src="${uri(vineSvg(species, step, Math.round(W * sc), [Math.round((tr.left - hr.left) * sc), Math.round((tr.right - hr.left) * sc)], plantSeed, theme.color))}">`)
+    } else {
+      const pw = Math.round(Math.min(64, Math.max(42, W * 0.116)))
+      const items = TASKS.map(([d, t]) => `<li><span class="box">${d ? `<img src="${tick}" style="width:100%;height:100%;display:block">` : ''}</span><span class="${d ? 'done' : ''}">${t}</span></li>`).join('')
+      main.innerHTML = `<div class="page" style="width:${W}px;font-size:${fs}px"><ul class="tasks" style="padding-right:${pw - 4}px">${items}</ul><img src="${uri(tallSvg(species, step, pw, 700, plantSeed, theme.color))}" style="position:absolute;right:0;bottom:0;width:${pw}px;height:700px;pointer-events:none"></div>`
+    }
+
+    $('ticks').innerHTML = [22, 66].map((sz) => `<div style="text-align:center"><div class="tbox" style="width:${sz}px;height:${sz}px;border-radius:${Math.round(sz * 0.22)}px"><img src="${tick}" style="width:100%;height:100%;display:block"></div><small>${sz}px</small></div>`).join('')
+    $('strip').innerHTML = ''
+    for (const st of [0, 15, 30, 45, 62, 80, 95]) {
+      const card = Object.assign(document.createElement('div'), { className: 'thumb', onclick: () => { $('step').value = String(life * 100 + st); draw() } })
+      card.innerHTML = vine
+        ? `<span>step ${st}</span><div style="width:165px;height:48px;background:${theme.color}"><img src="${uri(vineSvg(species, st, 250, [24, 180], plantSeed, theme.color))}" style="position:absolute;left:0;bottom:0;width:100%;height:37px;display:block"></div>`
+        : `<span>step ${st}</span><div style="width:42px;height:240px"><img src="${uri(tallSvg(species, st, 42, 240, plantSeed, theme.color))}" style="width:42px;height:240px;display:block"></div>`
+      $('strip').appendChild(card)
+    }
+  }
+  draw()
+</script>
