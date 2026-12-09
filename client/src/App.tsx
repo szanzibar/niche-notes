@@ -67,15 +67,18 @@ export default function App() {
   )
 }
 
-// The look follows the person to every device, like the theme.
+// The look and theme follow the person to every device.
 function Looked({ children }: { children: React.ReactNode }) {
   const prefs = settings()
   useY(prefs)
   const look = prefs.get('look') as string | undefined
+  const theme = prefs.get('theme') as string | undefined
   useLayoutEffect(() => {
     if (look) document.documentElement.dataset.look = look
     else delete document.documentElement.dataset.look
-  }, [look])
+    if (theme) document.documentElement.dataset.theme = theme
+    else delete document.documentElement.dataset.theme
+  }, [look, theme])
   useEffect(() => (look === 'organic' ? drawBorders() : undefined), [look])
   return <Look value={look}>{children}</Look>
 }
@@ -110,10 +113,7 @@ function Shell() {
     navigator.serviceWorker?.addEventListener('message', message)
     return () => navigator.serviceWorker?.removeEventListener('message', message)
   }, [navigate])
-  const prefs = settings()
-  useY(prefs)
   useY(nodes())
-  const theme = prefs.get('theme') as string | undefined
   const look = useContext(Look)
   const { color, text } = appTheme(noteId)
   // The notes opened on this device, the last one first, for the tree's Recent list.
@@ -125,9 +125,7 @@ function Shell() {
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', color)
     document.documentElement.style.setProperty('--on-accent', text)
-    if (theme) document.documentElement.dataset.theme = theme
-    else delete document.documentElement.dataset.theme
-  }, [color, text, theme])
+  }, [color, text])
   // A guest has only the notes that links let them into, each opened by its link, and none of the app around them.
   if (s.me!.guest) {
     const guestNote = noteId ?? s.shares.find((share) => share.user_id === s.me!.id)?.doc_id

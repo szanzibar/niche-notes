@@ -237,12 +237,48 @@ html[data-look="organic"] [data-swatch]:not([style])::after {
 /* ---- The note ---- */
 
 html[data-look="organic"] .note-header {
+  position: relative;
   --sk-fill-color: var(--note);
   background: none;
   color: var(--on-accent);
   font-weight: 700;
 }
+html[data-look="organic"] .note-header:has(> .vine-band) {
+  height: 5rem;
+  padding-top: 0.25rem;
+  padding-bottom: 2.25rem;
+  z-index: 1;
+}
 html[data-look="organic"] .note-header :is(input, [data-title]) { font-size: 1.5rem; font-variation-settings: var(--hand-axes); }
+html[data-look="organic"] .note-header:has(> .vine-band) :is(input, [data-title]) { font-size: 1.25rem; }
+html[data-look="organic"] .vine-band {
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  z-index: 1;
+  width: 100%;
+  height: 3.5rem;
+  pointer-events: none;
+}
+html[data-look="organic"] [data-tall] {
+  --plant-w: clamp(42px, 11.6vw, 64px);
+  --body-right: calc(var(--plant-w) - 4px);
+}
+html[data-look="organic"] .plant-box {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--plant-w);
+  overflow: hidden;
+  pointer-events: none;
+}
+html[data-look="organic"] .plant-box > img {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  max-width: none;
+}
 html[data-look="organic"] [data-window] [data-titlebar] { font-variation-settings: var(--hand-axes); }
 html[data-look="organic"] [data-window] [data-titlebar] [role="heading"], html[data-look="organic"] [data-window] [data-titlebar] h2 { font-size: 1.5rem; }
 html[data-look="organic"] [data-body] { background: transparent; color: var(--ink); }

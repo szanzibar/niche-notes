@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
-import { lineEnd, newNote, settle, signIn, test, uid } from './helpers'
+import * as Y from 'yjs'
+import { lineEnd, newNote, row, settle, signIn, test, uid } from './helpers'
 
 async function chooseTheme(page: Page, name: string) {
   await page.getByRole('button', { name: 'Settings' }).click()
@@ -17,6 +18,175 @@ async function taskNote(page: Page, title: string, tasks: string[]) {
     if (i < tasks.length - 1) await page.keyboard.press('Enter')
   }
 }
+
+async function setSteps(page: Page, steps: number) {
+  const doc = new Y.Doc()
+  doc.getMap('settings').set('plant:seed', { steps, tick: 0 })
+  const bytes = [...Y.encodeStateAsUpdate(doc)]
+  await page.evaluate(
+    (update) =>
+      new Promise<void>((resolve) => {
+        const userId = JSON.parse(localStorage.getItem('session')!).user.id as string
+        const open = indexedDB.open('niche-notes')
+        open.onsuccess = () => {
+          const tx = open.result.transaction('updates', 'readwrite')
+          tx.objectStore('updates').add({ doc: userId, seq: null, update: new Uint8Array(update) })
+          tx.oncomplete = () => resolve()
+        }
+      }),
+    bytes,
+  )
+  await page.reload()
+  await expect(page.getByPlaceholder('Search notes')).toBeVisible()
+}
+
+async function devicePlant(page: Page) {
+  const { device, rows } = await page.evaluate(
+    () =>
+      new Promise<{ device: string | null; rows: number[][] }>((resolve) => {
+        const userId = JSON.parse(localStorage.getItem('session')!).user.id as string
+        const open = indexedDB.open('niche-notes')
+        open.onsuccess = () => {
+          const req = open.result.transaction('updates').objectStore('updates').index('doc').getAll(userId)
+          req.onsuccess = () =>
+            resolve({
+              device: localStorage.getItem('device'),
+              rows: (req.result as { update: Uint8Array }[]).map((r) => [...r.update]),
+            })
+        }
+      }),
+  )
+  const doc = new Y.Doc()
+  for (const r of rows) Y.applyUpdate(doc, new Uint8Array(r))
+  return device ? (doc.getMap('settings').get(`plant:${device}`) as { steps: number; tick: number } | undefined) : undefined
+}
+
+test('ticking a task in Organic adds steps to plant:<device>, and repeating the same line within 10 minutes adds nothing', async ({
+  browser,
+}) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk', 'Eggs'])
+  const boxes = page.locator('.editor-body [role=checkbox]')
+
+  await boxes.nth(0).click()
+  await expect.poll(async () => (await devicePlant(page))?.steps).toBe(3)
+
+  await boxes.nth(1).click()
+  await expect.poll(async () => (await devicePlant(page))?.steps).toBe(4)
+
+  // Unticking and ticking the same line again within 10 minutes adds nothing.
+  await boxes.nth(0).click()
+  await expect(boxes.nth(0)).not.toBeChecked()
+  await boxes.nth(0).click()
+  await expect(boxes.nth(0)).toBeChecked()
+  expect((await devicePlant(page))?.steps).toBe(4)
+})
+
+test('a vine life shows a taller header with a pass-through band, and respects the Plant setting', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await newNote(page, 'Poem', 'Roses are red')
+  await row(page, 'Groceries').click()
+  const title = page.getByPlaceholder('Title')
+  await expect(title).toHaveValue('Groceries')
+  const confettiHeight = (await page.locator('.note-header').boundingBox())!.height
+
+  await chooseTheme(page, 'Organic')
+  const band = page.locator('.vine-band')
+  await expect(band).toBeVisible()
+  const organicHeight = (await page.locator('.note-header').boundingBox())!.height
+  expect(organicHeight).toBeGreaterThan(confettiHeight)
+
+  const [titleBox, bandBox] = await Promise.all([title.boundingBox(), band.boundingBox()])
+  const x = titleBox!.x + titleBox!.width / 2
+  const y = Math.max(bandBox!.y + 4, titleBox!.y + titleBox!.height / 2)
+  expect(y).toBeGreaterThanOrEqual(bandBox!.y)
+  expect(y).toBeLessThan(titleBox!.y + titleBox!.height)
+  expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.getAttribute('placeholder'), [x, y])).toBe('Title')
+
+  // A note without tasks shows no band until Plant is All notes.
+  await row(page, 'Poem').click()
+  await expect(title).toHaveValue('Poem')
+  await expect(band).toHaveCount(0)
+  await chooseTheme(page, 'All notes')
+  await expect(band).toBeVisible()
+
+  // Hide removes both the band and the season tick.
+  await row(page, 'Groceries').click()
+  await expect(title).toHaveValue('Groceries')
+  await page.locator('.editor-body [role=checkbox]').first().click()
+  await expect(band).toBeVisible()
+  await chooseTheme(page, 'Hide')
+  await expect(band).toHaveCount(0)
+  const tickMask = await page.locator('.editor-body [role=checkbox]').first().evaluate((el) => getComputedStyle(el).getPropertyValue('--tick-mask').trim())
+  expect(tickMask).not.toBe('none')
+})
+
+test('a tall life shows the plant box with no band and reserves right padding minus 4 px', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await setSteps(page, 100)
+
+  await expect(page.locator('.plant-box')).toBeVisible()
+  await expect(page.locator('.vine-band')).toHaveCount(0)
+  const { boxWidth, paddingRight } = await page.evaluate(() => ({
+    boxWidth: document.querySelector('.plant-box')!.getBoundingClientRect().width,
+    paddingRight: parseFloat(getComputedStyle(document.querySelector('.editor-body')!).paddingRight),
+  }))
+  expect(Math.abs(paddingRight - (boxWidth - 4))).toBeLessThan(0.5)
+})
+
+test('nothing moves while a note is open, even when ticking past a life boundary', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk', 'Eggs'])
+  await newNote(page, 'Other', 'plain')
+  await row(page, 'Groceries').click()
+  await expect(page.getByPlaceholder('Title')).toHaveValue('Groceries')
+  await setSteps(page, 99)
+
+  await expect(page.locator('.vine-band')).toBeVisible()
+  await expect(page.locator('.plant-box')).toHaveCount(0)
+  const measure = () =>
+    page.evaluate(() => {
+      const header = document.querySelector('.note-header')!.getBoundingClientRect()
+      const line = document.querySelector('.editor-body li p')!.getBoundingClientRect()
+      return { headerHeight: header.height, lineWidth: line.width, lineHeight: line.height }
+    })
+  const before = await measure()
+
+  await page.locator('.editor-body [role=checkbox]').first().click()
+  await expect.poll(async () => (await devicePlant(page))?.steps).toBe(3)
+  expect(await measure()).toEqual(before)
+  await expect(page.locator('.plant-box')).toHaveCount(0)
+
+  await row(page, 'Other').click()
+  await expect(page.getByPlaceholder('Title')).toHaveValue('Other')
+  await row(page, 'Groceries').click()
+  await expect(page.getByPlaceholder('Title')).toHaveValue('Groceries')
+  await expect(page.locator('.plant-box')).toBeVisible()
+  await expect(page.locator('.vine-band')).toHaveCount(0)
+})
+
+test('a checked box in a planted note draws its season tick from a data URI with no mask', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await newNote(page, 'Other', 'plain')
+  await row(page, 'Groceries').click()
+
+  const box = page.locator('.editor-body [role=checkbox]').first()
+  await box.click()
+  await expect(box).toBeChecked()
+  const vars = await box.evaluate((el) => {
+    const s = getComputedStyle(el)
+    return { mask: s.getPropertyValue('--tick-mask').trim(), ink: s.getPropertyValue('--tick-ink').trim() }
+  })
+  expect(vars.mask).toBe('none')
+  expect(vars.ink).toContain('data:image/svg+xml')
+})
 
 test("Recent, Trash and Due rows wear their own note color, not the open note's", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)

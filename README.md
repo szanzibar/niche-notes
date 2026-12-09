@@ -48,7 +48,7 @@ Write tasks wherever they make sense — personal todos, shared family lists, gr
 Pick the vibe you like in Settings — it follows you to every device.
 
 #### Organic
-*Hand-drawn paper and pen.*
+*Hand-drawn paper and a little plant that grows every time you tick off a task.*
 
 ![Organic theme](docs/screenshots/theme-organic.png)
 
