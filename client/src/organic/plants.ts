@@ -1053,7 +1053,8 @@ export function vineSvg(species: Species, step: number, width: number, reach: [n
       : species === 'pumpkin'
         ? pumpkin(L, st, r, seed, pal)
         : sweetPea(L, st, r, seed, pal)
-  return wrapSvg(width, 56, `<g transform="translate(0 56) scale(1.25) translate(0 -30.5)">${body}</g>`)
+  // 8px under the soil line, so hanging leaves can poke over the editor's top.
+  return wrapSvg(width, 64, `<g transform="translate(0 56) scale(1.25) translate(0 -30.5)">${body}</g>`)
 }
 
 export function tallSvg(species: Species, step: number, width: number, height: number, seed: string, color: string): string {

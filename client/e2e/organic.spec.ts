@@ -519,7 +519,7 @@ test("Organic's note header matches the tree header's height and never scrolls o
 
 test('every plant grows a little each step, with no step changing under a quarter or over three times the pixels of a usual one', async ({ page }) => {
   for (const species of SPECIES) {
-    const [w, h] = VINES.has(species) ? [312, 56] : [45, 700]
+    const [w, h] = VINES.has(species) ? [312, 64] : [45, 700]
     const lives = ['a:0', 'b:3', 'n4:1'].map((seed) =>
       Array.from({ length: 100 }, (_, step) =>
         VINES.has(species) ? vineSvg(species, step, w, [53, 193], seed, '#2E7D5B') : tallSvg(species, step, w, h, seed, '#2E7D5B'),
