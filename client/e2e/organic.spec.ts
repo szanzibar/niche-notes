@@ -58,7 +58,7 @@ async function devicePlant(page: Page) {
   )
   const doc = new Y.Doc()
   for (const r of rows) Y.applyUpdate(doc, new Uint8Array(r))
-  return device ? (doc.getMap('settings').get(`plant:${device}`) as { steps: number; tick: number } | undefined) : undefined
+  return device ? (doc.getMap('settings').get(`plant:${device}`) as { steps: number; tick: number; water?: number } | undefined) : undefined
 }
 
 test('ticking a task in Organic adds steps to plant:<device>, and repeating the same line within 10 minutes adds nothing', async ({
@@ -136,6 +136,65 @@ test('a tall life shows the plant box with no band and reserves right padding mi
     paddingRight: parseFloat(getComputedStyle(document.querySelector('.editor-body')!).paddingRight),
   }))
   expect(Math.abs(paddingRight - (boxWidth - 4))).toBeLessThan(0.5)
+})
+
+test('tapping a vine waters it once every 15 minutes without covering the title or header buttons', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await page.reload()
+  await expect(page.locator('.vine-band')).toBeVisible()
+
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const hits = await page.evaluate(() => {
+      const hit = (el: Element | null) => {
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        if (!r.width || !r.height) return null
+        const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return el.contains(at)
+      }
+      const header = document.querySelector('.note-header')!
+      return {
+        title: hit(header.querySelector('input[placeholder="Title"]')),
+        back: hit(header.querySelector('button[aria-label="Back"]')),
+        share: hit(header.querySelector('button[aria-label="Share"]')),
+        more: hit(header.querySelector('button[aria-label="More"]')),
+      }
+    })
+    expect(hits.title).toBe(true)
+    expect(hits.share).toBe(true)
+    expect(hits.more).toBe(true)
+    if (width === 390) expect(hits.back).toBe(true)
+  }
+
+  const water = page.getByRole('button', { name: 'Water the plant' })
+  await water.click()
+  await expect.poll(async () => (await devicePlant(page))?.steps).toBe(1)
+
+  // A second tap right away adds nothing.
+  await water.click()
+  expect((await devicePlant(page))?.steps).toBe(1)
+})
+
+test('tapping a tall plant foot waters it, while the margin above stays free for swipes', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await setSteps(page, 100)
+  await expect(page.locator('.plant-box')).toBeVisible()
+
+  const upperIsWater = await page.evaluate(() => {
+    const box = document.querySelector('.plant-box')!.getBoundingClientRect()
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const at = document.elementFromPoint(box.left + box.width / 2, box.bottom - 6 * rem)
+    return at?.classList.contains('plant-water') ?? false
+  })
+  expect(upperIsWater).toBe(false)
+
+  await page.getByRole('button', { name: 'Water the plant' }).click()
+  await expect.poll(async () => (await devicePlant(page))?.steps).toBe(1)
 })
 
 test('nothing moves while a note is open, even when ticking past a life boundary', async ({ browser }) => {

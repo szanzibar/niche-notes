@@ -4,10 +4,24 @@ import { noteTheme } from '../components/themes'
 import { useY } from '../sync/hooks'
 import { store } from '../sync/store'
 import { settings } from '../sync/tree'
-import { plantSteps, STEPS_A_LIFE } from './plant-steps'
+import { plantSteps, STEPS_A_LIFE, waterPlant } from './plant-steps'
 import { seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg } from './plants'
 
 const dataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`
+
+function water(img: HTMLImageElement | null) {
+  if (!waterPlant() || !img || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  img.animate(
+    [
+      { transform: 'rotate(0deg)' },
+      { transform: 'rotate(-2.5deg)' },
+      { transform: 'rotate(2.5deg)' },
+      { transform: 'rotate(-1deg)' },
+      { transform: 'rotate(0deg)' },
+    ],
+    { duration: 700, easing: 'ease-in-out' },
+  )
+}
 
 interface Props {
   id: string
@@ -56,13 +70,19 @@ export function VineBand(props: Props) {
   )
 
   if (!visible) return null
-  return <img ref={ref} alt="" aria-hidden className="vine-band" src={src} />
+  return (
+    <>
+      <img ref={ref} alt="" aria-hidden className="vine-band" src={src} />
+      <button type="button" aria-label="Water the plant" className="plant-water" onClick={() => water(ref.current)} />
+    </>
+  )
 }
 
 export function Planted({ id, life, hadTasks, children }: Props & { children: ReactNode }) {
   const { show, species, step, seed, color } = usePlant({ id, life, hadTasks })
   const tall = show && !VINES.has(species)
   const boxRef = useRef<HTMLDivElement>(null)
+  const imgRef = useRef<HTMLImageElement>(null)
   const [size, setSize] = useState<{ w: number; h: number }>()
 
   useLayoutEffect(() => {
@@ -106,10 +126,11 @@ export function Planted({ id, life, hadTasks, children }: Props & { children: Re
     <div className="relative flex min-h-0 flex-1 flex-col" data-tall={tall || undefined} style={tickStyle}>
       {tall && (
         <div ref={boxRef} className="plant-box" aria-hidden>
-          {tallSrc && size && <img alt="" src={tallSrc} style={{ width: size.w, height: size.h }} />}
+          {tallSrc && size && <img ref={imgRef} alt="" src={tallSrc} style={{ width: size.w, height: size.h }} />}
         </div>
       )}
       {children}
+      {tall && <button type="button" aria-label="Water the plant" className="plant-water" onClick={() => water(imgRef.current)} />}
     </div>
   )
 }
