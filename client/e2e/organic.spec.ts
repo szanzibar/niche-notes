@@ -171,29 +171,27 @@ test('tapping a vine waters it once every 15 minutes without covering the title 
 
   const water = page.getByRole('button', { name: 'Water the plant' })
   await water.click()
+  await expect(page.locator('.plant-float')).toBeVisible()
   await expect.poll(async () => (await devicePlant(page))?.steps).toBe(1)
+  await expect(page.locator('.plant-float')).toHaveCount(0)
 
   // A second tap right away adds nothing.
   await water.click()
+  await expect(page.locator('.plant-float')).toHaveCount(0)
   expect((await devicePlant(page))?.steps).toBe(1)
 })
 
-test('tapping a tall plant foot waters it, while the margin above stays free for swipes', async ({ browser }) => {
+test('tapping anywhere along a tall plant waters it', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
   await taskNote(page, 'Groceries', ['Oat milk'])
   await setSteps(page, 100)
   await expect(page.locator('.plant-box')).toBeVisible()
 
-  const upperIsWater = await page.evaluate(() => {
-    const box = document.querySelector('.plant-box')!.getBoundingClientRect()
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
-    const at = document.elementFromPoint(box.left + box.width / 2, box.bottom - 6 * rem)
-    return at?.classList.contains('plant-water') ?? false
-  })
-  expect(upperIsWater).toBe(false)
-
-  await page.getByRole('button', { name: 'Water the plant' }).click()
+  // High up the plant, well above its foot.
+  const box = (await page.locator('.plant-box').boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height - 96)
+  await expect(page.locator('.plant-float')).toBeVisible()
   await expect.poll(async () => (await devicePlant(page))?.steps).toBe(1)
 })
 

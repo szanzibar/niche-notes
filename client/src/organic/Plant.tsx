@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { Look } from '../components/look'
 import { noteTheme } from '../components/themes'
 import { useY } from '../sync/hooks'
@@ -9,17 +9,38 @@ import { seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg } from './plants'
 
 const dataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`
 
-function water(img: HTMLImageElement | null) {
-  if (!waterPlant() || !img || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  img.animate(
-    [
-      { transform: 'rotate(0deg)' },
-      { transform: 'rotate(-2.5deg)' },
-      { transform: 'rotate(2.5deg)' },
-      { transform: 'rotate(-1deg)' },
-      { transform: 'rotate(0deg)' },
-    ],
-    { duration: 700, easing: 'ease-in-out' },
+function Water({ img }: { img: RefObject<HTMLImageElement | null> }) {
+  const [plus, setPlus] = useState<{ id: number; x: number; y: number }>()
+
+  const tap = (e: MouseEvent<HTMLButtonElement>) => {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      img.current?.animate(
+        [
+          { transform: 'rotate(0deg)' },
+          { transform: 'rotate(-2.5deg)' },
+          { transform: 'rotate(2.5deg)' },
+          { transform: 'rotate(-1deg)' },
+          { transform: 'rotate(0deg)' },
+        ],
+        { duration: 700, easing: 'ease-in-out' },
+      )
+    if (waterPlant()) setPlus((p) => ({ id: (p?.id ?? 0) + 1, x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY }))
+  }
+
+  return (
+    <button type="button" aria-label="Water the plant" className="plant-water" onClick={tap}>
+      {plus && (
+        <span
+          key={plus.id}
+          className="plant-float"
+          aria-hidden
+          style={{ left: `clamp(1rem, ${plus.x}px, calc(100% - 1rem))`, top: plus.y }}
+          onAnimationEnd={() => setPlus(undefined)}
+        >
+          +1
+        </span>
+      )}
+    </button>
   )
 }
 
@@ -73,7 +94,7 @@ export function VineBand(props: Props) {
   return (
     <>
       <img ref={ref} alt="" aria-hidden className="vine-band" src={src} />
-      <button type="button" aria-label="Water the plant" className="plant-water" onClick={() => water(ref.current)} />
+      <Water img={ref} />
     </>
   )
 }
@@ -130,7 +151,7 @@ export function Planted({ id, life, hadTasks, children }: Props & { children: Re
         </div>
       )}
       {children}
-      {tall && <button type="button" aria-label="Water the plant" className="plant-water" onClick={() => water(imgRef.current)} />}
+      {tall && <Water img={imgRef} />}
     </div>
   )
 }
