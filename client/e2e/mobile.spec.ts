@@ -76,7 +76,7 @@ test('a shared note keeps Share for its owner, and names the owner for the other
   await expect(alice.getByRole('button', { name: 'Shared with 1' })).toBeVisible()
 
   await bob.getByRole('button', { name: 'Groceries' }).click()
-  await expect(bob.locator('main').getByRole('img', { name: `Shared by ${display(a)}` })).toHaveText(display(a))
+  await expect(bob.locator('main').getByRole('button', { name: `Shared by ${display(a)}` })).toHaveText(display(a))
   await bob.getByRole('button', { name: 'More' }).click()
   await expect(bob.getByRole('button', { name: 'Leave note' })).toBeVisible()
 })

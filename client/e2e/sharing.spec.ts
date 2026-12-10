@@ -29,7 +29,7 @@ test('a shared note lands under the other person\'s pins, can be left via their 
   await expect(row(bob, 'Groceries').getByRole('img', { name: 'Shared' })).toBeVisible()
   expect(await rowTitles(bob)).toEqual(['Mine', 'Groceries'])
   await row(bob, 'Groceries').click()
-  const owner = bob.locator('main').getByRole('img', { name: `Shared by ${first}` })
+  const owner = bob.locator('main').getByRole('button', { name: `Shared by ${first}` })
   await expect(owner).toHaveText(first)
   expect(await x(owner)).toBeLessThan(await more(bob))
   await expect(bob.getByRole('button', { name: /^Share$|^Shared with/ })).toHaveCount(0)
@@ -187,17 +187,29 @@ test('the share dialog puts the person we share with most on top and finds anyon
   await expect(dialog.getByRole('listitem').filter({ hasText: display(b) })).toHaveCount(0)
 })
 
-test('the private link opens the note for someone it is shared with', async ({ browser }) => {
+test('someone a note is shared with sees who else is on it and sends its private link, but changes nothing', async ({
+  browser,
+}) => {
+  const a = `alice-${uid()}`
   const b = `bob-${uid()}`
+  const c = `carol-${uid()}`
   const bob = await signIn(browser, b)
-  const alice = await signIn(browser, `alice-${uid()}`)
+  await signIn(browser, c)
+  const alice = await signIn(browser, a)
   await newNote(alice, 'Groceries', 'milk')
   await shareWith(alice, b)
-  await alice.evaluate(() => {
+  await shareWith(alice, c)
+
+  await row(bob, 'Groceries').click()
+  await bob.evaluate(() => {
     navigator.share = async (data) => void ((window as unknown as { sent?: string }).sent = data?.url)
   })
-  await alice.getByRole('button', { name: 'Shared with 1' }).click()
-  await alice.getByRole('button', { name: 'Share private link' }).click()
-  await bob.goto(await alice.evaluate(() => (window as unknown as { sent: string }).sent))
-  await expect(bob.locator('.editor-body')).toContainText('milk')
+  await bob.getByRole('button', { name: `Shared by ${display(a)}` }).click()
+  const dialog = bob.getByRole('dialog', { name: `Shared by ${display(a)}` })
+  await expect(dialog.getByRole('listitem')).toHaveText([display(c)])
+  await expect(dialog.getByRole('button', { name: display(c) })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'New edit link' })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Share private link' }).click()
+  await alice.goto(await bob.evaluate(() => (window as unknown as { sent: string }).sent))
+  await expect(alice.locator('.editor-body')).toContainText('milk')
 })

@@ -24,7 +24,6 @@ import {
   isMine,
   isPinned,
   nodes,
-  ownerName,
   people,
   purgeNote,
   readOnly,
@@ -52,8 +51,6 @@ import {
   SearchIcon,
   TrashIcon,
   UncheckAllIcon,
-  UsersIcon,
-  ViewIcon,
 } from './icons'
 import { contentExtensions, markdownPaste } from './content'
 import { find, FindInNote } from './find'
@@ -440,18 +437,6 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
       <ChevronLeftIcon />
     </IconButton>
   )
-  // Someone else's note names its owner where the owner has Share, as the tree does.
-  const owner = !guest && !mine && (
-    <span
-      role="img"
-      aria-label={`Shared by ${ownerName(id)}${reading ? ', view only' : ''}`}
-      title={`Shared by ${ownerName(id)}${reading ? ', view only' : ''}`}
-      className="flex shrink-0 items-center gap-1.5 font-bold"
-    >
-      {reading ? <ViewIcon /> : <UsersIcon filled />}
-      {ownerName(id)}
-    </span>
-  )
   const title = (
     <span data-title className="min-w-0 flex-1 truncate text-lg font-bold">
       {titleOf(id)}
@@ -469,7 +454,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
           {back}
           <TitleStripes icon={<NoteBitmap id={id} />}>{title}</TitleStripes>
           {!guest && <OfflineIcon />}
-          {owner}
+          {!guest && !mine && <ShareDialog id={id} />}
           {(mine || hasLeft(id)) && (
             <div data-actions className="contents">
               <Button onClick={() => restoreNote(id)}>Restore</Button>
@@ -632,7 +617,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         {!guest && (
           <>
             <OfflineIcon />
-            {mine ? <ShareDialog id={id} /> : owner}
+            <ShareDialog id={id} />
             {menu}
           </>
         )}
