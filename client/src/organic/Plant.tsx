@@ -119,7 +119,6 @@ function usePlant({ id, hadTasks }: Props) {
   const glow = {
     key: growth?.id,
     className: glowing ? 'plant-glow' : undefined,
-    style: { '--glow': color } as CSSProperties,
     onAnimationEnd: () => setGlowing(false),
   }
   return { show, species, step, growth, glow, seed: `${id}:${life}`, color }
@@ -164,7 +163,6 @@ export function VineBand(props: Props) {
         aria-hidden
         className={`vine-band ${glow.className ?? ''}`}
         src={src}
-        style={glow.style}
         onAnimationEnd={glow.onAnimationEnd}
       />
       <Water growth={growth} />
@@ -227,7 +225,7 @@ export function Planted({ id, hadTasks, children }: Props & { children: ReactNod
               alt=""
               src={tallSrc}
               className={glow.className}
-              style={{ ...glow.style, width: size.w, height: size.h }}
+              style={{ '--glow': color, width: size.w, height: size.h } as CSSProperties}
               onAnimationEnd={glow.onAnimationEnd}
             />
           )}
