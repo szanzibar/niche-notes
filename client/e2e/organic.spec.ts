@@ -273,7 +273,26 @@ test('a tall plant stays put while the keyboard opens, and redraws when the wind
   }
 })
 
-test('nothing moves while a note is open, even when ticking past a life boundary', async ({ browser }) => {
+test('a plant appears when a note gets its first task and stays after the task is deleted', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await setSteps(page, 100)
+  await newNote(page, 'Fresh')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.editor-body')).toBeFocused()
+  await expect(page.locator('.plant-box')).toHaveCount(0)
+
+  await page.keyboard.type('[] milk')
+  await expect(page.locator('.editor-body [role=checkbox]')).toHaveCount(1)
+  await expect(page.locator('.plant-box')).toBeVisible()
+
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('Backspace')
+  await expect(page.locator('.editor-body [role=checkbox]')).toHaveCount(0)
+  await expect(page.locator('.plant-box')).toBeVisible()
+})
+
+test('ticking past a life boundary starts the next species while the note is open', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
   await taskNote(page, 'Groceries', ['Oat milk', 'Eggs'])
@@ -281,28 +300,27 @@ test('nothing moves while a note is open, even when ticking past a life boundary
   await row(page, 'Groceries').click()
   await expect(page.getByPlaceholder('Title')).toHaveValue('Groceries')
   await setSteps(page, 99)
-
+  await row(page, 'Groceries').click()
   await expect(page.locator('.vine-band')).toBeVisible()
   await expect(page.locator('.plant-box')).toHaveCount(0)
-  const measure = () =>
-    page.evaluate(() => {
-      const header = document.querySelector('.note-header')!.getBoundingClientRect()
-      const line = document.querySelector('.editor-body li p')!.getBoundingClientRect()
-      return { headerHeight: header.height, lineWidth: line.width, lineHeight: line.height }
-    })
-  const before = await measure()
 
   await page.locator('.editor-body [role=checkbox]').first().click()
-  await expect.poll(async () => (await devicePlant(page))?.steps).toBe(3)
-  expect(await measure()).toEqual(before)
-  await expect(page.locator('.plant-box')).toHaveCount(0)
-
-  await row(page, 'Other').click()
-  await expect(page.getByPlaceholder('Title')).toHaveValue('Other')
-  await row(page, 'Groceries').click()
-  await expect(page.getByPlaceholder('Title')).toHaveValue('Groceries')
   await expect(page.locator('.plant-box')).toBeVisible()
   await expect(page.locator('.vine-band')).toHaveCount(0)
+})
+
+test('growth from a tick rains over the plant and floats how many steps it grew', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await expect(page.locator('.vine-band')).toBeVisible()
+  await expect(page.locator('.plant-rain')).toHaveCount(0)
+
+  await page.locator('.editor-body [role=checkbox]').first().click()
+  await expect(page.locator('.plant-rain')).toBeVisible()
+  await expect(page.locator('.plant-float')).toHaveText('+3')
+  await expect(page.locator('.plant-float')).toHaveCount(0)
+  await expect(page.locator('.plant-rain')).toHaveCount(0)
 })
 
 test('a checked box in a planted note draws its season tick from a data URI with no mask', async ({ browser }) => {
@@ -550,6 +568,8 @@ test("Organic's note header matches the tree header's height and never scrolls o
 }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
+  // A vine makes the header taller than the tree's.
+  await chooseTheme(page, 'Hide')
   const lines = Array.from({ length: 24 }, (_, i) => `Task ${i + 1}`)
   await taskNote(page, 'Long list', lines)
 

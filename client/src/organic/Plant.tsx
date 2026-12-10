@@ -10,15 +10,30 @@ import { seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg } from './plants'
 
 const dataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`
 
-function Water() {
+function Water({ steps }: { steps: number }) {
   const ref = useRef<HTMLButtonElement>(null)
   const [rain, setRain] = useState(0)
-  const [plus, setPlus] = useState<{ id: number; x: number; y: number }>()
+  const [plus, setPlus] = useState<{ id: number; n: number; x: string; y: string }>()
+  const [seen, setSeen] = useState(steps)
+  const tap = useRef<{ x: string; y: string } | undefined>(undefined)
+  const showRain = () => {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setRain((n) => n + 1)
+  }
+
+  // Growth rains and floats how many steps it grew, at the tap that caused it or else the button's middle.
+  if (steps !== seen) {
+    setSeen(steps)
+    if (steps > seen) {
+      showRain()
+      setPlus((p) => ({ id: (p?.id ?? 0) + 1, n: steps - seen, x: tap.current?.x ?? '50%', y: tap.current?.y ?? '50%' }))
+    }
+  }
 
   // x and y are where the tap landed on the button.
   const water = (x: number, y: number) => {
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setRain((n) => n + 1)
-    if (waterPlant()) setPlus((p) => ({ id: (p?.id ?? 0) + 1, x, y }))
+    tap.current = { x: `${x}px`, y: `${y}px` }
+    showRain()
+    waterPlant()
   }
 
   // A tall plant stands over the note's right edge, so a drag or a wheel there scrolls the note as a drag on a grip does.
@@ -55,16 +70,26 @@ function Water() {
       className="plant-water"
       onClick={(e) => water(e.nativeEvent.offsetX, e.nativeEvent.offsetY)}
     >
-      {rain > 0 && <span key={`rain${rain}`} className="plant-rain" aria-hidden onAnimationEnd={() => setRain(0)} />}
+      {rain > 0 && (
+        <span
+          key={`rain${rain}`}
+          className="plant-rain"
+          aria-hidden
+          onAnimationEnd={() => {
+            tap.current = undefined
+            setRain(0)
+          }}
+        />
+      )}
       {plus && (
         <span
-          key={plus.id}
+          key={`float${plus.id}`}
           className="plant-float"
           aria-hidden
-          style={{ left: `clamp(1rem, ${plus.x}px, calc(100% - 1rem))`, top: plus.y }}
+          style={{ left: `clamp(1rem, ${plus.x}, calc(100% - 1rem))`, top: plus.y }}
           onAnimationEnd={() => setPlus(undefined)}
         >
-          +1
+          +{plus.n}
         </span>
       )}
     </button>
@@ -73,23 +98,24 @@ function Water() {
 
 interface Props {
   id: string
-  life: number
   hadTasks: boolean
 }
 
-function usePlant({ id, life, hadTasks }: Props) {
+function usePlant({ id, hadTasks }: Props) {
   const look = useContext(Look)
   const prefs = settings()
   useY(prefs)
   const shows = prefs.get('plantShows') as string | undefined
   const show = look === 'organic' && !store.me?.guest && shows !== 'hide' && (shows === 'all' || hadTasks)
+  const steps = plantSteps()
+  const life = Math.floor(steps / STEPS_A_LIFE)
   const species = SPECIES[life % SPECIES.length]
-  const step = Math.min(99.99, Math.max(0, plantSteps() - life * STEPS_A_LIFE))
-  return { show, species, step, seed: `${id}:${life}`, color: noteTheme(id).color }
+  const step = steps - life * STEPS_A_LIFE
+  return { show, species, step, steps, seed: `${id}:${life}`, color: noteTheme(id).color }
 }
 
 export function VineBand(props: Props) {
-  const { show, species, step, seed, color } = usePlant(props)
+  const { show, species, step, steps, seed, color } = usePlant(props)
   const visible = show && VINES.has(species)
   const ref = useRef<HTMLImageElement>(null)
   const [box, setBox] = useState<{ w: number; r0: number; r1: number }>()
@@ -121,13 +147,13 @@ export function VineBand(props: Props) {
   return (
     <>
       <img ref={ref} alt="" aria-hidden className="vine-band" src={src} />
-      <Water />
+      <Water steps={steps} />
     </>
   )
 }
 
-export function Planted({ id, life, hadTasks, children }: Props & { children: ReactNode }) {
-  const { show, species, step, seed, color } = usePlant({ id, life, hadTasks })
+export function Planted({ id, hadTasks, children }: Props & { children: ReactNode }) {
+  const { show, species, step, steps, seed, color } = usePlant({ id, hadTasks })
   const tall = show && !VINES.has(species)
   const boxRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ w: number; h: number }>()
@@ -179,7 +205,7 @@ export function Planted({ id, life, hadTasks, children }: Props & { children: Re
         </div>
       )}
       {children}
-      {tall && <Water />}
+      {tall && <Water steps={steps} />}
     </div>
   )
 }

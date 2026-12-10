@@ -15,7 +15,6 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import type { Awareness } from 'y-protocols/awareness'
 import * as Y from 'yjs'
 import { Planted, VineBand } from '../organic/Plant'
-import { plantSteps, STEPS_A_LIFE } from '../organic/plant-steps'
 import { useDoc, useStore, useY } from '../sync/hooks'
 import { getAwareness, getDoc } from '../sync/store'
 import {
@@ -202,11 +201,15 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
   const clearingRef = useRef(false)
   const hidingChecked = () => !clearingRef.current && (meta.get('hideChecked') === true || meta.get('deleteChecked') === true)
   const [history, setHistory] = useState(false)
-  // Frozen on mount so nothing moves while the note stays open.
-  const [{ hadTasks, life }] = useState(() => ({
-    hadTasks: doc.getXmlFragment('content').querySelector('taskItem') != null,
-    life: Math.floor(plantSteps() / STEPS_A_LIFE),
-  }))
+  // Once a note has had a task its plant stays until the note closes.
+  const [hadTasks, setHadTasks] = useState(() => doc.getXmlFragment('content').querySelector('taskItem') != null)
+  useEffect(() => {
+    if (hadTasks) return
+    const content = doc.getXmlFragment('content')
+    const seen = () => content.querySelector('taskItem') && setHadTasks(true)
+    content.observeDeep(seen)
+    return () => content.unobserveDeep(seen)
+  }, [doc, hadTasks])
 
   const editor = useEditor(
     {
@@ -628,9 +631,9 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
             {menu}
           </>
         )}
-        <VineBand id={id} life={life} hadTasks={hadTasks} />
+        <VineBand id={id} hadTasks={hadTasks} />
       </header>
-      <Planted id={id} life={life} hadTasks={hadTasks}>
+      <Planted id={id} hadTasks={hadTasks}>
         <EditorContent
           editor={editor}
           className="relative flex-1 overflow-y-auto bg-surface"

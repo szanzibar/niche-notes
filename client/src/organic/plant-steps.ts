@@ -45,10 +45,8 @@ export function tickPlant(box: Element) {
   add(since < TEN_MINUTES ? 1 : since < TWELVE_HOURS ? 2 : 3, 'tick', now)
 }
 
-// Watering grows the plant 1 step, once every 15 minutes on any device. It returns whether it grew.
-export function waterPlant(): boolean {
+// Watering grows the plant 1 step, once every 15 minutes on any device.
+export function waterPlant() {
   const now = Date.now()
-  if (now - latest('water') < FIFTEEN_MINUTES) return false
-  add(1, 'water', now)
-  return true
+  if (now - latest('water') >= FIFTEEN_MINUTES) add(1, 'water', now)
 }
