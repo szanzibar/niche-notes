@@ -223,6 +223,7 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
 }
 
 @media print {
+  @page { margin: 1.5cm; }
   :root { color-scheme: light !important; }
   html, body, #root, [data-shell], main, main > div:has(> [data-body]), [data-body] {
     display: block !important;
@@ -270,6 +271,7 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
     min-height: 0 !important;
     padding: 0 !important;
     color: var(--ink) !important;
+    caret-color: transparent !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
