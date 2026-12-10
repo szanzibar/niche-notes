@@ -221,3 +221,57 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
   user-select: none;
   pointer-events: none;
 }
+
+@media print {
+  :root { color-scheme: light !important; }
+  html, body, #root, [data-shell], main, main > div:has(> [data-body]), [data-body] {
+    display: block !important;
+    position: static !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: 0 !important;
+  }
+  html, body { background: #fff !important; }
+  aside, .note-header > :not(input, [data-title]), [data-toolbar], [data-tabs],
+  .drag-handle, .line-grip, .line-fold, .collaboration-carets__caret, .key-chip, .key-box,
+  [data-popover], [data-overlay], [data-window], [data-box], [data-ghost],
+  .vine-band, .plant-box, .plant-water, .plant-rain, .plant-float,
+  [data-sk]::before, [data-sk]::after {
+    display: none !important;
+  }
+  .note-header {
+    display: block !important;
+    height: auto !important;
+    padding: 0 0 0.75rem !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--ink) !important;
+  }
+  .note-header :is(input, [data-title]) {
+    display: block !important;
+    width: 100% !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--ink) !important;
+    font-size: 1.5rem !important;
+    font-weight: 700 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+  }
+  .note-header input::placeholder { color: transparent !important; }
+  .editor-body {
+    min-height: 0 !important;
+    padding: 0 !important;
+    color: var(--ink) !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .editor-body .tableWrapper { overflow: visible !important; }
+}

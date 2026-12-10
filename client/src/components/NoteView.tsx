@@ -46,6 +46,7 @@ import {
   MoreIcon,
   PaletteIcon,
   PinIcon,
+  PrintIcon,
   RemoveNoteIcon,
   RemoveWithNotesIcon,
   SearchIcon,
@@ -546,6 +547,11 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         {!reading && (
           <MenuItem icon={<HistoryIcon />} onClick={() => close(() => setHistory(true))}>
             History
+          </MenuItem>
+        )}
+        {!('nicheNotesApp' in window && (/Android/.test(navigator.userAgent) || navigator.platform.startsWith('Mac'))) && (
+          <MenuItem icon={<PrintIcon />} onClick={() => close(() => window.print())}>
+            Print
           </MenuItem>
         )}
         {tasks?.any && editor && !reading && (
