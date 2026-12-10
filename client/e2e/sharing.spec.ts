@@ -186,3 +186,18 @@ test('the share dialog puts the person we share with most on top and finds anyon
   await expect(dialog.getByRole('listitem').first()).toHaveText(display(c))
   await expect(dialog.getByRole('listitem').filter({ hasText: display(b) })).toHaveCount(0)
 })
+
+test('the private link opens the note for someone it is shared with', async ({ browser }) => {
+  const b = `bob-${uid()}`
+  const bob = await signIn(browser, b)
+  const alice = await signIn(browser, `alice-${uid()}`)
+  await newNote(alice, 'Groceries', 'milk')
+  await shareWith(alice, b)
+  await alice.evaluate(() => {
+    navigator.share = async (data) => void ((window as unknown as { sent?: string }).sent = data?.url)
+  })
+  await alice.getByRole('button', { name: 'Shared with 1' }).click()
+  await alice.getByRole('button', { name: 'Share private link' }).click()
+  await bob.goto(await alice.evaluate(() => (window as unknown as { sent: string }).sent))
+  await expect(bob.locator('.editor-body')).toContainText('milk')
+})

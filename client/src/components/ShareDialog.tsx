@@ -4,8 +4,8 @@ import { api } from '../lib/api'
 import type { Link, User } from '../lib/types'
 import { useStore } from '../sync/hooks'
 import { refreshSharing } from '../sync/store'
-import { Button, IconButton } from './Button'
-import { CheckIcon, CloseIcon, EditIcon, ShareIcon, UsersIcon, ViewIcon } from './icons'
+import { Button, IconButton, MenuItem } from './Button'
+import { CheckIcon, CloseIcon, EditIcon, LinkIcon, ShareIcon, UsersIcon, ViewIcon } from './icons'
 import { TitleStripes } from './pixels'
 import { Info } from './Popover'
 
@@ -57,17 +57,17 @@ export function ShareDialog({ id }: { id: string }) {
     : people.filter((u, i) => i < 3 || sharedWith.has(u.id))
   // A phone hands the link to its share sheet, to send in a message. Elsewhere it goes to the clipboard.
   const sheet = 'share' in navigator
-  const send = (token: string) => {
-    const url = `${location.origin}/s/${token}`
+  const send = (path: string) => {
+    const url = location.origin + path
     return sheet
       ? navigator.share({ url }).catch(() => {})
-      : navigator.clipboard.writeText(url).then(() => setCopied(token))
+      : navigator.clipboard.writeText(url).then(() => setCopied(path))
   }
   // The token is made here, so the share sheet opens in the tap while the server stores the link.
   const create = (readOnly: boolean) => {
     const bytes = crypto.getRandomValues(new Uint8Array(12))
     const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_')
-    void send(token)
+    void send(`/s/${token}`)
     void api.createLink(id, token, readOnly).then(reload)
   }
   const turnOff = (token: string) =>
@@ -108,6 +108,9 @@ export function ShareDialog({ id }: { id: string }) {
             <TitleStripes icon={<UsersIcon />}>
               <Dialog.Title className="text-lg font-bold">Share this note</Dialog.Title>
             </TitleStripes>
+            <IconButton label="Share private link" className="ml-auto" onClick={() => void send(`/n/${id}`)}>
+              {copied === `/n/${id}` ? <CheckIcon /> : <LinkIcon />}
+            </IconButton>
             <Dialog.Close asChild>
               <IconButton label="Close" className="-mr-2.5">
                 <CloseIcon />
@@ -174,8 +177,8 @@ export function ShareDialog({ id }: { id: string }) {
                       {link.read_only ? 'Can read' : 'Can edit'}{' '}
                       <span className="font-normal text-ink-muted">· {day(link.at)}</span>
                     </span>
-                    <IconButton label="Share this link" onClick={() => void send(link.token)}>
-                      {copied === link.token ? <CheckIcon /> : <ShareIcon />}
+                    <IconButton label="Share this link" onClick={() => void send(`/s/${link.token}`)}>
+                      {copied === `/s/${link.token}` ? <CheckIcon /> : <ShareIcon />}
                     </IconButton>
                     <Button disabled={!s.online} onClick={() => void turnOff(link.token)}>
                       Turn off
@@ -193,17 +196,14 @@ export function ShareDialog({ id }: { id: string }) {
                 </li>
               ))}
             </ul>
-          </section>
-          <section data-section className="mt-2 flex flex-wrap items-center gap-x-3 border-t-2 border-border pt-2">
-            <Button className="gap-2" disabled={!s.online} onClick={() => create(false)}>
-              <ShareIcon />
-              New edit link
-            </Button>
-            <span aria-hidden data-divider className="h-6 w-0.5 bg-border" />
-            <Button className="gap-2" disabled={!s.online} onClick={() => create(true)}>
-              <ShareIcon />
-              New read link
-            </Button>
+            <div className="-mx-2">
+              <MenuItem icon={<EditIcon />} disabled={!s.online} onClick={() => create(false)}>
+                New edit link
+              </MenuItem>
+              <MenuItem icon={<ViewIcon />} disabled={!s.online} onClick={() => create(true)}>
+                New read link
+              </MenuItem>
+            </div>
           </section>
         </Dialog.Content>
       </Dialog.Portal>

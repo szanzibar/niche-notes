@@ -125,7 +125,6 @@ const wave = (color: string) => svg(84, 6, `<path d="${WAVE}" fill="none" stroke
 const SHAPES = {
   '--sk-tick': svg(24, 24, `<path d="${tickPath('tick')}" fill="none" stroke="#000" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`),
   '--sk-hline': svg(200, 6, `<path d="${linePath(200, 'rule', { amp: 1, width: 2 })}" transform="translate(0 3)"/>`, STRETCH),
-  '--sk-vline': svg(6, 200, `<path d="${linePath(200, 'rule', { amp: 1, width: 2.4 })}" transform="translate(3 0) rotate(90)"/>`, STRETCH),
   '--sk-wave': wave('#000'),
 }
 

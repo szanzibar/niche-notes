@@ -197,11 +197,6 @@ html[data-look="organic"] :is([data-section], [data-toolbar], aside > footer):no
   mask: var(--sk-hline) 0 0 / 100% 100% no-repeat;
   -webkit-mask: var(--sk-hline) 0 0 / 100% 100% no-repeat;
 }
-html[data-look="organic"] [data-window] [data-divider] {
-  background: var(--ink);
-  mask: var(--sk-vline) 0 0 / 100% 100% no-repeat;
-  -webkit-mask: var(--sk-vline) 0 0 / 100% 100% no-repeat;
-}
 html[data-look="organic"] [data-tools] { gap: 0.9rem; }
 html[data-look="organic"] [data-tools] > * + * { border-left: 0; padding-left: 0; }
 html[data-look="organic"] [data-scroll] { border: 0; background: var(--bg); }
