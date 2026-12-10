@@ -37,6 +37,18 @@ async function open(browser: Browser, width: number, ...lines: string[]) {
   return page
 }
 
+// A paste of each clipboard type given, onto the empty line that Backspace leaves from the first task.
+async function paste(page: Page, types: Record<string, string>) {
+  await page.keyboard.press('Backspace')
+  // Android's Backspace reaches the editor a moment after the page shows it.
+  await expect.poll(() => body(page).evaluate((el) => (el as HTMLElement & { editor: Editor }).editor.state.doc.textContent)).toBe('')
+  await page.evaluate((types) => {
+    const data = new DataTransfer()
+    for (const [type, text] of Object.entries(types)) data.setData(type, text)
+    document.querySelector('.editor-body')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, types)
+}
+
 // The note as indented lines: a checked task starts with [x], and a line outside any list with ¶. Hidden lines are left out.
 const outline = (page: Page) =>
   page.evaluate(() => {
@@ -275,6 +287,38 @@ for (const width of widths) {
       })
       await expect.poll(() => outline(page)).toEqual(['one', 'two', 'three'])
       await expect(body(page).locator('[role=checkbox]')).toHaveCount(3)
+    })
+
+    test('pasting a Markdown table makes a table with a header row', async ({ browser }) => {
+      const page = await open(browser, width, 'x')
+      await paste(page, { 'text/plain': '| Item | Qty |\n|---|---|\n| Milk | 2 |\n| Eggs | 12 |' })
+      await expect(body(page).locator('th')).toHaveText(['Item', 'Qty'])
+      await expect(body(page).locator('td')).toHaveText(['Milk', '2', 'Eggs', '12'])
+    })
+
+    test('pasting Markdown text makes headings, bold, bullets and tasks', async ({ browser }) => {
+      const page = await open(browser, width, 'x')
+      await paste(page, { 'text/plain': '# Title\n\nsome **bold**\nword\n\n- one\n- two\n\n- [ ] milk\n- [x] eggs\n' })
+      await expect(body(page).locator('h1')).toHaveText('Title')
+      await expect(body(page).locator('strong')).toHaveText('bold')
+      await expect(body(page).locator('p', { hasText: 'some' })).toHaveText('some bold word')
+      await expect(body(page).locator('ul:not([data-type=taskList]) > li')).toHaveText(['one', 'two'])
+      await expect(body(page).locator('li[data-checked]')).toHaveCount(2)
+      await expect(body(page).locator('li[data-checked=true]')).toHaveText('eggs')
+    })
+
+    test('pasting plain lines with a link into a task list still makes one task each', async ({ browser }) => {
+      const page = await open(browser, width, 'x')
+      await paste(page, { 'text/plain': 'one\nhttps://example.com\nthree' })
+      await expect.poll(() => outline(page)).toEqual(['one', 'https://example.com', 'three'])
+      await expect(body(page).locator('[role=checkbox]')).toHaveCount(3)
+    })
+
+    test('a paste with HTML uses the HTML, not the Markdown text', async ({ browser }) => {
+      const page = await open(browser, width, 'x')
+      await paste(page, { 'text/html': '<p>plain html</p>', 'text/plain': '# not a heading' })
+      await expect(body(page)).toContainText('plain html')
+      await expect(body(page).locator('h1')).toHaveCount(0)
     })
 
     test('Undo takes typing back and Redo brings it back', async ({ browser }) => {

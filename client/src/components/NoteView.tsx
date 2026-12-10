@@ -54,7 +54,7 @@ import {
   UsersIcon,
   ViewIcon,
 } from './icons'
-import { contentExtensions } from './content'
+import { contentExtensions, markdownPaste } from './content'
 import { find, FindInNote } from './find'
 import { History } from './History'
 import { OfflineIcon } from './OfflineIcon'
@@ -215,6 +215,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
     {
       extensions: [
         ...contentExtensions,
+        markdownPaste,
         ListKeys,
         TableEnter,
         JoinLists,

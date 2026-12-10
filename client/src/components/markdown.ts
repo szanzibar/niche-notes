@@ -1,12 +1,9 @@
-import { MarkdownManager } from '@tiptap/markdown'
 import type { JSONContent } from '@tiptap/react'
 import { yDocToProsemirrorJSON } from '@tiptap/y-tiptap'
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { readDoc } from '../sync/store'
 import { children, people, titleOf } from '../sync/tree'
-import { contentExtensions } from './content'
-
-const markdown = new MarkdownManager({ extensions: contentExtensions })
+import { markdown } from './content'
 
 // A note ends in an empty line the editor keeps for the cursor. Tasks assigned to someone no longer on the note
 // export as unassigned, matching how the app shows them.
