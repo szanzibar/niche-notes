@@ -137,6 +137,7 @@ export function ShareDialog({ id }: { id: string }) {
               {s.online ? 'Nobody else has signed in yet.' : 'Sharing needs a connection.'}
             </p>
           )}
+          {!mine && shown.length === 0 && <p className="text-ink-muted">Nobody else is on this note.</p>}
           <ul className="-mx-3 flex flex-col">
             {shown.map((user) => (
               <li key={user.id}>
