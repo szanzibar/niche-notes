@@ -714,6 +714,8 @@ export const LineGrips = Extension.create({
 // Checked lines leave once the note has been this still, so lines ticked in a row leave together and
 // nothing moves under the next tap.
 const STILL_MS = 5000
+// Then they fade out for this long.
+const FADE_MS = 1000
 
 // Words typed as a date, where they sit in the note. `alone` while the line holds nothing else, which is a line
 // about a day, not a task for it.
@@ -1328,8 +1330,8 @@ function visibleFrom(state: EditorState, pos: number, dir: -1 | 1) {
 
 // The done lines that have settled: they hide in a note that hides checked lines. A line checked while the note is
 // open lingers until the note is still, and one checked before it opened never does. An edited line is a new node,
-// so it lingers again.
-const hideChecked = new PluginKey<WeakSet<Node>>('hideChecked')
+// so it lingers again. `fading` while the lingering lines fade out, until anything else happens.
+const hideChecked = new PluginKey<{ settled: WeakSet<Node>; fading: boolean }>('hideChecked')
 
 function doneLines(doc: Node) {
   const lines: Node[] = []
@@ -1341,7 +1343,7 @@ function doneLines(doc: Node) {
 
 // The outermost depth at `$pos` of a line that is out of the page, or 0.
 function goneDepth(state: EditorState, $pos: ResolvedPos) {
-  const settled = hideChecked.get(state)?.spec.hiding() && hideChecked.getState(state)
+  const settled = hideChecked.get(state)?.spec.hiding() && hideChecked.getState(state)!.settled
   for (let depth = 1; settled && depth <= $pos.depth; depth++) {
     if (settled.has($pos.node(depth))) return depth
   }
@@ -1361,24 +1363,29 @@ export const HideChecked = (hiding: () => boolean) =>
         key: hideChecked,
         hiding,
         state: {
-          init: (_config, state) => new WeakSet(doneLines(state.doc)),
+          init: (_config, state) => ({ settled: new WeakSet(doneLines(state.doc)), fading: false }),
           apply: (tr, was) => {
             // The editor starts empty, so the first content to arrive is the note as it was opened.
-            if (tr.getMeta(hideChecked) === 'settle' || tr.before.content.size <= 2) return new WeakSet(doneLines(tr.doc))
-            if (!tr.getMeta(ySyncPluginKey)) return was
+            if (tr.getMeta(hideChecked) === 'settle' || tr.before.content.size <= 2) {
+              return { settled: new WeakSet(doneLines(tr.doc)), fading: false }
+            }
+            const fading = tr.getMeta(hideChecked) === 'fade'
+            if (!tr.getMeta(ySyncPluginKey)) return { settled: was.settled, fading }
             // y-prosemirror rebuilds lines it didn't change as equal copies.
-            const kept = doneLines(tr.before).filter((line) => was.has(line))
-            return new WeakSet(doneLines(tr.doc).filter((line) => kept.some((old) => old.eq(line))))
+            const kept = doneLines(tr.before).filter((line) => was.settled.has(line))
+            return { settled: new WeakSet(doneLines(tr.doc).filter((line) => kept.some((old) => old.eq(line)))), fading }
           },
         },
         props: {
           decorations: (state) => {
             if (!hiding()) return null
-            const settled = hideChecked.getState(state)!
+            const { settled, fading } = hideChecked.getState(state)!
             const found: Decoration[] = []
             state.doc.descendants((node, pos) => {
-              if (!settled.has(node)) return
-              found.push(Decoration.node(pos, pos + node.nodeSize, {}, { folded: true }))
+              if (settled.has(node)) found.push(Decoration.node(pos, pos + node.nodeSize, {}, { folded: true }))
+              else if (fading && done(node)) {
+                found.push(Decoration.node(pos, pos + node.nodeSize, { style: `opacity: 0; transition: opacity ${FADE_MS}ms` }))
+              } else return
               return false
             })
             return DecorationSet.create(state.doc, found)
@@ -1393,15 +1400,16 @@ export const HideChecked = (hiding: () => boolean) =>
           const to = $from.pos > old.selection.from ? (below ?? above) : (above ?? below)
           return to && state.tr.setSelection(to)
         },
-        // A tap, a key, a scroll or an edit from anyone counts as the note moving.
+        // A tap, a key, a scroll or an edit from anyone counts as the note moving, and keeps a fading line.
         view: (view) => {
           let timer: number | undefined
           const wait = () => {
             clearTimeout(timer)
-            timer = window.setTimeout(() => {
-              if (view.isDestroyed) return
-              const settled = hideChecked.getState(view.state)!
-              if (doneLines(view.state.doc).some((line) => !settled.has(line))) {
+            const { settled, fading } = hideChecked.getState(view.state)!
+            timer = window.setTimeout(
+              () => {
+                if (view.isDestroyed || doneLines(view.state.doc).every((line) => settled.has(line))) return
+                if (!fading) return view.dispatch(view.state.tr.setMeta(hideChecked, 'fade'))
                 view.dispatch(
                   view.state.tr
                     .setMeta(hideChecked, 'settle')
@@ -1409,16 +1417,19 @@ export const HideChecked = (hiding: () => boolean) =>
                     .setMeta('personBox', 'updatePosition')
                     .setMeta('suggestionBox', 'updatePosition'),
                 )
-              }
-            }, STILL_MS)
+              },
+              fading ? FADE_MS : STILL_MS,
+            )
           }
+          const moved = () =>
+            hideChecked.getState(view.state)!.fading ? view.dispatch(view.state.tr.setMeta(hideChecked, 'stay')) : wait()
           const events = ['pointerdown', 'keydown', 'scroll']
-          for (const type of events) document.addEventListener(type, wait, true)
+          for (const type of events) document.addEventListener(type, moved, true)
           return {
             update: wait,
             destroy: () => {
               clearTimeout(timer)
-              for (const type of events) document.removeEventListener(type, wait, true)
+              for (const type of events) document.removeEventListener(type, moved, true)
             },
           }
         },

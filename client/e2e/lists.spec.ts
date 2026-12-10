@@ -178,6 +178,27 @@ test('lines ticked in a row stay put until the note is still, then leave togethe
   await expect(shown).toHaveText(['Bread'])
 })
 
+test('a leaving line fades out first, and a tap while it fades keeps it', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await checklist(page, 'Milk', 'Eggs')
+  const milk = body(page).locator('li', { has: page.getByText('Milk', { exact: true }) })
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
+
+  await page.clock.install({ time: Date.now() })
+  await page.clock.pauseAt(Date.now() + 1000)
+  await page.getByRole('checkbox', { name: 'Task item checkbox for Milk' }).check()
+  await page.clock.fastForward(5000)
+  await expect(milk).toHaveCSS('opacity', '0')
+  await milk.locator('p').click()
+  await expect(milk).toHaveCSS('opacity', '1')
+
+  await page.clock.fastForward(5000)
+  await expect(milk).toHaveCSS('opacity', '0')
+  await page.clock.fastForward(1000)
+  await expect(body(page).getByText('Milk', { exact: true })).toHaveCount(0)
+})
+
 test('a note set to delete checked lines hides them, then deletes them the next time it opens', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await checklist(page, 'Milk', 'Eggs')
