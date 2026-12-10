@@ -51,7 +51,8 @@ test('a shared note lands under the other person\'s pins, can be left via their 
   await row(bob, 'Groceries').click()
   await bob.getByRole('button', { name: 'More' }).click()
   await bob.getByRole('button', { name: 'Leave note' }).click()
-  await bob.locator('aside').getByRole('button', { name: 'Leave for good' }).click()
+  await bob.getByRole('list', { name: 'Trash' }).getByRole('button', { name: 'Groceries' }).click()
+  await bob.locator('main').getByRole('button', { name: 'Leave for good' }).click()
   await expect(bob.getByRole('button', { name: /^Trash/ })).toHaveCount(0)
   await expect(alice.getByRole('button', { name: 'Share', exact: true })).toBeVisible()
 

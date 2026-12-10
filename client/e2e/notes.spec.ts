@@ -141,7 +141,8 @@ test('deleting a note with notes under it asks whether they go too, and notes de
   await page.getByRole('button', { name: 'Just this note' }).click()
   await expect.poll(() => rowTitles(page)).toEqual(['Socks', 'Wool'])
   await page.getByRole('button', { name: 'Trash (1)' }).click()
-  await page.locator('aside').getByRole('button', { name: 'Restore' }).click()
+  await page.getByRole('list', { name: 'Trash' }).getByRole('button', { name: 'Trip' }).click()
+  await page.locator('main').getByRole('button', { name: 'Restore' }).click()
   await expect.poll(() => rowTitles(page)).toEqual(['Socks', 'Wool', 'Trip'])
 
   // With its notes, they are one entry in the trash and come back where they were.
@@ -151,7 +152,8 @@ test('deleting a note with notes under it asks whether they go too, and notes de
   await page.getByRole('button', { name: 'With its 1 note' }).click()
   await expect.poll(() => rowTitles(page)).toEqual(['Trip'])
   await expect(page.getByRole('button', { name: 'Trash (1)' })).toBeVisible()
-  await page.locator('aside').getByRole('button', { name: 'Restore' }).click()
+  await page.getByRole('list', { name: 'Trash' }).getByRole('button', { name: 'Socks' }).click()
+  await page.locator('main').getByRole('button', { name: 'Restore' }).click()
   await expect.poll(() => rowTitles(page)).toEqual(['Socks', 'Wool', 'Trip'])
   await page.getByRole('button', { name: 'Collapse' }).click()
   await expect(row(page, 'Wool')).toBeHidden()
@@ -160,7 +162,8 @@ test('deleting a note with notes under it asks whether they go too, and notes de
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('button', { name: 'Delete note' }).click()
   await page.getByRole('button', { name: 'With its 1 note' }).click()
-  await page.locator('aside').getByRole('button', { name: 'Delete forever' }).click()
+  await page.getByRole('list', { name: 'Trash' }).getByRole('button', { name: 'Socks' }).click()
+  await page.locator('main').getByRole('button', { name: 'Delete forever' }).click()
   await expect(page.getByRole('button', { name: /^Trash/ })).toHaveCount(0)
   await page.reload()
   await expect.poll(() => rowTitles(page)).toEqual(['Trip'])
@@ -249,8 +252,11 @@ test('delete goes to the trash without asking; a trashed note is read-only until
   await expect(page.getByText('No notes yet')).toBeVisible()
 
   await page.getByRole('button', { name: 'Trash (1)' }).click()
-  await page.getByRole('button', { name: 'Doomed' }).click()
-  await expect(page.getByRole('button', { name: 'Doomed' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('aside').getByRole('button', { name: 'Restore' })).toHaveCount(0)
+  await expect(page.locator('aside').getByRole('button', { name: 'Delete forever' })).toHaveCount(0)
+  const trashed = page.getByRole('list', { name: 'Trash' }).getByRole('button', { name: 'Doomed' })
+  await trashed.click()
+  await expect(trashed).toHaveAttribute('aria-current', 'page')
   await expect(page.locator('main').getByRole('button', { name: 'Restore' })).toBeVisible()
   await expect(page.locator('.editor-body')).toContainText('keep me')
   await expect(page.getByRole('button', { name: 'Task list' })).toHaveCount(0)
@@ -265,7 +271,8 @@ test('delete goes to the trash without asking; a trashed note is read-only until
 
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('button', { name: 'Delete note' }).click()
-  await page.locator('aside').getByRole('button', { name: 'Delete forever' }).click()
+  await trashed.click()
+  await page.locator('main').getByRole('button', { name: 'Delete forever' }).click()
   await expect(page.getByRole('button', { name: /^Trash/ })).toHaveCount(0)
   await page.reload()
   await expect(page.getByText('No notes yet')).toBeVisible()
@@ -348,7 +355,7 @@ test('the new-note link starts a note on top in its title, and opens that note a
   await expect(page.getByPlaceholder('Title')).toHaveCount(0)
 })
 
-test('under Retro, a trashed note’s Restore and Delete forever keep their padding and a button’s height', async ({
+test('under Retro, an open trashed note’s Restore button keeps its padding and a button’s height', async ({
   browser,
 }) => {
   const page = await signIn(browser, `alice-${uid()}`)
@@ -359,7 +366,8 @@ test('under Retro, a trashed note’s Restore and Delete forever keep their padd
   await page.getByRole('button', { name: 'Retro 95' }).click()
   await page.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Trash (1)' }).click()
-  const restore = page.locator('aside').getByRole('button', { name: 'Restore' })
+  await page.getByRole('list', { name: 'Trash' }).getByRole('button', { name: 'Doomed' }).click()
+  const restore = page.locator('main').getByRole('button', { name: 'Restore' })
   expect(await restore.evaluate((el) => getComputedStyle(el).paddingLeft)).not.toBe('0px')
   expect((await restore.boundingBox())!.height).toBeLessThanOrEqual(32)
 })

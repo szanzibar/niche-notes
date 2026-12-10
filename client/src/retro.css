@@ -359,7 +359,7 @@ html[data-look="retro"] [data-row] {
   color: var(--ink);
 }
 html[data-look="retro"] button[data-row] { padding: 0 4px 0 calc(var(--icon) + 2px); gap: 5px; }
-html[data-look="retro"] :is(div, li)[data-row] > button:not([aria-expanded], [data-add], [data-push]) {
+html[data-look="retro"] :is(div, li)[data-row] > button:not([aria-expanded], [data-add]) {
   align-items: center;
   gap: 5px;
   height: var(--row);

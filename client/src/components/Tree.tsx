@@ -35,10 +35,8 @@ import {
   nodes,
   ownerName,
   people,
-  purgeNote,
   readOnly,
   removeFromTree,
-  restoreNote,
   settings,
   shareCount,
   shownChildren,
@@ -662,9 +660,26 @@ export function Tree({ open }: { open?: string }) {
       {trashOpen && trash.length > 0 && (
         <section data-section className="max-h-64 shrink-0 overflow-y-auto border-t-2 border-border">
           <p data-section-label className="px-4 pt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Trash</p>
-          {trash.map((id) => (
-            <TrashRow key={id} id={id} selected={selected} />
-          ))}
+          <ul aria-label="Trash">
+            {trash.map((id) => {
+              const active = selected === id
+              return (
+                <li key={id}>
+                  <button
+                    type="button"
+                    data-row
+                    data-active={active || undefined}
+                    aria-current={active ? 'page' : undefined}
+                    className={`relative flex w-full min-w-0 items-baseline gap-2 px-4 py-3 text-left ${active ? 'bg-accent text-on-accent' : 'hover:bg-bg'}`}
+                    style={{ '--note': noteTheme(id).color, '--note-text': noteTheme(id).text } as React.CSSProperties}
+                    onClick={() => showNote(id)}
+                  >
+                    <NoteTitle id={id} active={active} />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
         </section>
       )}
       <footer className="flex items-center gap-1 border-t-2 border-border py-1.5 pl-4 pr-2 text-sm">
@@ -718,44 +733,6 @@ export function Tree({ open }: { open?: string }) {
         document.body,
       )}
     </DndContext>
-  )
-}
-
-// A trashed note reads like any listed note, with Restore and the final action at its end.
-function TrashRow({ id, selected }: { id: string; selected?: string }) {
-  const navigate = useNavigate()
-  const showNote = useShowNote()
-  const s = useStore()
-  const active = selected === id
-  return (
-    <div
-      data-row
-      data-active={active || undefined}
-      className={`relative flex flex-wrap items-center px-4 ${active ? 'bg-accent text-on-accent' : 'hover:bg-bg'}`}
-      style={{ '--note': noteTheme(id).color, '--note-text': noteTheme(id).text } as React.CSSProperties}
-    >
-      <button
-        type="button"
-        aria-current={active ? 'page' : undefined}
-        className="flex w-full min-w-0 items-baseline gap-2 pb-1 pt-3 text-left"
-        onClick={() => showNote(id)}
-      >
-        <NoteTitle id={id} active={active} />
-      </button>
-      <Button className="py-2 text-sm" onClick={() => restoreNote(id)}>
-        Restore
-      </Button>
-      <Button
-        className="ml-auto py-2 text-sm"
-        disabled={!s.online}
-        onClick={() => {
-          void purgeNote(id)
-          if (active) navigate(-1)
-        }}
-      >
-        {isMine(id) ? 'Delete forever' : 'Leave for good'}
-      </Button>
-    </div>
   )
 }
 
