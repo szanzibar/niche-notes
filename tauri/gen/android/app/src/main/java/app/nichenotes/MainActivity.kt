@@ -9,9 +9,11 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.print.PrintManager
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
@@ -37,6 +39,13 @@ class MainActivity : TauriActivity() {
 
   override fun onWebViewCreate(webView: WebView) {
     this.webView = webView
+    webView.addJavascriptInterface(object {
+      @JavascriptInterface
+      fun print() = runOnUiThread {
+        val job = webView.title ?: getString(R.string.app_name)
+        getSystemService(PrintManager::class.java).print(job, webView.createPrintDocumentAdapter(job), null)
+      }
+    }, "nicheNotesPrint")
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {

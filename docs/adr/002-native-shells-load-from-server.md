@@ -37,3 +37,7 @@ It keeps the TWA's package name and signing key, so it installs over the TWA as 
 ## Amendment 2026-11-24: note links reach the desktop app through the browser
 
 No desktop OS lets an app claim its site's https links, so a note's link from another app, such as a calendar event, opens in the default browser. The login's hand-off gives that browser an `app` cookie, and a note's link loaded there goes on to the app as `nichenotes://open/n/<id>?…`, which the shell opens in its window. The browser asks once, and the note stays open in the tab. A share link's note stays in the browser, since the app's person may have no access to it.
+
+## Amendment 2026-12-10: the shell fills in `window.print()` where a webview lacks it
+
+The note's Print row calls `window.print()`, which the Linux and Windows webviews have. The Android app answers it with Android's print dialog, and the Mac app grants the server's origin Tauri's own print permission, since WKWebView has no `window.print()`. The page changes nothing.

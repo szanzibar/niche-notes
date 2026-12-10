@@ -138,6 +138,9 @@ pub fn show_window(app: &AppHandle, url: Option<Url>) {
                 });
         #[cfg(desktop)]
         let window = desktop::window(app, window);
+        // Android's webview ignores window.print, so the page's call opens Android's print dialog.
+        #[cfg(target_os = "android")]
+        let window = window.initialization_script("window.print = () => nicheNotesPrint.print()");
         #[cfg(mobile)]
         let window = window.on_page_load(|window, loaded| {
             if loaded.event() == PageLoadEvent::Started {
@@ -197,6 +200,16 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            // A Mac's webview has no window.print, and Tauri's stand-in for it needs this permission. The
+            // server's origin is only known at build time.
+            #[cfg(target_os = "macos")]
+            app.add_capability(
+                tauri::ipc::CapabilityBuilder::new("print")
+                    .remote(format!("{ORIGIN}/*"))
+                    .local(false)
+                    .window("main")
+                    .permission("core:webview:allow-print"),
+            )?;
             // The package's launcher entry drops the link it opens, so each start claims `nichenotes://` links itself.
             #[cfg(target_os = "linux")]
             app.deep_link().register_all()?;
