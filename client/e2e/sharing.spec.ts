@@ -80,6 +80,11 @@ test('an edit link lets someone without an account edit the note under a made-up
   const guest = await phone.newPage()
   await guest.goto(`/s/${links[0].token}`)
   await expect(guest.locator('[data-title]')).toHaveText('Party')
+  // Back must not land on the link's page, which would join again.
+  await guest.goBack()
+  expect(guest.url()).not.toContain('/s/')
+  await guest.goForward()
+  await expect(guest.locator('[data-title]')).toHaveText('Party')
   await expect(guest.getByPlaceholder('Title')).toHaveCount(0)
   await expect(guest.getByRole('button', { name: /^New note|^Back$|^Share$|^Leave$|^Pin$/ })).toHaveCount(0)
   const users = await (await guest.request.get('/api/users')).json()

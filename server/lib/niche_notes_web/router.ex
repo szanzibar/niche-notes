@@ -65,6 +65,7 @@ defmodule NicheNotesWeb.Router do
     pipe_through :browser
 
     get "/s/:link", LinkController, :open
+    post "/s/:link", LinkController, :join
     get "/*path", SPAController, :index
   end
 

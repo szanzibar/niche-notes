@@ -32,9 +32,29 @@ defmodule NicheNotesWeb.LinkController do
     end
   end
 
+  # A link preview fetches the URL without running scripts, so joining waits for the script, not the GET.
+  def open(conn, %{"link" => token}) do
+    case Docs.by_link(token) do
+      nil ->
+        conn |> put_status(:not_found) |> text("This link has been turned off.")
+
+      _link ->
+        html(conn, """
+        <!doctype html>
+        <meta charset="utf-8">
+        <title>Niche Notes</title>
+        <script>
+          fetch(location.pathname, {method: "POST"})
+            .then((r) => r.json())
+            .then(({to}) => location.replace(to))
+        </script>
+        """)
+    end
+  end
+
   # Someone without a session becomes a guest, signed in like anyone else, so live edits, cursors and offline work
   # for them.
-  def open(conn, %{"link" => token}) do
+  def join(conn, %{"link" => token}) do
     case Docs.by_link(token) do
       nil ->
         conn |> put_status(:not_found) |> text("This link has been turned off.")
@@ -45,7 +65,7 @@ defmodule NicheNotesWeb.LinkController do
         shares_changed(Docs.member_ids(link.doc_id))
 
         # `#link` keeps the note in this browser, since the desktop app here may have no access to it.
-        conn |> put_session(:user_id, user_id) |> redirect(to: "/n/#{link.doc_id}#link")
+        conn |> put_session(:user_id, user_id) |> json(%{to: "/n/#{link.doc_id}#link"})
     end
   end
 

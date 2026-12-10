@@ -16,8 +16,8 @@ defmodule NicheNotesWeb.LinkControllerTest do
     assert %{"links" => []} = conn |> get("/api/docs/#{note}/links") |> json_response(200)
     link = create(conn, note, false)
 
-    visitor = get(build_conn(), "/s/#{link}")
-    assert redirected_to(visitor) == "/n/#{note}#link"
+    visitor = post(build_conn(), "/s/#{link}")
+    assert json_response(visitor, 200) == %{"to" => "/n/#{note}#link"}
     guest = Accounts.get_user(get_session(visitor, :user_id))
     assert guest.name =~ ~r/^[A-Z][a-z]+ [A-Z][a-z]+$/
     assert Docs.can_edit?(note, guest.id)
@@ -28,21 +28,38 @@ defmodule NicheNotesWeb.LinkControllerTest do
     assert visited["name"] == guest.name
 
     # Opening it again in the same browser is the same guest.
-    assert visitor |> recycle() |> get("/s/#{link}") |> get_session(:user_id) == guest.id
+    assert visitor |> recycle() |> post("/s/#{link}") |> get_session(:user_id) == guest.id
 
     # Turning it off also ends the guest's open channel on the note.
     channel = ChannelCase.open_channel(guest, note)
     assert conn |> delete("/api/docs/#{note}/links/#{link}") |> response(204)
     assert_receive {:DOWN, _, :process, ^channel, _}
     refute Docs.can_access?(note, guest.id)
+    assert build_conn() |> post("/s/#{link}") |> response(404)
+  end
+
+  test "opening a link by GET joins nobody, and a turned-off link is a 404", %{
+    conn: conn,
+    me: me,
+    note: note
+  } do
+    link = create(conn, note, false)
+    page = get(build_conn(), "/s/#{link}")
+
+    assert html_response(page, 200) =~ "POST"
+    assert get_session(page, :user_id) == nil
+    assert Docs.member_ids(note) == [me.id]
+
+    assert conn |> delete("/api/docs/#{note}/links/#{link}") |> response(204)
     assert build_conn() |> get("/s/#{link}") |> response(404)
+    assert build_conn() |> post("/s/#{link}") |> response(404)
   end
 
   test "turning off one link leaves the guests of another", %{conn: conn, note: note} do
     first = create(conn, note, false)
     second = create(conn, note, true)
-    stays = build_conn() |> get("/s/#{first}") |> get_session(:user_id)
-    goes = build_conn() |> get("/s/#{second}") |> get_session(:user_id)
+    stays = build_conn() |> post("/s/#{first}") |> get_session(:user_id)
+    goes = build_conn() |> post("/s/#{second}") |> get_session(:user_id)
 
     assert conn |> delete("/api/docs/#{note}/links/#{second}") |> response(204)
     assert Docs.can_access?(note, stays)
@@ -57,7 +74,7 @@ defmodule NicheNotesWeb.LinkControllerTest do
     note: note
   } do
     view = create(conn, note, true)
-    visitor = build_conn() |> get("/s/#{view}")
+    visitor = build_conn() |> post("/s/#{view}")
     guest = get_session(visitor, :user_id)
     assert Docs.can_access?(note, guest)
     refute Docs.can_edit?(note, guest)
@@ -66,9 +83,9 @@ defmodule NicheNotesWeb.LinkControllerTest do
     # Edit wins, whichever link comes first.
     visitor
     |> recycle()
-    |> get("/s/#{create(conn, note, false)}")
+    |> post("/s/#{create(conn, note, false)}")
     |> recycle()
-    |> get("/s/#{view}")
+    |> post("/s/#{view}")
 
     assert Docs.can_edit?(note, guest)
   end
@@ -80,7 +97,7 @@ defmodule NicheNotesWeb.LinkControllerTest do
   } do
     other = ChannelCase.user!("other")
     as_other = Plug.Test.init_test_session(build_conn(), %{user_id: other.id})
-    as_other |> get("/s/#{create(conn, note, true)}")
+    as_other |> post("/s/#{create(conn, note, true)}")
     refute Docs.can_edit?(note, other.id)
 
     {:ok, _} = Docs.share(note, me.id, other.id)
@@ -94,7 +111,7 @@ defmodule NicheNotesWeb.LinkControllerTest do
   } do
     ChannelCase.user!("other")
     link = create(conn, note, false)
-    as_guest = build_conn() |> get("/s/#{link}") |> recycle()
+    as_guest = build_conn() |> post("/s/#{link}") |> recycle()
 
     assert %{"users" => [%{"id" => id}]} = as_guest |> get("/api/users") |> json_response(200)
     assert id == me.id
@@ -111,9 +128,9 @@ defmodule NicheNotesWeb.LinkControllerTest do
     link = create(conn, note, false)
 
     opened =
-      build_conn() |> Plug.Test.init_test_session(%{user_id: other.id}) |> get("/s/#{link}")
+      build_conn() |> Plug.Test.init_test_session(%{user_id: other.id}) |> post("/s/#{link}")
 
-    assert redirected_to(opened) == "/n/#{note}#link"
+    assert json_response(opened, 200) == %{"to" => "/n/#{note}#link"}
     assert conn |> delete("/api/docs/#{note}/links/#{link}") |> response(204)
     assert Docs.can_edit?(note, other.id)
   end
