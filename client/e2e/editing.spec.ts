@@ -301,10 +301,27 @@ for (const width of widths) {
       await paste(page, { 'text/plain': '# Title\n\nsome **bold**\nword\n\n- one\n- two\n\n- [ ] milk\n- [x] eggs\n' })
       await expect(body(page).locator('h1')).toHaveText('Title')
       await expect(body(page).locator('strong')).toHaveText('bold')
-      await expect(body(page).locator('p', { hasText: 'some' })).toHaveText('some bold word')
       await expect(body(page).locator('ul:not([data-type=taskList]) > li')).toHaveText(['one', 'two'])
       await expect(body(page).locator('li[data-checked]')).toHaveCount(2)
       await expect(body(page).locator('li[data-checked=true]')).toHaveText('eggs')
+    })
+
+    test('lines and lists pasted onto a task become tasks of that list', async ({ browser }) => {
+      const page = await open(browser, width, 'x')
+      await paste(page, { 'text/plain': 'Milk\nEggs\n**Bread**' })
+      await expect.poll(() => outline(page)).toEqual(['Milk', 'Eggs', 'Bread'])
+      await expect(body(page).locator('li[data-checked]')).toHaveCount(3)
+      await expect(body(page).locator('li strong')).toHaveText('Bread')
+      for (const [text, lines] of [
+        ['- milk\n- eggs\n  - free range', ['milk', 'eggs', '  free range']],
+        ['1. one\n2. two', ['one', 'two']],
+        ['- [ ] a\n- [x] b', ['a', '[x] b']],
+      ] as const) {
+        const page = await open(browser, width, 'x')
+        await paste(page, { 'text/plain': text })
+        await expect.poll(() => outline(page)).toEqual(lines)
+        await expect(body(page).locator('li[data-checked]')).toHaveCount(lines.length)
+      }
     })
 
     test('pasting plain lines with a link into a task list still makes one task each', async ({ browser }) => {

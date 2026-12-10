@@ -287,14 +287,27 @@ export const ListKeys = Extension.create({
     addProseMirrorPlugins: () => [
       new Plugin({
         props: {
-          // Plain text parses to paragraphs, which a line would take as extra paragraphs of its own.
+          // Plain text parses to paragraphs, which a line would take as extra paragraphs of its own. A pasted list
+          // takes the kind of the line it lands on, as a dropped line does.
           transformPasted(slice, view) {
             const { $from } = view.state.selection
             const line = $from.depth > 1 ? $from.node(-1) : null
-            if (!line || !isLine(line) || slice.content.childCount < 2) return slice
+            if (!line || !isLine(line)) return slice
+            const list = $from.node(-2)
+            const convert = (node: Node): Node => {
+              const content = Fragment.fromArray(node.content.content.map(convert))
+              if (node.type.name in ITEM) return list.type.create(null, content)
+              if (!isLine(node)) return node
+              return node.type === line.type ? node.copy(content) : line.type.create(null, content)
+            }
+            const [only] = slice.content.content
+            if (slice.content.childCount === 1 && only.type.name in ITEM) {
+              return new Slice(Fragment.from(convert(only)), slice.openStart, slice.openEnd)
+            }
+            if (slice.content.childCount < 2) return slice
             if (!slice.content.content.every((node) => node.type.name === 'paragraph')) return slice
             const lines = slice.content.content.map((node) => line.type.create(null, node))
-            return new Slice(Fragment.from($from.node(-2).type.create(null, lines)), 3, 3)
+            return new Slice(Fragment.from(list.type.create(null, lines)), 3, 3)
           },
         },
       }),

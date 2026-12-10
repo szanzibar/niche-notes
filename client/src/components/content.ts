@@ -1,5 +1,5 @@
 import Highlight from '@tiptap/extension-highlight'
-import { TaskList } from '@tiptap/extension-list'
+import { OrderedList, TaskList } from '@tiptap/extension-list'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import { MarkdownManager } from '@tiptap/markdown'
 import { Slice } from '@tiptap/pm/model'
@@ -15,7 +15,10 @@ export const contentExtensions = [
     undoRedo: false,
     dropcursor: { color: 'var(--accent-ink)', width: 3 },
     link: { openOnClick: false },
+    orderedList: false,
   }),
+  // Without its own paste handler, which would keep a pasted numbered list from taking the kind of the line it lands on.
+  OrderedList.extend({ addProseMirrorPlugins: () => [] }),
   TaskList,
   TaskItem.configure({ nested: true }),
   Highlight,
@@ -52,9 +55,19 @@ export const contentExtensions = [
 
 export const markdown = new MarkdownManager({ extensions: contentExtensions })
 
-// Markdown keeps a soft line break as a newline inside the text, which a renderer shows as a space.
-const spaced = (node: JSONContent): JSONContent =>
-  node.type === 'codeBlock' ? node : { ...node, text: node.text?.replace(/\n/g, ' '), content: node.content?.map(spaced) }
+// Markdown keeps a soft line break as a newline inside the text. Each line becomes its own paragraph, as in a plain paste.
+const byLine = (node: JSONContent): JSONContent[] => {
+  if (node.type !== 'paragraph') return [{ ...node, content: node.content?.flatMap(byLine) }]
+  const lines: JSONContent[][] = [[]]
+  for (const inline of node.content ?? []) {
+    inline.text?.split('\n').forEach((text, i) => {
+      if (i) lines.push([])
+      if (text) lines.at(-1)!.push({ ...inline, text })
+    })
+    if (inline.text === undefined) lines.at(-1)!.push(inline)
+  }
+  return lines.map((content) => ({ type: 'paragraph', content }))
+}
 
 // Text pasted without HTML, like a phone's clipboard, is read as Markdown. Text it formats nothing in goes to
 // ProseMirror's own parser, which makes a paragraph of each line for a task list to take one each.
@@ -70,7 +83,7 @@ export const markdownPaste = Extension.create({
               block.type !== 'paragraph' ||
               block.content?.some((i) => i.type !== 'hardBreak' && (i.type !== 'text' || i.marks?.some((m) => m.type !== 'link'))),
           )
-          return !plain && formats ? Slice.maxOpen(view.state.schema.nodeFromJSON(spaced(doc)).content) : (null as never)
+          return !plain && formats ? Slice.maxOpen(view.state.schema.nodeFromJSON({ ...doc, content: doc.content?.flatMap(byLine) }).content) : (null as never)
         },
       },
     }),
