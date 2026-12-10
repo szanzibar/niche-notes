@@ -173,6 +173,7 @@ test('tapping a vine waters it once every 15 minutes without covering the title 
   const water = page.getByRole('button', { name: 'Water the plant' })
   await water.click()
   await expect(page.locator('.plant-float')).toBeVisible()
+  await expect(page.locator('.plant-glow')).toBeVisible()
   // It rains over the whole vine.
   expect(await page.locator('.plant-rain').boundingBox()).toEqual(await page.locator('.vine-band').boundingBox())
   await expect.poll(async () => (await devicePlant(page))?.steps).toBe(1)
@@ -309,7 +310,7 @@ test('ticking past a life boundary starts the next species while the note is ope
   await expect(page.locator('.vine-band')).toHaveCount(0)
 })
 
-test('growth from a tick rains over the plant and floats how many steps it grew', async ({ browser }) => {
+test('growth from a tick glows the plant and floats how many steps it grew, without rain', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
   await taskNote(page, 'Groceries', ['Oat milk'])
@@ -317,10 +318,11 @@ test('growth from a tick rains over the plant and floats how many steps it grew'
   await expect(page.locator('.plant-rain')).toHaveCount(0)
 
   await page.locator('.editor-body [role=checkbox]').first().click()
-  await expect(page.locator('.plant-rain')).toBeVisible()
+  await expect(page.locator('.vine-band.plant-glow')).toBeVisible()
   await expect(page.locator('.plant-float')).toHaveText('+3')
-  await expect(page.locator('.plant-float')).toHaveCount(0)
   await expect(page.locator('.plant-rain')).toHaveCount(0)
+  await expect(page.locator('.plant-float')).toHaveCount(0)
+  await expect(page.locator('.plant-glow')).toHaveCount(0)
 })
 
 test('a checked box in a planted note draws its season tick from a data URI with no mask', async ({ browser }) => {
