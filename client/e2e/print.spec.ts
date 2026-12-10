@@ -20,29 +20,6 @@ test('Print in the note menu closes the menu and calls window.print', async ({ b
   expect(await page.evaluate(() => (window as unknown as { printCalls: number }).printCalls)).toBe(1)
 })
 
-test('Print hides in the Android and Mac apps, and shows in the Linux app', async ({ browser }) => {
-  for (const [ua, platform, shown] of [
-    ['Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36', 'Linux armv8l', false],
-    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', false],
-    ['Mozilla/5.0 (X11; Linux x86_64)', 'Linux x86_64', true],
-  ] as const) {
-    const page = await signIn(browser, `alice-${uid()}`)
-    await page.addInitScript(
-      ({ ua, platform }) => {
-        Object.assign(window, { nicheNotesApp: { version: 1 } })
-        Object.defineProperty(navigator, 'userAgent', { get: () => ua })
-        Object.defineProperty(navigator, 'platform', { get: () => platform })
-      },
-      { ua, platform },
-    )
-    await page.reload()
-    await newNote(page, 'Check')
-    await page.getByRole('button', { name: 'More' }).click()
-    await expect(page.getByRole('button', { name: 'Pin' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Print', exact: true })).toHaveCount(shown ? 1 : 0)
-  }
-})
-
 test('print media prints only the unclipped note in light colors', async ({ browser, browserName }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   const body = Array.from({ length: 60 }, (_, i) => `Line ${i + 1}`).join('\n')

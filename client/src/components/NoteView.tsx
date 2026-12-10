@@ -549,11 +549,9 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
             History
           </MenuItem>
         )}
-        {!('nicheNotesApp' in window && (/Android/.test(navigator.userAgent) || navigator.platform.startsWith('Mac'))) && (
-          <MenuItem icon={<PrintIcon />} onClick={() => close(() => window.print())}>
-            Print
-          </MenuItem>
-        )}
+        <MenuItem icon={<PrintIcon />} onClick={() => close(() => window.print())}>
+          Print
+        </MenuItem>
         {tasks?.any && editor && !reading && (
           <section data-section className="mt-1 border-t-2 border-border pt-2">
             <p data-section-label className="px-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Checked tasks</p>
