@@ -504,59 +504,66 @@ export function Tree({ open }: { open?: string }) {
           results.length === 0 ? (
             <p className="p-6 text-ink-muted">{query ? 'No matches.' : 'No recent notes.'}</p>
           ) : (
-            <ul role="listbox" aria-label={query ? 'Search results' : 'Recent'}>
-              {results.map((result, i) => {
-                // The open note is filled like its row in the tree, and the arrow keys' row is outlined.
-                const active = selected === result.id
-                const muted = active ? 'text-on-accent/80' : 'text-ink-muted'
-                const open = unfolded.has(result.path)
-                const snippet = matched.get(result.id)
-                return (
-                  <li
-                    key={result.path}
-                    role="option"
-                    data-row
-                    data-active={active || undefined}
-                    aria-selected={i === cursor}
-                    className={`relative flex items-start pr-4 ${active ? 'bg-accent text-on-accent' : i === cursor ? 'bg-bg' : 'hover:bg-bg'} ${i === cursor ? 'outline-2 -outline-offset-2 outline-accent-ink' : ''}`}
-                    style={{ paddingLeft: 4 + result.depth * INDENT, '--indent': `${result.depth * INDENT}px`, '--note': noteTheme(result.id).color, '--note-text': noteTheme(result.id).text } as React.CSSProperties}
-                  >
-                    {children(result.id).length > 0 ? (
+            <>
+              {!query && (
+                <p data-section-label className="px-4 pt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">
+                  Recent
+                </p>
+              )}
+              <ul role="listbox" aria-label={query ? 'Search results' : 'Recent'}>
+                {results.map((result, i) => {
+                  // The open note is filled like its row in the tree, and the arrow keys' row is outlined.
+                  const active = selected === result.id
+                  const muted = active ? 'text-on-accent/80' : 'text-ink-muted'
+                  const open = unfolded.has(result.path)
+                  const snippet = matched.get(result.id)
+                  return (
+                    <li
+                      key={result.path}
+                      role="option"
+                      data-row
+                      data-active={active || undefined}
+                      aria-selected={i === cursor}
+                      className={`relative flex items-start pr-4 ${active ? 'bg-accent text-on-accent' : i === cursor ? 'bg-bg' : 'hover:bg-bg'} ${i === cursor ? 'outline-2 -outline-offset-2 outline-accent-ink' : ''}`}
+                      style={{ paddingLeft: 4 + result.depth * INDENT, '--indent': `${result.depth * INDENT}px`, '--note': noteTheme(result.id).color, '--note-text': noteTheme(result.id).text } as React.CSSProperties}
+                    >
+                      {children(result.id).length > 0 ? (
+                        <button
+                          type="button"
+                          className={`flex h-11 w-7 shrink-0 items-center justify-center ${active ? '' : 'note-ink'}`}
+                          onClick={() => {
+                            const next = new Set(unfolded)
+                            if (!next.delete(result.path)) next.add(result.path)
+                            setUnfolded(next)
+                          }}
+                          aria-expanded={open}
+                          aria-label={open ? 'Collapse' : 'Expand'}
+                        >
+                          {open ? <ChevronDownIcon className="size-4" /> : <ChevronRightIcon className="size-4" />}
+                        </button>
+                      ) : (
+                        <span data-gutter className="w-7 shrink-0" />
+                      )}
                       <button
                         type="button"
-                        className={`flex h-11 w-7 shrink-0 items-center justify-center ${active ? '' : 'note-ink'}`}
+                        aria-current={active ? 'page' : undefined}
+                        className="flex min-w-0 flex-1 flex-col py-2 text-left"
                         onClick={() => {
-                          const next = new Set(unfolded)
-                          if (!next.delete(result.path)) next.add(result.path)
-                          setUnfolded(next)
+                          setCursor(query ? i : 0)
+                          openNote(result.id)
                         }}
-                        aria-expanded={open}
-                        aria-label={open ? 'Collapse' : 'Expand'}
                       >
-                        {open ? <ChevronDownIcon className="size-4" /> : <ChevronRightIcon className="size-4" />}
+                        <span className="flex w-full items-baseline gap-2">
+                          <NoteTitle id={result.id} depth={result.depth} active={active} />
+                          {inTrash(result.id) && <span data-meta className={`shrink-0 text-xs ${muted}`}>trash</span>}
+                        </span>
+                        {snippet && <span data-meta className={`w-full truncate text-xs ${muted}`}>{snippet}</span>}
                       </button>
-                    ) : (
-                      <span data-gutter className="w-7 shrink-0" />
-                    )}
-                    <button
-                      type="button"
-                      aria-current={active ? 'page' : undefined}
-                      className="flex min-w-0 flex-1 flex-col py-2 text-left"
-                      onClick={() => {
-                        setCursor(query ? i : 0)
-                        openNote(result.id)
-                      }}
-                    >
-                      <span className="flex w-full items-baseline gap-2">
-                        <NoteTitle id={result.id} depth={result.depth} active={active} />
-                        {inTrash(result.id) && <span data-meta className={`shrink-0 text-xs ${muted}`}>trash</span>}
-                      </span>
-                      {snippet && <span data-meta className={`w-full truncate text-xs ${muted}`}>{snippet}</span>}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
           )
         ) : dueOpen ? (
           dated.length === 0 ? (
