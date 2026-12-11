@@ -52,7 +52,6 @@ import {
   CheckedIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  ClockIcon,
   CloseIcon,
   FilterIcon,
   MoreIcon,
@@ -162,9 +161,7 @@ export function Tree({ open }: { open?: string }) {
   const roots = children(null)
   const trash = trashed()
   const [trashOpen, setTrashOpen] = useState(false)
-  // The notes last opened on this device, without the open one. Whether the list shows stays with the device too.
   const opened = JSON.parse(localStorage.getItem('recent') ?? '[]') as string[]
-  const recent = opened.filter((id) => id !== open && nodes().has(id) && !inTrash(id))
   // A phone shows the tree with no note open, so the last note opened stands in as the selected one, to find it again.
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 767px)').matches)
   useEffect(() => {
@@ -174,23 +171,25 @@ export function Tree({ open }: { open?: string }) {
     return () => media.removeEventListener('change', change)
   }, [])
   const selected = open ?? (narrow && nodes().has(opened[0]) && !inTrash(opened[0]) ? opened[0] : undefined)
-  const [recentOpen, setRecentOpen] = useState(localStorage.getItem('recentOpen') === 'true')
+  const [searchOpen, setSearchOpen] = useState(false)
+  // Snapshotted when search opens, so opening a row doesn't reorder or drop it while search stays open.
+  const [recent, setRecent] = useState<string[]>([])
   const [query, setQuery] = useState('')
   // The row arrow keys and Enter act on. Opening a result moves it there too, so the arrows go on from the open note.
   const [cursor, setCursor] = useState(0)
   const searchTrash = prefs.get('searchTrash') !== false
   const searchChecked = prefs.get('searchChecked') === true
-  const hits = search(query, { trash: searchTrash, checked: searchChecked })
+  const hits = search(query, { trash: searchTrash, checked: searchChecked, recent })
   const matched = new Map(hits.map((hit) => [hit.id, hit.snippet]))
   // A result unfolds on its own, apart from the tree and from the same note listed elsewhere in the results.
   const [unfolded, setUnfolded] = useState(new Set<string>())
-  if (!query && unfolded.size > 0) setUnfolded(new Set())
+  if (!searchOpen && unfolded.size > 0) setUnfolded(new Set())
   const listed = (ids: string[], depth: number, path: string): { id: string; depth: number; path: string }[] =>
     ids.flatMap((id) => [
       { id, depth, path: path + id },
       ...(unfolded.has(path + id) ? listed(children(id), depth + 1, `${path}${id}/`) : []),
     ])
-  const results = listed(hits.map((hit) => hit.id), 0, '')
+  const results = listed(query ? hits.map((hit) => hit.id) : recent.filter((id) => nodes().has(id)), 0, '')
   // Every dated line that isn't assigned to someone else on its note, in a section for when it is due, under its
   // note. The note with the oldest line comes first. The count is what needs doing by today.
   const [dueOpen, setDueOpen] = useState(false)
@@ -273,6 +272,7 @@ export function Tree({ open }: { open?: string }) {
     if (!new URLSearchParams(route.search).has('due')) return
     setDueOpen(true)
     setQuery('')
+    setSearchOpen(false)
     navigate('/', { replace: true })
   }, [route.search, navigate])
 
@@ -286,8 +286,8 @@ export function Tree({ open }: { open?: string }) {
 
   // Back from a note, or clearing the search, finds the selected row, and nothing else scrolls the tree.
   useEffect(() => {
-    if (!open && !query) document.querySelector('aside [aria-current="page"]')?.scrollIntoView({ block: 'nearest' })
-  }, [open, query])
+    if (!open && !searchOpen) document.querySelector('aside [aria-current="page"]')?.scrollIntoView({ block: 'nearest' })
+  }, [open, searchOpen])
 
   // A tree that is behind doesn't know every note under the one that goes.
   useEffect(() => {
@@ -365,11 +365,17 @@ export function Tree({ open }: { open?: string }) {
     searchField.current!.select()
   })
 
+  const closeSearch = () => {
+    setQuery('')
+    setSearchOpen(false)
+    searchField.current?.blur()
+  }
+
   const onSearchKey = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') setCursor(Math.min(cursor + 1, results.length - 1))
     else if (e.key === 'ArrowUp') setCursor(Math.max(cursor - 1, 0))
     else if (e.key === 'Enter' && results[cursor]) openNote(results[cursor].id)
-    else if (e.key === 'Escape') setQuery('')
+    else if (e.key === 'Escape') closeSearch()
     else return
     e.preventDefault()
   }
@@ -414,6 +420,14 @@ export function Tree({ open }: { open?: string }) {
             ref={searchField}
             className="w-full bg-transparent pr-9 text-lg font-bold outline-none placeholder:text-ink-muted"
             value={query}
+            onFocus={() => {
+              if (searchOpen) return
+              const saved = JSON.parse(localStorage.getItem('recent') ?? '[]') as string[]
+              setRecent(saved.filter((id) => id !== open && nodes().has(id) && !inTrash(id)))
+              setSearchOpen(true)
+              setDueOpen(false)
+              setCursor(0)
+            }}
             onChange={(e) => {
               setQuery(e.target.value)
               setCursor(0)
@@ -421,13 +435,13 @@ export function Tree({ open }: { open?: string }) {
             }}
             onKeyDown={onSearchKey}
           />
-          {query && (
-            <IconButton label="Clear search" className="absolute -right-2" onClick={() => setQuery('')}>
+          {searchOpen && (
+            <IconButton label="Clear search" className="absolute -right-2" onClick={closeSearch}>
               <CloseIcon />
             </IconButton>
           )}
         </div>
-        {query && (
+        {searchOpen && (
           <Popover
             side="bottom"
             open={filtersOpen}
@@ -459,6 +473,7 @@ export function Tree({ open }: { open?: string }) {
             className={`px-1 ${dueOpen ? 'text-accent-ink' : ''}`}
             onClick={() => {
               setQuery('')
+              setSearchOpen(false)
               setDueOpen(!dueOpen)
             }}
           >
@@ -472,11 +487,11 @@ export function Tree({ open }: { open?: string }) {
         </IconButton>
       </RootDropZone>
       <nav className="flex-1 overflow-x-hidden overflow-y-auto">
-        {query ? (
-          hits.length === 0 ? (
-            <p className="p-6 text-ink-muted">No matches.</p>
+        {searchOpen ? (
+          results.length === 0 ? (
+            <p className="p-6 text-ink-muted">{query ? 'No matches.' : 'No recent notes.'}</p>
           ) : (
-            <ul role="listbox" aria-label="Search results">
+            <ul role="listbox" aria-label={query ? 'Search results' : 'Recent'}>
               {results.map((result, i) => {
                 // The open note is filled like its row in the tree, and the arrow keys' row is outlined.
                 const active = selected === result.id
@@ -637,26 +652,6 @@ export function Tree({ open }: { open?: string }) {
           </>
         )}
       </nav>
-      {recentOpen && recent.length > 0 && (
-        <section data-section className="max-h-64 shrink-0 overflow-y-auto border-t-2 border-border">
-          <p data-section-label className="px-4 pt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Recent</p>
-          <ul aria-label="Recent">
-            {recent.map((id) => (
-              <li key={id}>
-                <button
-                  type="button"
-                  data-row
-                  className="relative flex w-full min-w-0 items-baseline gap-2 px-4 py-3 text-left hover:bg-bg"
-                  style={{ '--note': noteTheme(id).color, '--note-text': noteTheme(id).text } as React.CSSProperties}
-                  onClick={() => openNote(id)}
-                >
-                  <NoteTitle id={id} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {trashOpen && trash.length > 0 && (
         <section data-section className="max-h-64 shrink-0 overflow-y-auto border-t-2 border-border">
           <p data-section-label className="px-4 pt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Trash</p>
@@ -685,19 +680,6 @@ export function Tree({ open }: { open?: string }) {
       <footer className="flex items-center gap-1 border-t-2 border-border py-1.5 pl-4 pr-2 text-sm">
         <span className="flex-1 truncate">{s.me!.name}</span>
         <div data-tray className="contents">
-          {recent.length > 0 && (
-            <IconButton
-              label="Recent"
-              aria-expanded={recentOpen}
-              className={recentOpen ? 'text-accent-ink' : ''}
-              onClick={() => {
-                localStorage.setItem('recentOpen', String(!recentOpen))
-                setRecentOpen(!recentOpen)
-              }}
-            >
-              <ClockIcon />
-            </IconButton>
-          )}
           {trash.length > 0 && (
             <IconButton
               label={`Trash (${trash.length})`}

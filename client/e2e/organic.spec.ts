@@ -362,9 +362,9 @@ test("Recent, Trash and Due rows wear their own note color, not the open note's"
     )
   const own = (pairs: string[][]) => pairs.length > 0 && pairs.every(([note, stripe]) => note !== '' && note === stripe)
 
-  await page.getByRole('button', { name: 'Recent', exact: true }).click()
+  await page.getByPlaceholder('Search notes').focus()
   await expect.poll(async () => own(await colors('[aria-label="Recent"]'))).toBe(true)
-  await page.getByRole('button', { name: 'Recent', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear search' }).click()
   await page.getByRole('button', { name: /^Trash \(/ }).click()
   await expect.poll(async () => own(await colors('aside section:has([data-section-label])'))).toBe(true)
   await page.getByRole('button', { name: /^Trash \(/ }).click()

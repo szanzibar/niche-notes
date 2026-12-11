@@ -188,14 +188,14 @@ test('on a phone, back from a search result and clearing the search shows the la
   await page.getByRole('button', { name: 'Clear search' }).tap()
   await expect(row(page, 'Target')).toHaveAttribute('aria-current', 'page')
   await expect(row(page, 'Target')).toBeInViewport()
-  await expect(page.getByRole('list', { name: 'Recent' })).toHaveCount(0)
+  await expect(page.getByRole('listbox', { name: 'Recent' })).toHaveCount(0)
 
   // A desktop-width tree with no note open marks nothing.
   await page.setViewportSize({ width: 1200, height: 844 })
   await expect(page.locator('aside [aria-current="page"]')).toHaveCount(0)
 })
 
-test('on a phone, Recent under the list goes back to a note opened before, the last one first', async ({ browser }) => {
+test('on a phone, tapping search lists recent notes, the last one first', async ({ browser }) => {
   const page = await phone(browser, `alice-${uid()}`)
   for (const title of ['Groceries', 'Chores']) {
     await page.getByRole('button', { name: 'New note', exact: true }).click()
@@ -203,19 +203,19 @@ test('on a phone, Recent under the list goes back to a note opened before, the l
     await page.keyboard.type(title)
     await page.getByRole('button', { name: 'Back' }).click()
   }
-  const recent = page.getByRole('list', { name: 'Recent' }).getByRole('button')
+  const recent = page.getByRole('listbox', { name: 'Recent' }).getByRole('option')
   await expect(recent).toHaveCount(0)
-  await page.getByRole('button', { name: 'Recent', exact: true }).tap()
+  await page.getByPlaceholder('Search notes').tap()
   await expect(recent).toHaveText(['Chores', 'Groceries'])
 
   await recent.last().tap()
   await expect(page.getByPlaceholder('Title')).toHaveValue('Groceries')
   await page.getByRole('button', { name: 'Back' }).click()
-  await expect(recent).toHaveText(['Groceries', 'Chores'])
+  await expect(recent).toHaveText(['Chores', 'Groceries'])
 
-  // The list stays open on this device.
-  await page.reload()
-  await expect(recent).toHaveText(['Groceries', 'Chores'])
+  await page.getByRole('button', { name: 'Clear search' }).tap()
+  await expect(recent).toHaveCount(0)
+  await expect(row(page, 'Groceries')).toBeVisible()
 })
 
 test('on a phone, a tap on a link shows its box and a tap on the box opens the link', async ({ browser }) => {

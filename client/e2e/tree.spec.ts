@@ -452,7 +452,24 @@ test('a note opened from search or Recent unfolds the notes above it in the tree
   await row(page, 'Note 14').click()
   await page.getByRole('button', { name: 'Collapse' }).click()
   await page.locator('nav').evaluate((nav) => (nav.scrollTop = 0))
-  await page.getByRole('button', { name: 'Recent' }).click()
-  await page.getByRole('list', { name: 'Recent' }).getByRole('button', { name: /^Child/ }).click()
+  await page.getByPlaceholder('Search notes').focus()
+  await page.getByRole('listbox', { name: 'Recent' }).getByRole('option').filter({ hasText: 'Child' }).click()
+  await page.getByRole('button', { name: 'Clear search' }).click()
   await expect(row(page, 'Child')).toBeInViewport()
+})
+
+test('search ranks whole-word, word-start, inside-word and body matches in order, breaking ties by recency', async ({
+  browser,
+}) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  for (const title of ['Scar', 'Card game', 'Car wash', 'Car research']) await newNote(page, title)
+  await newNote(page, 'Errands', 'pick up the car')
+  await page.getByPlaceholder('Search notes').fill('car')
+  await expect(page.getByRole('option').locator('[data-name]')).toHaveText([
+    'Car research',
+    'Car wash',
+    'Card game',
+    'Scar',
+    'Errands',
+  ])
 })
