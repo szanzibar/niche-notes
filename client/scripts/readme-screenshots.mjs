@@ -4,6 +4,7 @@ import { createServer } from 'node:net'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
+import * as Y from 'yjs'
 
 const clientDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const out = resolve(process.argv[2] ?? resolve(clientDir, '../docs/screenshots'))
@@ -103,6 +104,27 @@ async function dragInto(p, title, target) {
   await p.mouse.move(to.x + to.width / 2 + 1, to.y + to.height / 2)
   await p.mouse.up()
   await p.waitForTimeout(200)
+}
+// Adds steps to the plant the way a device's ticks would, then reloads so open notes start the new life.
+let grown = 0
+async function grow(p, steps) {
+  const doc = new Y.Doc()
+  doc.getMap('settings').set(`plant:readme${++grown}`, { steps, tick: 0 })
+  await p.evaluate(
+    (update) =>
+      new Promise((done) => {
+        const user = JSON.parse(localStorage.getItem('session')).user.id
+        const db = indexedDB.open('niche-notes')
+        db.onsuccess = () => {
+          const tx = db.result.transaction('updates', 'readwrite')
+          tx.objectStore('updates').add({ doc: user, seq: null, update: new Uint8Array(update) })
+          tx.oncomplete = done
+        }
+      }),
+    [...Y.encodeStateAsUpdate(doc)],
+  )
+  await p.reload()
+  await p.getByPlaceholder('Search notes').waitFor()
 }
 const open = (p, title) => p.locator('aside').getByRole('button', { name: new RegExp(`^${title}(\\s|$)`) }).click()
 
@@ -230,11 +252,6 @@ async function run() {
   await shot(steven, 'due-and-groceries')
   await tool(steven, 'Due (3)').click()
 
-  await theme(steven, 'Organic')
-  await open(steven, 'Family todo')
-  await shot(steven, 'theme-organic')
-  await theme(steven, 'Confetti')
-
   await theme(steven, 'Retro 95')
   await open(steven, 'Floppy disks')
   await shot(steven, 'theme-retro')
@@ -314,6 +331,28 @@ async function run() {
   await say(steven, 'ddrescue --no-scrape /dev/fd0 disk01.img disk01.log')
   await body(steven).evaluate((el) => el.closest('main, div[class*=overflow]')?.scrollTo(0, 0))
   await shot(steven, 'notes-floppy')
+
+  await steven.setViewportSize({ width: 1120, height: 700 })
+  await theme(steven, 'Organic')
+  // Each species in its own life, at the step and on the note it looks best on.
+  let steps = 5 // from the three ticks above
+  for (const [life, name, step, title] of [
+    [0, 'pea', 75, 'Family todo'],
+    [1, 'redwood', 90, 'Personal todo'],
+    [2, 'glory', 75, 'Personal todo'],
+    [3, 'bamboo', 75, 'Evening routine'],
+    [4, 'pumpkin', 95, 'Evening routine'],
+    [5, 'hollyhock', 90, 'Family todo'],
+  ]) {
+    await grow(steven, life * 100 + step - steps)
+    steps = life * 100 + step
+    await phone.goto('/')
+    await phone.getByRole('button', { name: new RegExp(`^${title}`) }).click()
+    await phone.locator('.editor-body').waitFor()
+    await shot(phone, `organic-${name}`)
+  }
+  await open(steven, 'Family todo')
+  await shot(steven, 'theme-organic')
 }
 
 try {

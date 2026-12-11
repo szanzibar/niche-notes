@@ -48,9 +48,32 @@ Write tasks wherever they make sense — personal todos, shared family lists, gr
 Pick the vibe you like in Settings — it follows you to every device.
 
 #### Organic
-*Hand-drawn paper and a little plant that grows every time you tick off a task.*
+*Hand-drawn paper and a garden that grows every time you tick off a task.*
 
-![Organic theme](docs/screenshots/theme-organic.png)
+Each note with tasks gets a plant that lives in its own space, so it never touches your text. Ticking tasks grows it from a sprout through bloom to autumn seeds, then a new life starts with the next plant. Ticked boxes show the plant's season, and you can tap the plant to water it.
+
+![Organic theme with a hollyhock climbing beside the Family todo list](docs/screenshots/theme-organic.png)
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center"><img src="docs/screenshots/organic-pea.png" alt="Sweet pea vine along a coral note header" width="250" /><br /><sub><b>Sweet pea</b></sub></td>
+      <td align="center"><img src="docs/screenshots/organic-glory.png" alt="Morning glory vine along a blue note header" width="250" /><br /><sub><b>Morning glory</b></sub></td>
+      <td align="center"><img src="docs/screenshots/organic-pumpkin.png" alt="Pumpkin vine with ripe pumpkins along a purple note header" width="250" /><br /><sub><b>Pumpkin</b></sub></td>
+    </tr>
+    <tr>
+      <td colspan="3" align="center"><sub>Vines trail along the note's header, flowering in the note's own color.</sub></td>
+    </tr>
+    <tr>
+      <td align="center"><img src="docs/screenshots/organic-redwood.png" alt="Redwood growing up the right edge of a blue note" width="250" /><br /><sub><b>Redwood</b></sub></td>
+      <td align="center"><img src="docs/screenshots/organic-bamboo.png" alt="Bamboo growing up the right edge of a purple note" width="250" /><br /><sub><b>Bamboo</b></sub></td>
+      <td align="center"><img src="docs/screenshots/organic-hollyhock.png" alt="Hollyhock in full bloom up the right edge of a coral note" width="250" /><br /><sub><b>Hollyhock</b></sub></td>
+    </tr>
+    <tr>
+      <td colspan="3" align="center"><sub>Tall plants climb the note's right edge, beside the text instead of under it.</sub></td>
+    </tr>
+  </table>
+</div>
 
 #### Retro 95
 *Classic 90s desktop nostalgia, pixel icons and all.*
