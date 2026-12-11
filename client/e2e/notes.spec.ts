@@ -113,7 +113,10 @@ test('Recent leaves out the open note, so its top row goes back to the note befo
   await newNote(page, 'Groceries')
   await newNote(page, 'Chores')
   const box = page.getByPlaceholder('Search notes')
-  await box.focus()
+  const clock = page.getByRole('button', { name: 'Recent notes' })
+  await expect(clock).toBeVisible()
+  await clock.click()
+  await expect(clock).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Clear search' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Search filters' })).toBeVisible()
   const recent = page.getByRole('listbox', { name: 'Recent' }).getByRole('option')
@@ -123,6 +126,7 @@ test('Recent leaves out the open note, so its top row goes back to the note befo
   await expect(recent).toHaveText(['Groceries'])
 
   await page.getByRole('button', { name: 'Clear search' }).click()
+  await expect(clock).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
   await expect(recent).toHaveText(['Chores'])
   await page.keyboard.press('Enter')
@@ -298,6 +302,12 @@ test("beside the tree, the note's header and toolbar line up with the tree's hea
 }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Shopping', 'milk')
+  const iconSize = (label: string) =>
+    page.getByRole('button', { name: label, exact: true }).locator('svg').evaluate((svg) => {
+      const { width, height } = svg.getBoundingClientRect()
+      return [width, height]
+    })
+  expect(await iconSize('New note')).toEqual(await iconSize('Task list'))
   const edges = () =>
     page.evaluate(() => {
       const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()

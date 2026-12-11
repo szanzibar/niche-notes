@@ -52,6 +52,7 @@ import {
   CheckedIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  ClockIcon,
   CloseIcon,
   FilterIcon,
   MoreIcon,
@@ -69,6 +70,7 @@ import { noteTheme } from './themes'
 
 const ROOT = 'root'
 const INDENT = 16
+const ICON = 'h-5 w-5'
 const DUE_SECTIONS = ['Past due', 'Today', 'Tomorrow', 'Later']
 type Zone = 'before' | 'inside' | 'after'
 interface Hint {
@@ -410,7 +412,7 @@ export function Tree({ open }: { open?: string }) {
         </div>
       )}
       <RootDropZone active={hint?.id === ROOT}>
-        <div data-field className="relative flex min-w-0 flex-1 items-center">
+        <div data-field className="relative mr-2 flex min-w-0 flex-1 items-center">
           <KeyChip keys={`${MOD}K`} className="key-start" />
           <input
             type="search"
@@ -435,9 +437,17 @@ export function Tree({ open }: { open?: string }) {
             }}
             onKeyDown={onSearchKey}
           />
-          {searchOpen && (
+          {searchOpen ? (
             <IconButton label="Clear search" className="absolute -right-2" onClick={closeSearch}>
-              <CloseIcon />
+              <CloseIcon className={ICON} />
+            </IconButton>
+          ) : (
+            <IconButton
+              label="Recent notes"
+              className="absolute -right-2 text-ink-muted"
+              onClick={() => searchField.current?.focus()}
+            >
+              <ClockIcon className={ICON} />
             </IconButton>
           )}
         </div>
@@ -448,7 +458,7 @@ export function Tree({ open }: { open?: string }) {
             onOpenChange={setFiltersOpen}
             trigger={
               <IconButton label="Search filters" className={filtersOpen ? 'text-accent-ink' : ''}>
-                <FilterIcon />
+                <FilterIcon className={ICON} />
               </IconButton>
             }
           >
@@ -477,13 +487,13 @@ export function Tree({ open }: { open?: string }) {
               setDueOpen(!dueOpen)
             }}
           >
-            <CalendarIcon />
+            <CalendarIcon className={ICON} />
             {dueCount > 0 && <span className="font-bold">{dueCount}</span>}
           </IconButton>
         )}
         <OfflineIcon />
         <IconButton label="New note" keys={ctrlN ? `${MOD}N` : undefined} title={`New note (${MOD}N)`} onClick={newNote}>
-          <PlusIcon />
+          <PlusIcon className={ICON} />
         </IconButton>
       </RootDropZone>
       <nav className="flex-1 overflow-x-hidden overflow-y-auto">
@@ -687,7 +697,7 @@ export function Tree({ open }: { open?: string }) {
               className={`px-1 ${trashOpen ? 'text-accent-ink' : ''}`}
               onClick={() => setTrashOpen(!trashOpen)}
             >
-              <TrashIcon />
+              <TrashIcon className={ICON} />
               <span className="font-bold">{trash.length}</span>
             </IconButton>
           )}
@@ -755,7 +765,7 @@ function RootDropZone({ active, children }: { active: boolean; children: React.R
     <header
       ref={setNodeRef}
       data-drop-into={active || undefined}
-      className={`flex shrink-0 items-center gap-2 border-b-2 border-border px-4 py-2 ${active ? 'bg-accent text-on-accent' : ''}`}
+      className={`flex shrink-0 items-center border-b-2 border-border py-2 pl-4 pr-2 [&>button]:min-w-9 ${active ? 'bg-accent text-on-accent' : ''}`}
     >
       {children}
     </header>

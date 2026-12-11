@@ -418,6 +418,24 @@ test("the editor bar keeps no scrollbar under Organic's own scrollbars", async (
   expect(await page.locator('[data-tools]').evaluate((row) => getComputedStyle(row).scrollbarWidth)).toBe('none')
 })
 
+test('Organic draws a hand-drawn divider before every toolbar group after the first', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Bar', 'text')
+  await chooseTheme(page, 'Organic')
+  const dividers = await page.locator('[data-tools] > * + *').evaluateAll((groups) =>
+    groups.map((el) => {
+      const s = getComputedStyle(el, '::before')
+      const mask = s.maskImage !== 'none' ? s.maskImage : s.getPropertyValue('-webkit-mask-image')
+      return { mask: mask !== '' && mask !== 'none', height: parseFloat(s.height) }
+    }),
+  )
+  expect(dividers.length).toBeGreaterThan(0)
+  for (const d of dividers) {
+    expect(d.mask).toBe(true)
+    expect(d.height).toBeGreaterThan(0)
+  }
+})
+
 test('a code block has no box around each of its lines, and inline code keeps its box', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Snippets', 'x')

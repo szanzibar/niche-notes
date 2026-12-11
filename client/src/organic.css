@@ -199,7 +199,19 @@ html[data-look="organic"] :is([data-section], [data-toolbar], aside > footer):no
   -webkit-mask: var(--sk-hline) 0 0 / 100% 100% no-repeat;
 }
 html[data-look="organic"] [data-tools] { gap: 0.9rem; }
-html[data-look="organic"] [data-tools] > * + * { border-left: 0; padding-left: 0; }
+html[data-look="organic"] [data-tools] > * + * { position: relative; border-left: 0; padding-left: 0; }
+html[data-look="organic"] [data-tools] > * + *::before {
+  content: "";
+  position: absolute;
+  top: 15%;
+  left: calc(-0.45rem - 1.5px);
+  width: 3px;
+  height: 70%;
+  background: var(--ink);
+  mask: var(--sk-vline) 0 0 / 100% 100% no-repeat;
+  -webkit-mask: var(--sk-vline) 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
 html[data-look="organic"] [data-scroll] { border: 0; background: var(--bg); }
 html[data-look="organic"] [data-tool] { background: transparent; }
 html[data-look="organic"] :is([data-tool][aria-pressed="true"], aside > :is(header, footer) button:is([aria-pressed="true"], [aria-expanded="true"])) {

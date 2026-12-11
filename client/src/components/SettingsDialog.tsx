@@ -100,7 +100,7 @@ export function SettingsDialog({ onExportNote }: { onExportNote: () => void }) {
     <Dialog.Root onOpenChange={open}>
       <Dialog.Trigger asChild>
         <IconButton label="Settings">
-          <SettingsIcon />
+          <SettingsIcon className="h-5 w-5" />
         </IconButton>
       </Dialog.Trigger>
       <Dialog.Portal>
