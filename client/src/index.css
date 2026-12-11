@@ -3,6 +3,10 @@
 @import "@fontsource/space-grotesk/500.css";
 @import "@fontsource/space-grotesk/700.css";
 
+/* The Confetti look, the default: flat and bold, with 2px ink borders, square corners, Space Grotesk and the note's
+   color as solid fills. Nothing casts a shadow or is a gradient, glass or see-through, except the dimmer behind a
+   dialog. The tokens here are every look's, and Retro 95 and Organic restyle from their own sheets. */
+
 :root {
   color-scheme: light dark;
   /* The theme's color and the text on a fill of it. The app sets both from the theme. */
