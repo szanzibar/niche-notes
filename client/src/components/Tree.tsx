@@ -164,6 +164,7 @@ export function Tree({ open }: { open?: string }) {
   const trash = trashed()
   const [trashOpen, setTrashOpen] = useState(false)
   const opened = JSON.parse(localStorage.getItem('recent') ?? '[]') as string[]
+  const recent = opened.filter((id) => id !== open && nodes().has(id) && !inTrash(id))
   // A phone shows the tree with no note open, so the last note opened stands in as the selected one, to find it again.
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 767px)').matches)
   useEffect(() => {
@@ -174,14 +175,15 @@ export function Tree({ open }: { open?: string }) {
   }, [])
   const selected = open ?? (narrow && nodes().has(opened[0]) && !inTrash(opened[0]) ? opened[0] : undefined)
   const [searchOpen, setSearchOpen] = useState(false)
-  // Snapshotted when search opens, so opening a row doesn't reorder or drop it while search stays open.
-  const [recent, setRecent] = useState<string[]>([])
+  // Search ranks by the notes opened before it opened, so opening a result doesn't reorder the results.
+  const [ranking, setRanking] = useState<string[]>([])
   const [query, setQuery] = useState('')
-  // The row arrow keys and Enter act on. Opening a result moves it there too, so the arrows go on from the open note.
+  // The row arrow keys and Enter act on. Opening a search result moves it there, so the arrows go on from the open note.
+  // Opening a recent note moves it to the top row, the note just left.
   const [cursor, setCursor] = useState(0)
   const searchTrash = prefs.get('searchTrash') !== false
   const searchChecked = prefs.get('searchChecked') === true
-  const hits = search(query, { trash: searchTrash, checked: searchChecked, recent })
+  const hits = search(query, { trash: searchTrash, checked: searchChecked, recent: ranking })
   const matched = new Map(hits.map((hit) => [hit.id, hit.snippet]))
   // A result unfolds on its own, apart from the tree and from the same note listed elsewhere in the results.
   const [unfolded, setUnfolded] = useState(new Set<string>())
@@ -191,7 +193,7 @@ export function Tree({ open }: { open?: string }) {
       { id, depth, path: path + id },
       ...(unfolded.has(path + id) ? listed(children(id), depth + 1, `${path}${id}/`) : []),
     ])
-  const results = listed(query ? hits.map((hit) => hit.id) : recent.filter((id) => nodes().has(id)), 0, '')
+  const results = listed(query ? hits.map((hit) => hit.id) : recent, 0, '')
   // Every dated line that isn't assigned to someone else on its note, in a section for when it is due, under its
   // note. The note with the oldest line comes first. The count is what needs doing by today.
   const [dueOpen, setDueOpen] = useState(false)
@@ -376,8 +378,10 @@ export function Tree({ open }: { open?: string }) {
   const onSearchKey = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') setCursor(Math.min(cursor + 1, results.length - 1))
     else if (e.key === 'ArrowUp') setCursor(Math.max(cursor - 1, 0))
-    else if (e.key === 'Enter' && results[cursor]) openNote(results[cursor].id)
-    else if (e.key === 'Escape') closeSearch()
+    else if (e.key === 'Enter' && results[cursor]) {
+      setCursor(query ? cursor : 0)
+      openNote(results[cursor].id)
+    } else if (e.key === 'Escape') closeSearch()
     else return
     e.preventDefault()
   }
@@ -424,8 +428,7 @@ export function Tree({ open }: { open?: string }) {
             value={query}
             onFocus={() => {
               if (searchOpen) return
-              const saved = JSON.parse(localStorage.getItem('recent') ?? '[]') as string[]
-              setRecent(saved.filter((id) => id !== open && nodes().has(id) && !inTrash(id)))
+              setRanking(recent)
               setSearchOpen(true)
               setDueOpen(false)
               setCursor(0)
@@ -540,7 +543,7 @@ export function Tree({ open }: { open?: string }) {
                       aria-current={active ? 'page' : undefined}
                       className="flex min-w-0 flex-1 flex-col py-2 text-left"
                       onClick={() => {
-                        setCursor(i)
+                        setCursor(query ? i : 0)
                         openNote(result.id)
                       }}
                     >

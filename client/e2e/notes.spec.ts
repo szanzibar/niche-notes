@@ -108,7 +108,9 @@ test('a note opened while another is open takes its place, so back returns to th
   await expect(page.getByPlaceholder('Title')).toHaveCount(0)
 })
 
-test('Recent leaves out the open note, so its top row goes back to the note before', async ({ browser }) => {
+test('Recent leaves out the open note and updates while search stays open, so its top row goes back to the note before', async ({
+  browser,
+}) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Groceries')
   await newNote(page, 'Chores')
@@ -123,14 +125,17 @@ test('Recent leaves out the open note, so its top row goes back to the note befo
   await expect(recent).toHaveText(['Groceries'])
   await recent.first().click()
   await expect(page.getByPlaceholder('Title')).toHaveValue('Groceries')
+  await expect(recent).toHaveText(['Chores'])
+  await recent.first().click()
+  await expect(page.getByPlaceholder('Title')).toHaveValue('Chores')
   await expect(recent).toHaveText(['Groceries'])
 
   await page.getByRole('button', { name: 'Clear search' }).click()
   await expect(clock).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
-  await expect(recent).toHaveText(['Chores'])
+  await expect(recent).toHaveText(['Groceries'])
   await page.keyboard.press('Enter')
-  await expect(page.getByPlaceholder('Title')).toHaveValue('Chores')
+  await expect(page.getByPlaceholder('Title')).toHaveValue('Groceries')
 
   await box.focus()
   await box.press('Escape')

@@ -211,7 +211,7 @@ test('on a phone, tapping search lists recent notes, the last one first', async 
   await recent.last().tap()
   await expect(page.getByPlaceholder('Title')).toHaveValue('Groceries')
   await page.getByRole('button', { name: 'Back' }).click()
-  await expect(recent).toHaveText(['Chores', 'Groceries'])
+  await expect(recent).toHaveText(['Groceries', 'Chores'])
 
   await page.getByRole('button', { name: 'Clear search' }).tap()
   await expect(recent).toHaveCount(0)
