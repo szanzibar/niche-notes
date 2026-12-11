@@ -31,14 +31,14 @@ Other Claude sessions share this checkout. Before a multi-file change, check `Li
 
 Elixir and Phoenix on SQLite in `server/`, React with TipTap and Y.js in `client/`. Versions live in `mise.toml`, `server/mix.exs` and `client/package.json`.
 
-- `tauri/`: the apps for Android, macOS, Windows and Linux, a Tauri window on the server's app. On a desktop it stays in the tray. Its Rust holds only what the web cannot do there: the login hand-off from the default browser, alerts over the socket, since its webviews have no Web Push, the self-update (ADR 002 and 006 amendments) and the Mac's permission for `window.print()`. The Android app's Kotlin and Java in `tauri/gen/android` hold its widgets, its Firebase alerts, the keyboard a widget raises, its self-update and its print dialog. The page never calls the shell. Only `tauri/build.sh` builds the real app. Every other build is `Niche Notes Dev` on the dev server with its own identifier, so it runs beside the installed app and never takes its links or touches what it stored. Browsers still install the PWA.
+- `tauri/`: the apps for Android, macOS, Windows and Linux, a Tauri window on the server's app. On a desktop it stays in the tray. Its Rust holds only what the web cannot do there: the login hand-off from the default browser, alerts over the socket, since its webviews have no Web Push, the self-update (ADR 002 and 006 amendments) and the Mac's permission for `window.print()`. The Android app's Kotlin and Java in `tauri/gen/android` hold its widgets, its Firebase alerts, the keyboard a widget raises, its self-update and its print dialog. The page never calls the shell. Only `tauri/build.sh` and `tauri/android.sh` without `--dev` build the real app. Every other build is `Niche Notes Dev` on the dev server with its own identifier, so it runs beside the installed app and never takes its links or touches what it stored. Browsers still install the PWA.
 - Deployment: a push to `main` publishes `ghcr.io/szanzibar/niche-notes:latest` from GitHub Actions, and the APK and the desktop app when `tauri/` changed; the server runs it with `docker-compose.yml`, an `.env` and a `data/` directory for the SQLite file. Phoenix serves the built client from `server/priv/static`.
 
 ## Commands
 
 ```bash
 ./dev.sh                     # migrate, Phoenix on :4100, Vite on :5173, the desktop app built and opened on Vite's page
-cd server && mix test        # also mix compile --warnings-as-errors, mix format
+cd server && mix test        # then run mix compile --warnings-as-errors and mix format too
 cd client && npm run build   # tsc then vite, writes to server/priv/static
 cd client && npm run e2e     # Playwright against its own Phoenix on a free port, serving a production build of the client that it rebuilds when the source changes
 cd client && npm run e2e:app # the same Phoenix with the desktop app over WebDriver, in Docker
