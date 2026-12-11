@@ -123,6 +123,7 @@ html[data-look="organic"] [data-overlay] { background: light-dark(rgb(39 35 31 /
 html[data-look="organic"] [data-field] { border: 0; background: transparent; padding-inline: 0.75rem; }
 html[data-look="organic"] [data-field]:focus-within { --sk-ink-color: var(--accent-ink); }
 html[data-look="organic"] input[data-field] { min-width: 8.5rem; color: var(--ink); }
+html[data-look="organic"] aside > header [data-field] { align-self: stretch; }
 
 html[data-look="organic"] :is(aside > header, aside > footer, [data-toolbar], .note-header) { border: 0; }
 html[data-look="organic"] aside { border: 0; background: transparent; }
@@ -249,10 +250,10 @@ html[data-look="organic"] .note-header:has(> .vine-band) :is(input, [data-title]
 html[data-look="organic"] .vine-band {
   position: absolute;
   left: 0;
-  bottom: calc(-0.5rem - 2px);
+  bottom: calc(-0.75rem - 2px);
   z-index: 1;
   width: 100%;
-  height: 4rem;
+  height: 4.5rem;
   pointer-events: none;
 }
 html[data-look="organic"] [data-tall] {
@@ -300,8 +301,8 @@ html[data-look="organic"] .plant-rain {
 }
 html[data-look="organic"] .note-header > .plant-water > .plant-rain {
   top: auto;
-  bottom: calc(-0.5rem - 2px);
-  height: 4rem;
+  bottom: calc(-0.75rem - 2px);
+  height: 4.5rem;
 }
 /* Two layers with different tiles and speeds, so the drops don't read as a grid. */
 html[data-look="organic"] .plant-rain::before, html[data-look="organic"] .plant-rain::after {

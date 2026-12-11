@@ -1045,16 +1045,17 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal) {
 export function vineSvg(species: Species, step: number, width: number, reach: [number, number], seed: string, color: string): string {
   const st = clamp(step, 0, 99)
   const pal = palOf(color)
-  const L = width / 1.25
-  const r: [number, number] = [reach[0] / 1.25, reach[1] / 1.25]
+  const s = 1.35
+  const L = width / s
+  const r: [number, number] = [reach[0] / s, reach[1] / s]
   const body =
     species === 'glory'
       ? morningGlory(L, st, r, seed, pal)
       : species === 'pumpkin'
         ? pumpkin(L, st, r, seed, pal)
         : sweetPea(L, st, r, seed, pal)
-  // 8px under the soil line, so hanging leaves can poke over the editor's top.
-  return wrapSvg(width, 64, `<g transform="translate(0 56) scale(1.25) translate(0 -30.5)">${body}</g>`)
+  // 12px under the soil line, so hanging leaves can poke over the editor's top.
+  return wrapSvg(width, 72, `<g transform="translate(0 60) scale(${s}) translate(0 -30.5)">${body}</g>`)
 }
 
 export function tallSvg(species: Species, step: number, width: number, height: number, seed: string, color: string): string {

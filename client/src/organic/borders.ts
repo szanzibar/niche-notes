@@ -133,8 +133,8 @@ const SHAPES = {
 export function drawBorders() {
   const resize = new ResizeObserver((entries) => entries.forEach((entry) => draw(entry.target as HTMLElement)))
   const watch = (root: Element) => {
-    if (root.matches(SELECTOR)) resize.observe(root)
-    root.querySelectorAll(SELECTOR).forEach((el) => resize.observe(el))
+    if (root.matches(SELECTOR)) resize.observe(root, { box: 'border-box' })
+    root.querySelectorAll(SELECTOR).forEach((el) => resize.observe(el, { box: 'border-box' }))
   }
   const redraw = () => {
     document.querySelectorAll<HTMLElement>('[data-sk]').forEach(draw)
