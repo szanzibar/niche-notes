@@ -87,7 +87,7 @@ test('the open note is the highlighted result, and the arrow keys go on from it'
   for (const title of ['Apples', 'Apricots', 'Avocados']) await newNote(page, title)
   const box = page.getByPlaceholder('Search notes')
   const option = (title: string) => page.getByRole('option').filter({ hasText: title })
-  const open = page.locator('aside [aria-current="page"]')
+  const open = page.getByRole('listbox').locator('[aria-current="page"]')
   const cursor = page.getByRole('option', { selected: true })
 
   await box.fill('a')

@@ -13,7 +13,7 @@ import {
   type DragStartEvent,
   type Modifier,
 } from '@dnd-kit/core'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { Activity, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
@@ -656,14 +656,14 @@ export function Tree({ open }: { open?: string }) {
                 ),
             )
           )
-        ) : (
-          <>
-            {roots.length === 0 && <p className="p-6 text-ink-muted">No notes yet.</p>}
-            {roots.map((id) => (
-              <Row key={id} id={id} depth={0} selected={selected} picked={picked} onPick={pick} mark={mark} />
-            ))}
-          </>
-        )}
+        ) : null}
+        {/* Hidden rather than gone while search or Due shows, so coming back doesn't build every row again. */}
+        <Activity mode={searchOpen || dueOpen ? 'hidden' : 'visible'}>
+          {roots.length === 0 && <p className="p-6 text-ink-muted">No notes yet.</p>}
+          {roots.map((id) => (
+            <Row key={id} id={id} depth={0} selected={selected} picked={picked} onPick={pick} mark={mark} />
+          ))}
+        </Activity>
       </nav>
       {trashOpen && trash.length > 0 && (
         <section data-section className="max-h-64 shrink-0 overflow-y-auto border-t-2 border-border">

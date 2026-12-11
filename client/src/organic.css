@@ -124,6 +124,7 @@ html[data-look="organic"] [data-field] { border: 0; background: transparent; pad
 html[data-look="organic"] [data-field]:focus-within { --sk-ink-color: var(--accent-ink); }
 html[data-look="organic"] input[data-field] { min-width: 8.5rem; color: var(--ink); }
 html[data-look="organic"] aside > header [data-field] { align-self: stretch; }
+html[data-look="organic"] aside > header [data-field] > button { right: 0.25rem; }
 
 html[data-look="organic"] :is(aside > header, aside > footer, [data-toolbar], .note-header) { border: 0; }
 html[data-look="organic"] aside { border: 0; background: transparent; }

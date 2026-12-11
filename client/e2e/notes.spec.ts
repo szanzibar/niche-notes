@@ -132,6 +132,7 @@ test('Recent leaves out the open note and updates while search stays open, so it
 
   await page.getByRole('button', { name: 'Clear search' }).click()
   await expect(clock).toBeVisible()
+  await row(page, 'Groceries').evaluate((el) => el.setAttribute('data-kept', ''))
   await page.keyboard.press('ControlOrMeta+k')
   await expect(recent).toHaveText(['Groceries'])
   await page.keyboard.press('Enter')
@@ -141,7 +142,8 @@ test('Recent leaves out the open note and updates while search stays open, so it
   await box.press('Escape')
   await expect(page.getByRole('listbox', { name: 'Recent' })).toHaveCount(0)
   await expect(box).not.toBeFocused()
-  await expect(row(page, 'Groceries')).toBeVisible()
+  // The tree waits behind search instead of being built again, so leaving search is quick.
+  await expect(row(page, 'Groceries')).toHaveAttribute('data-kept')
 })
 
 test('deleting a note with notes under it asks whether they go too, and notes deleted together come back together', async ({
