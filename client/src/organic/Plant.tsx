@@ -6,8 +6,8 @@ import { useY } from '../sync/hooks'
 import { store } from '../sync/store'
 import { settings } from '../sync/tree'
 import { plantSteps, STEPS_A_LIFE, waterPlant } from './plant-steps'
-import type { Point } from './noise'
-import { moonPhase, seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg } from './plants'
+import { hashStr, rng, type Point } from './noise'
+import { moonPhase, seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg, type Perch } from './plants'
 
 const dataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`
 const share = (n: number) => `${(n * 100).toFixed(1)}%`
@@ -134,6 +134,63 @@ function Moon() {
   )
 }
 
+function Ladybug({ leaves, seed, allDone, style }: { leaves: Perch[]; seed: string; allDone: boolean; style?: CSSProperties }) {
+  const [phase, setPhase] = useState<'gone' | 'arrive' | 'sit' | 'leave'>(allDone ? 'sit' : 'gone')
+  const [seen, setSeen] = useState(allDone)
+  if (allDone !== seen) {
+    setSeen(allDone)
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    setPhase(allDone ? (reduced ? 'sit' : 'arrive') : reduced ? 'gone' : 'leave')
+  }
+  if (phase === 'gone') return null
+
+  const spot = leaves[Math.floor(rng(hashStr(`${seed}:ladybug`))() * leaves.length)]
+  // Approach from the plant's open side so the landing arc stays inside the margin.
+  const side = spot.x > 0.5 ? -1 : 1
+  const at = {
+    '--x': share(spot.x),
+    '--y': share(spot.y),
+    '--deg': `${Math.round(spot.deg + 90)}deg`,
+    '--fly-x': `${side * 16}px`,
+    '--bank': `${side * 24}deg`,
+  } as CSSProperties
+
+  return (
+    <span className="plant-bugs" aria-hidden style={style}>
+      <span
+        className={`plant-ladybug${phase === 'arrive' ? ' arriving' : phase === 'leave' ? ' leaving' : ''}`}
+        style={at}
+        onAnimationEnd={(e) => {
+          if (e.target !== e.currentTarget) return
+          if (phase === 'arrive') setPhase('sit')
+          else if (phase === 'leave') setPhase('gone')
+        }}
+      >
+        <svg viewBox="0 0 32 32">
+          <path className="rim" d="M10.6 12.6C10.9 7.8 21.1 7.8 21.4 12.6C23 14.2 23.7 16.5 23.7 19C23.7 23.1 20.5 25.9 16 26C11.5 25.9 8.3 23.1 8.3 19C8.3 16.5 9 14.2 10.6 12.6Z" />
+          <ellipse cx="16" cy="18.8" rx="6" ry="6.2" />
+          <g className="wing-l">
+            <path className="shell" d="M16 12.2C11 12.2 8.3 15 8.3 19C8.3 23.1 11.5 25.9 16 26Z" />
+            <circle cx="11.3" cy="15.8" r="1.25" />
+            <circle cx="13.2" cy="19.6" r="1.25" />
+            <circle cx="11.6" cy="22.8" r="1.15" />
+          </g>
+          <g className="wing-r">
+            <path className="shell" d="M16 12.2C21 12.2 23.7 15 23.7 19C23.7 23.1 20.5 25.9 16 26Z" />
+            <circle cx="20.7" cy="15.8" r="1.25" />
+            <circle cx="18.8" cy="19.6" r="1.25" />
+            <circle cx="20.4" cy="22.8" r="1.15" />
+          </g>
+          <circle cx="16" cy="13.9" r="1.25" />
+          <path className="head" d="M10.6 12.6C10.9 7.8 21.1 7.8 21.4 12.6Q16 13.7 10.6 12.6Z" />
+          <circle className="dot" cx="13.3" cy="10.3" r="1.25" />
+          <circle className="dot" cx="18.7" cy="10.3" r="1.25" />
+        </svg>
+      </span>
+    </span>
+  )
+}
+
 function Water({ growth }: { growth?: { id: number; n: number } }) {
   const ref = useRef<HTMLButtonElement>(null)
   const [rain, setRain] = useState(0)
@@ -217,6 +274,7 @@ function Water({ growth }: { growth?: { id: number; n: number } }) {
 interface Props {
   id: string
   hadTasks: boolean
+  allDone: boolean
 }
 
 function usePlant({ id, hadTasks }: Props) {
@@ -275,8 +333,8 @@ export function VineBand(props: Props) {
   const drawn = useMemo(
     () => {
       if (!visible || !box || box.w <= 0) return undefined
-      const { svg, blooms, stem } = vineSvg(species, step, box.w, [box.r0, box.r1], seed, color)
-      return { src: dataUri(svg), blooms, stem, w: box.w, h: 72 }
+      const { svg, blooms, stem, leaves } = vineSvg(species, step, box.w, [box.r0, box.r1], seed, color)
+      return { src: dataUri(svg), blooms, stem, leaves, w: box.w, h: 72 }
     },
     [visible, species, step, box, seed, color],
   )
@@ -296,13 +354,14 @@ export function VineBand(props: Props) {
       />
       {drawn && season !== 'sprout' && <Snail stem={drawn.stem} w={drawn.w} h={drawn.h} />}
       {drawn && <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} />}
+      {drawn && <Ladybug leaves={drawn.leaves} seed={seed} allDone={props.allDone} />}
       <Water growth={growth} />
     </>
   )
 }
 
-export function Planted({ id, hadTasks, children }: Props & { children: ReactNode }) {
-  const { show, species, step, season, growth, glow, seed, color } = usePlant({ id, hadTasks })
+export function Planted({ id, hadTasks, allDone, children }: Props & { children: ReactNode }) {
+  const { show, species, step, season, growth, glow, seed, color } = usePlant({ id, hadTasks, allDone })
   const tall = show && !VINES.has(species)
   const boxRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ w: number; h: number }>()
@@ -343,8 +402,8 @@ export function Planted({ id, hadTasks, children }: Props & { children: ReactNod
   const drawn = useMemo(
     () => {
       if (!tall || !size) return undefined
-      const { svg, blooms, stem } = tallSvg(species, step, size.w, size.h, seed, color)
-      return { src: dataUri(svg), blooms, stem }
+      const { svg, blooms, stem, leaves } = tallSvg(species, step, size.w, size.h, seed, color)
+      return { src: dataUri(svg), blooms, stem, leaves }
     },
     [tall, species, step, size, seed, color],
   )
@@ -366,6 +425,7 @@ export function Planted({ id, hadTasks, children }: Props & { children: ReactNod
               />
               {season !== 'sprout' && <Snail stem={drawn.stem} w={size.w} h={size.h} style={{ width: size.w, height: size.h }} />}
               <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} style={{ width: size.w, height: size.h }} />
+              <Ladybug leaves={drawn.leaves} seed={seed} allDone={allDone} style={{ width: size.w, height: size.h }} />
             </>
           )}
         </div>

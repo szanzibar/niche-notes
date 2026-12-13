@@ -199,15 +199,22 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
   const clearingRef = useRef(false)
   const hidingChecked = () => !clearingRef.current && (meta.get('hideChecked') === true || meta.get('deleteChecked') === true)
   const [history, setHistory] = useState(false)
-  // Once a note has had a task its plant stays until the note closes.
+  // Once a note has had a task its plant stays until the note closes; allDone tracks a finished list.
   const [hadTasks, setHadTasks] = useState(() => doc.getXmlFragment('content').querySelector('taskItem') != null)
+  const [allDone, setAllDone] = useState(() => {
+    const items = doc.getXmlFragment('content').querySelectorAll('taskItem') as Y.XmlElement[]
+    return items.length > 0 && items.every((item) => Boolean(item.getAttribute('checked')))
+  })
   useEffect(() => {
-    if (hadTasks) return
     const content = doc.getXmlFragment('content')
-    const seen = () => content.querySelector('taskItem') && setHadTasks(true)
-    content.observeDeep(seen)
-    return () => content.unobserveDeep(seen)
-  }, [doc, hadTasks])
+    const check = () => {
+      const items = content.querySelectorAll('taskItem') as Y.XmlElement[]
+      if (items.length > 0) setHadTasks(true)
+      setAllDone(items.length > 0 && items.every((item) => Boolean(item.getAttribute('checked'))))
+    }
+    content.observeDeep(check)
+    return () => content.unobserveDeep(check)
+  }, [doc])
 
   const editor = useEditor(
     {
@@ -621,9 +628,9 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
             {menu}
           </>
         )}
-        <VineBand id={id} hadTasks={hadTasks} />
+        <VineBand id={id} hadTasks={hadTasks} allDone={allDone} />
       </header>
-      <Planted id={id} hadTasks={hadTasks}>
+      <Planted id={id} hadTasks={hadTasks} allDone={allDone}>
         <EditorContent
           editor={editor}
           className="relative flex-1 overflow-y-auto bg-surface"

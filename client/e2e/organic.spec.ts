@@ -441,6 +441,34 @@ test("the bottom bar's twig matches across days of one month and changes between
   expect(jul).not.toBe(janEarly)
 })
 
+test('ticking the last task brings a ladybug onto the plant, and Uncheck all sends it away', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Packing', ['Passport', 'Charger'])
+  await setSteps(page, 560)
+  const boxes = page.locator('.editor-body [role=checkbox]')
+  const bug = page.locator('.plant-ladybug')
+
+  await boxes.nth(0).click()
+  await expect(bug).toHaveCount(0)
+
+  await boxes.nth(1).click()
+  await expect(bug).toHaveCount(1)
+  await expect(bug).not.toHaveClass(/arriving/)
+  const column = (await page.locator('.plant-box').boundingBox())!
+  const box = (await bug.boundingBox())!
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  expect(x).toBeGreaterThan(column.x)
+  expect(x).toBeLessThan(column.x + column.width)
+  expect(y).toBeGreaterThan(column.y)
+  expect(y).toBeLessThan(column.y + column.height)
+  expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('button')?.ariaLabel, [x, y])).toBe('Water the plant')
+
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'Uncheck all' }).click()
+  await expect(bug).toHaveCount(0)
+})
+
 test('a checked box in a planted note draws its season tick from a data URI with no mask', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')

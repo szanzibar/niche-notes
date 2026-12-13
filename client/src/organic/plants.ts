@@ -235,7 +235,17 @@ function grownStem(pts: Point[], step: number, a0: number, a14: number) {
 // opens a few steps after its buds form. p is the node's place along the full vine, 0 to 1.
 const opensAt = (p: number) => Math.max(38 + 34 * p, 17 + 66 * p)
 
-function sweetPea(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[], stem: Point[]) {
+// A leaf perch on a plant, with the direction from base to tip in degrees.
+export interface Perch extends Point {
+  deg: number
+}
+
+const leafSpot = (x: number, y: number, len: number, deg: number, sc: number): Perch => {
+  const rad = (deg * Math.PI) / 180
+  return { x: x + Math.cos(rad) * len * 0.5 * sc, y: y + Math.sin(rad) * len * 0.5 * sc, deg }
+}
+
+function sweetPea(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[], stem: Point[], leaves: Perch[]) {
   const r = rng(hashStr(`${seed}:pea:fields`))
   const gap = wave(r, 60)
   const bloom = wave(r, 90)
@@ -298,8 +308,14 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
     const sc = (0.75 + 0.45 * size(x)) * (0.5 + 0.5 * Math.min(1, (end - x) / 26)) * grow
     const f1 = autFade(step, i * 2, rAut1)
     const f2a = autFade(step, i * 2 + 1, rAut2)
-    out += leaf('oval', 7.5, 2.7, x, y, -125 + (rAng1 - 0.5) * 40, mixHex(choose(rCol1, autCols), f1, choose(rCol1, GREENS)), pal.note, lr, sc)
-    if (rHas2 < 0.75) out += leaf('oval', 7.5, 2.7, x, y, 30 + (rAng2 - 0.5) * 40, mixHex(choose(rCol2, autCols), f2a, choose(rCol2, GREENS)), pal.note, lr, sc)
+    const deg1 = -125 + (rAng1 - 0.5) * 40
+    const deg2 = 30 + (rAng2 - 0.5) * 40
+    out += leaf('oval', 7.5, 2.7, x, y, deg1, mixHex(choose(rCol1, autCols), f1, choose(rCol1, GREENS)), pal.note, lr, sc)
+    if (sc >= 0.45) leaves.push(leafSpot(x, y, 7.5, deg1, sc))
+    if (rHas2 < 0.75) {
+      out += leaf('oval', 7.5, 2.7, x, y, deg2, mixHex(choose(rCol2, autCols), f2a, choose(rCol2, GREENS)), pal.note, lr, sc)
+      if (sc >= 0.45) leaves.push(leafSpot(x, y, 7.5, deg2, sc))
+    }
     if (f1 < 1 && rTend < 0.4) out += tendril(x + 1, y - 1.5, rTendDir < 0.5 ? 1 : -1, (0.55 + 0.35 * rTendSc) * grow)
 
     const b = bloom(x)
@@ -432,10 +448,11 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
   fl +=
     leaf('oval', 5, 2, end, tip.y, tipDeg, mixHex('#c8b04a', clamp01((step - 84) / 4), '#72b84f'), pal.note, rng(hashStr(`${seed}:pea:tip`)), 0.9 * young) +
     (step > 4 ? tendril(end, tip.y - 1, 1, 0.7 * clamp01((step - 4) / 10)) : '')
+  if (!leaves.length) leaves.push(leafSpot(9.7, 26, 6.5, -35, young))
   return out + fl
 }
 
-function morningGlory(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[], stem: Point[]) {
+function morningGlory(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[], stem: Point[], leaves: Perch[]) {
   const r = rng(hashStr(`${seed}:glory:fields`))
   const sway = wave(r, 80)
   const gap = wave(r, 55)
@@ -506,13 +523,19 @@ function morningGlory(L: number, step: number, reach: [number, number], seed: st
     const sc = (0.7 + 0.45 * size(x + 40)) * (0.5 + 0.5 * Math.min(1, (end - x) / 24))
     const tipY = up ? cy - 5 - rTip * 2 : cy + 5.5 + rTip * 2
     const fa = autFade(step, i, rAut)
+    const g = clamp01((end - x - 2) / 8)
+    const deg = up ? -90 + (rAng - 0.5) * 60 : 90 + (rAng - 0.5) * 60
     out += scaledAt(
       x,
       y,
-      clamp01((end - x - 2) / 8),
+      g,
       `<path d="M${fx1(x)} ${fx1(y)}L${fx1(x + 1)} ${fx1(tipY)}" fill="none" stroke="${stemC}" stroke-width=".9"/>` +
-        leaf('heart', 10, 5, x + 1, tipY, up ? -90 + (rAng - 0.5) * 60 : 90 + (rAng - 0.5) * 60, mixHex(choose(rCol, autCols), fa, choose(rCol, GREENS)), pal.note, lr, sc),
+        leaf('heart', 10, 5, x + 1, tipY, deg, mixHex(choose(rCol, autCols), fa, choose(rCol, GREENS)), pal.note, lr, sc),
     )
+    if (g >= 0.7) {
+      const p = leafSpot(x + 1, tipY, 10, deg, sc)
+      leaves.push({ x: x + (p.x - x) * g, y: y + (p.y - y) * g, deg })
+    }
 
     const grow = clamp01((end - x - 8) / 10)
     const budAt = (bx: number, by: number, deg: number) =>
@@ -570,10 +593,11 @@ function morningGlory(L: number, step: number, reach: [number, number], seed: st
   const prev = pts[pts.length - 2]
   const tipDeg = (Math.atan2(tip.y - prev.y, tip.x - prev.x) * 180) / Math.PI - 40
   fl += leaf('heart', 10, 5, tip.x, tip.y, tipDeg, mixHex('#e9b83a', clamp01((step - 84) / 4), '#72b84f'), pal.note, rng(hashStr(`${seed}:glory:tip`)), 0.45)
+  if (!leaves.length) leaves.push(leafSpot(tip.x, tip.y, 10, tipDeg, 0.45))
   return out + fl
 }
 
-function pumpkin(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[], stem: Point[]) {
+function pumpkin(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[], stem: Point[], leaves: Perch[]) {
   const r = rng(hashStr(`${seed}:pumpkin:fields`))
   const gap = wave(r, 70)
   const bloom = wave(r, 90)
@@ -642,14 +666,20 @@ function pumpkin(L: number, step: number, reach: [number, number], seed: string,
     const tx = x + (rTx - 0.5) * 5
     const fa = autFade(step, i, rAut)
     const tilt = 25 + rTilt * 40 + fa * (25 + rTilt * 10)
+    const g = clamp01((end - x - 2) / 8)
+    const deg = (rSide < 0.5 ? -1 : 1) * tilt - 90
     out += scaledAt(
       x,
       y,
-      clamp01((end - x - 2) / 8),
+      g,
       `<path d="M${fx1(x)} ${fx1(y)}Q${fx1(x + 1)} ${fx1((y + ty) / 2)} ${fx1(tx)} ${fx1(ty)}" fill="none" stroke="${INK}" stroke-width="2.2"/><path d="M${fx1(x)} ${fx1(y)}Q${fx1(x + 1)} ${fx1((y + ty) / 2)} ${fx1(tx)} ${fx1(ty)}" fill="none" stroke="${stemC}" stroke-width="1.1"/>` +
-        leaf('heart', 12.5, 7, tx, ty + 1, (rSide < 0.5 ? -1 : 1) * tilt - 90, mixHex(choose(rCol, autCols), fa, choose(rCol, GREENS)), pal.note, lr, sc) +
+        leaf('heart', 12.5, 7, tx, ty + 1, deg, mixHex(choose(rCol, autCols), fa, choose(rCol, GREENS)), pal.note, lr, sc) +
         (fa < 1 && rTend < 0.4 ? tendril(x + 3, y - 1, rTendDir < 0.5 ? 1 : -1, 0.65 + 0.3 * rTendSc) : ''),
     )
+    if (g >= 0.7) {
+      const p = leafSpot(tx, ty + 1, 12.5, deg, sc)
+      leaves.push({ x: x + (p.x - x) * g, y: y + (p.y - y) * g, deg })
+    }
 
     const b = bloom(x)
     if (rFl < 0.25 + 0.65 * b * b && x < Math.min(end, bloomEnd) - 8) {
@@ -673,6 +703,7 @@ function pumpkin(L: number, step: number, reach: [number, number], seed: string,
     }
     x += 10.5 + 13 * gap(x) * (0.6 + 0.8 * rGap)
   }
+  if (!leaves.length) leaves.push(leafSpot(9.4, sy, 8, -35, young))
   return out + front
 }
 
@@ -681,7 +712,7 @@ const mound = (W: number, H: number, s: number) =>
 
 // Turns a hanging leaf inward or steeper so its full-grown body stays in [4, W - 2] and tip in [minX, W - 2]; sc grows
 // it in place without turning it.
-function hangLeaf(W: number, kind: LeafKind, len: number, wid: number, x: number, y: number, deg: number, color: string, note: string, r: Rng, minX = 2, sc = 1) {
+function hangLeaf(W: number, kind: LeafKind, len: number, wid: number, x: number, y: number, deg: number, color: string, note: string, r: Rng, minX = 2, sc = 1, leaves?: Perch[]) {
   const fits = (a: number) => {
     const rad = (a * Math.PI) / 180
     const tip = x + Math.cos(rad) * len
@@ -703,10 +734,14 @@ function hangLeaf(W: number, kind: LeafKind, len: number, wid: number, x: number
       a = (Math.atan2(sy * rem, cDx) * 180) / Math.PI
     }
   }
+  if (leaves && sc >= 0.45) {
+    const p = leafSpot(x, y, len, a, sc)
+    if (p.x >= 7 && p.x <= W - 7) leaves.push(p)
+  }
   return leaf(kind, len, wid, x, y, a, color, note, r, sc)
 }
 
-function redwood(W: number, H: number, step: number, seed: string, pal: Pal, stem: Point[]) {
+function redwood(W: number, H: number, step: number, seed: string, pal: Pal, stem: Point[], leaves: Perch[]) {
   const s = W / 42
   const base = H - 4 * s
   const cx = W / 2 + 1
@@ -784,6 +819,12 @@ function redwood(W: number, H: number, step: number, seed: string, pal: Pal, ste
       )
       if (side === (i % 2 ? 1 : -1)) back += g
       else front += g
+      if (size >= 0.55 && !(i === owlI && side === -1 && step >= 80))
+        leaves.push({
+          x: cx + side * hw * 0.5 * size,
+          y: y + droop * 0.25 * size,
+          deg: (Math.atan2(droop, side * hw) * 180) / Math.PI,
+        })
       const cone = clamp01((step - autStep(rCone) + 1) / 3)
       if (i % 4 === 2 && side === (i % 8 === 2 ? -1 : 1) && cone > 0) {
         const coneX = clamp(x2, 4 + 1.8 * s, W - 2 - 1.8 * s)
@@ -800,6 +841,7 @@ function redwood(W: number, H: number, step: number, seed: string, pal: Pal, ste
       owl = `<g transform="translate(${fx1(cx - hw * 0.6)} ${fx1(y - 1.1 * s + droop / 8 - 4.4 * s)}) scale(${f2(s)})"><ellipse rx="3.8" ry="4.8" fill="#9a7650" stroke="${INK}" stroke-width=".7"/><path d="M-3 -3.4L-2.6 -6.4L-0.9 -4.3M3 -3.4L2.6 -6.4L0.9 -4.3" fill="#9a7650" stroke="${INK}" stroke-width=".6" stroke-linejoin="round"/><circle cx="-1.45" cy="-1.9" r="1.35" fill="#fff8e0" stroke="${INK}" stroke-width=".4"/><circle cx="1.45" cy="-1.9" r="1.35" fill="#fff8e0" stroke="${INK}" stroke-width=".4"/><circle cx="-1.45" cy="-1.9" r=".6" fill="${INK}"/><circle cx="1.45" cy="-1.9" r=".6" fill="${INK}"/><path d="M-.5 -.6L0 .4L.5 -.6Z" fill="#e3a33a"/><ellipse cy="1.6" rx="2.2" ry="2.4" fill="${pal.light}" stroke="${INK}" stroke-width=".4"/></g>`
   }
   front += `<path d="M${fx1(cx)} ${fx1(top + 3 * s)}L${fx1(cx)} ${fx1(top - 3 * s)}" fill="none" stroke="#3a7a43" stroke-width="${f2(1.6 * s)}" stroke-linecap="round"/>`
+  if (!leaves.length) leaves.push({ x: cx, y: seedY - seedLen * 0.5, deg: -90 })
   return out + back + trunk + bark + front + owl + ferns
 }
 
@@ -816,7 +858,7 @@ const shoot = (x: number, base: number, w: number, h: number, s = 1) => {
 const slip = (x: number, y: number, s: number, c: string, deg: number) =>
   `<g transform="translate(${fx1(x)} ${fx1(y)}) rotate(${Math.round(deg)}) scale(${f2(s)})"><path d="M0 0V5" fill="none" stroke="${INK}" stroke-width=".5"/><rect x="-1.7" y="5" width="3.4" height="9.5" fill="${c}" stroke="${INK}" stroke-width=".6"/><path d="M0 7.2V12.4" fill="none" stroke="#ffffff" stroke-width=".6" stroke-dasharray="1.2 .8" opacity=".8"/></g>`
 
-function bamboo(W: number, H: number, step: number, seed: string, pal: Pal, stem: Point[]) {
+function bamboo(W: number, H: number, step: number, seed: string, pal: Pal, stem: Point[], perches: Perch[]) {
   const s = W / 42
   const base = H - 4 * s
   let out = mound(W, H, s)
@@ -901,7 +943,7 @@ function bamboo(W: number, H: number, step: number, seed: string, pal: Pal, stem
           const rCol = lr()
           const rAut = lr()
           const len = (W - 6) * (0.31 + 0.1 * rLen)
-          leaves += hangLeaf(W, 'oval', len, len * 0.17, gx, gy, 90 - side * (5 + (j / nLeaves) * 70 + rJ * 10), choose(rCol, step >= autStep(rAut) ? bamAut : BAMBOO), pal.note, lr, 2, g)
+          leaves += hangLeaf(W, 'oval', len, len * 0.17, gx, gy, 90 - side * (5 + (j / nLeaves) * 70 + rJ * 10), choose(rCol, step >= autStep(rAut) ? bamAut : BAMBOO), pal.note, lr, 2, g, perches)
         }
         culmTips[ci].push([bx, by])
       }
@@ -913,7 +955,7 @@ function bamboo(W: number, H: number, step: number, seed: string, pal: Pal, stem
       const rCol = tr()
       const rAut = tr()
       const len = (W - 6) * 0.31
-      leaves += hangLeaf(W, 'oval', len, len * 0.17, xAt(base - tipH), base - tipH + s, [-60, -120, 40, 140][j] + (rA - 0.5) * 30, choose(rCol, step >= autStep(rAut) ? bamAut : BAMBOO), pal.note, tr, 2, clamp01((tipH / s - 26 - 10 * j) / 14))
+      leaves += hangLeaf(W, 'oval', len, len * 0.17, xAt(base - tipH), base - tipH + s, [-60, -120, 40, 140][j] + (rA - 0.5) * 30, choose(rCol, step >= autStep(rAut) ? bamAut : BAMBOO), pal.note, tr, 2, clamp01((tipH / s - 26 - 10 * j) / 14), perches)
     }
     const sheath = 1 - clamp01((step - birth - 3) / 10)
     culmSvg[ci] = body + rings + leaves + scaledAt(xAt(base), base, sheath * shootSc, shoot(xAt(base), base, W * 0.15 * ws, shootFull, s))
@@ -935,6 +977,7 @@ function bamboo(W: number, H: number, step: number, seed: string, pal: Pal, stem
     used.add(`${sx}:${sy}`)
     out += slip(clamp(sx, 4 + 2.5 * s, W - 2 - 2.5 * s), sy, s * 1.35, slipColors[k], (sr() - 0.5) * 16)
   }
+  if (!perches.length) perches.push({ x: 4 + (W - 6) * 0.36, y: base - 16 * s, deg: -90 })
   return out
 }
 
@@ -961,7 +1004,7 @@ const seedWheel = (x: number, y: number, R: number) => {
   return `<g transform="translate(${fx1(x)} ${fx1(y)})"><circle r="${f2(R * 0.52)}" fill="#c4ad66" stroke="${INK}" stroke-width=".7"/>${dots}<circle r="${f2(R * 0.14)}" fill="#8a7440"/></g>`
 }
 
-function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, blooms: Point[], mainStem: Point[]) {
+function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, blooms: Point[], mainStem: Point[], perches: Perch[]) {
   const s = W / 42
   const base = H - 4 * s
   const cx = W / 2 + 1
@@ -980,7 +1023,7 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, b
     const rAng = rr()
     const rCol = rr()
     const rAut = rr()
-    rosette += hangLeaf(W, 'heart', (W - 6) * 0.36, (W - 6) * 0.25, cx + (k < 2 ? -s : s), base - s, rosDeg[k] + (rAng - 0.5) * 14, choose(rCol, step >= 80 + 5 * k + 4 * rAut ? ['#c9b24a', '#b99a3e'] : GREENS), pal.note, rr, 3, Math.sqrt(clamp01((step - 2.5 * n) / 8)))
+    rosette += hangLeaf(W, 'heart', (W - 6) * 0.36, (W - 6) * 0.25, cx + (k < 2 ? -s : s), base - s, rosDeg[k] + (rAng - 0.5) * 14, choose(rCol, step >= 80 + 5 * k + 4 * rAut ? ['#c9b24a', '#b99a3e'] : GREENS), pal.note, rr, 3, Math.sqrt(clamp01((step - 2.5 * n) / 8)), perches)
   }
 
   const stalks: [number, number, number, number, number, number][] = [
@@ -1020,7 +1063,7 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, b
         const c = step >= 80 + 25 * t + 4 * rYel ? choose(rYel, ['#c9b24a', '#b99a3e']) : choose(rCol, GREENS)
         const len = (W - 6) * (0.34 - 0.22 * t)
         const wid = (W - 6) * (0.23 - 0.15 * t)
-        leaves += hangLeaf(W, 'heart', len, wid, xAt(yLeaf), yLeaf, side > 0 ? -25 - rAng * 25 : -155 + rAng * 25, c, pal.note, lr, 3, clamp01((yLeaf - top - 8 * s) / (30 * s)))
+        leaves += hangLeaf(W, 'heart', len, wid, xAt(yLeaf), yLeaf, side > 0 ? -25 - rAng * 25 : -155 + rAng * 25, c, pal.note, lr, 3, clamp01((yLeaf - top - 8 * s) / (30 * s)), perches)
       }
       yLeaf -= fullH * (0.1 + 0.04 * rGap)
     }
@@ -1053,14 +1096,16 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, b
     }
     stalkSvg[si] = line(stem, '#5f9a3a', 1.6 * s) + leaves + flowers
   }
+  if (!perches.length) perches.push(leafSpot(cx, base - s, 7 * s, -30, young))
   return out + stalkSvg[1] + stalkSvg[0] + rosette
 }
 
-// A drawing, where its open flowers sit and its main stem's path, all as shares of its width and height.
+// A drawing, where its open flowers and leaves sit and its main stem's path, all as shares of its width and height.
 interface Drawn {
   svg: string
   blooms: Point[]
   stem: Point[]
+  leaves: Perch[]
 }
 
 export function vineSvg(species: Species, step: number, width: number, reach: [number, number], seed: string, color: string): Drawn {
@@ -1071,18 +1116,20 @@ export function vineSvg(species: Species, step: number, width: number, reach: [n
   const r: [number, number] = [reach[0] / s, reach[1] / s]
   const blooms: Point[] = []
   const stem: Point[] = []
+  const leaves: Perch[] = []
   const body =
     species === 'glory'
-      ? morningGlory(L, st, r, seed, pal, blooms, stem)
+      ? morningGlory(L, st, r, seed, pal, blooms, stem, leaves)
       : species === 'pumpkin'
-        ? pumpkin(L, st, r, seed, pal, blooms, stem)
-        : sweetPea(L, st, r, seed, pal, blooms, stem)
+        ? pumpkin(L, st, r, seed, pal, blooms, stem, leaves)
+        : sweetPea(L, st, r, seed, pal, blooms, stem, leaves)
   const toShare = (p: Point): Point => ({ x: (p.x * s) / width, y: (60 + (p.y - 30.5) * s) / 72 })
   // 12px under the soil line, so hanging leaves can poke over the editor's top.
   return {
     svg: wrapSvg(width, 72, `<g transform="translate(0 60) scale(${s}) translate(0 -30.5)">${body}</g>`),
     blooms: blooms.map(toShare),
     stem: stem.map(toShare),
+    leaves: leaves.map((l) => ({ ...toShare(l), deg: l.deg })),
   }
 }
 
@@ -1091,14 +1138,20 @@ export function tallSvg(species: Species, step: number, width: number, height: n
   const pal = palOf(color)
   const blooms: Point[] = []
   const stem: Point[] = []
+  const leaves: Perch[] = []
   const body =
     species === 'bamboo'
-      ? bamboo(width, height, st, seed, pal, stem)
+      ? bamboo(width, height, st, seed, pal, stem, leaves)
       : species === 'hollyhock'
-        ? hollyhock(width, height, st, seed, pal, blooms, stem)
-        : redwood(width, height, st, seed, pal, stem)
+        ? hollyhock(width, height, st, seed, pal, blooms, stem, leaves)
+        : redwood(width, height, st, seed, pal, stem, leaves)
   const toShare = (p: Point): Point => ({ x: p.x / width, y: p.y / height })
-  return { svg: wrapSvg(width, height, body), blooms: blooms.map(toShare), stem: stem.map(toShare) }
+  return {
+    svg: wrapSvg(width, height, body),
+    blooms: blooms.map(toShare),
+    stem: stem.map(toShare),
+    leaves: leaves.map((l) => ({ ...toShare(l), deg: l.deg })),
+  }
 }
 
 export function tickSvg(species: Species, season: Season, color: string): string {
