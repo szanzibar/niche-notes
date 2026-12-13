@@ -423,6 +423,24 @@ test("tonight's moon matches real lunar dates and hangs behind the plant in dark
   await expect(moon).toBeHidden()
 })
 
+test("the bottom bar's twig matches across days of one month and changes between January and July", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await newNote(page, 'Plain', 'Just text')
+  const twigOn = async (month: number, day: number) => {
+    await page.clock.setFixedTime(new Date(2026, month, day, 12))
+    await page.reload()
+    await expect(page.locator('[data-toolbar][data-sk="over"]')).toBeVisible()
+    return page.locator('[data-toolbar]').evaluate((el) => (el as HTMLElement).style.getPropertyValue('--sk-deco'))
+  }
+  const janEarly = await twigOn(0, 3)
+  const janLate = await twigOn(0, 28)
+  const jul = await twigOn(6, 15)
+  expect(janEarly).toContain('data:image/svg+xml')
+  expect(janEarly).toBe(janLate)
+  expect(jul).not.toBe(janEarly)
+})
+
 test('a checked box in a planted note draws its season tick from a data URI with no mask', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
