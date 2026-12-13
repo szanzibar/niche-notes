@@ -380,6 +380,28 @@ html[data-look="organic"] .plant-snail {
   rotate: var(--angle);
   overflow: visible;
 }
+html[data-look="organic"] .plant-snail-tap {
+  position: absolute;
+  left: var(--sx);
+  top: var(--sy);
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  margin: -27px 0 0 -20px;
+  pointer-events: auto;
+}
+/* It pulls into its shell at once, then peeks out again slowly. */
+html[data-look="organic"] .plant-snail-hiding {
+  transform-box: view-box;
+  transform-origin: 12px 16px;
+  animation: plant-snail-hide 4s ease-in-out both;
+}
+@keyframes plant-snail-hide {
+  6%, 70% { scale: 0.1 0.4; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-look="organic"] .plant-snail-hiding { animation-timing-function: steps(1, end); }
+}
 html[data-look="organic"] .plant-snail .shell { fill: #d9a462; stroke: none; }
 html[data-look="organic"] .plant-snail .stripe { stroke: var(--note); stroke-width: 2.3; opacity: 0.85; }
 html[data-look="organic"] .plant-snail .shell-ink { stroke: #27231f; stroke-width: 1.7; }

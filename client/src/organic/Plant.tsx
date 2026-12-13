@@ -54,16 +54,14 @@ function Snail({ stem, w, h, seed, style }: { stem: Point[]; w: number; h: numbe
     const deg = (Math.atan2((b.y - a.y) * h, (b.x - a.x) * w) * 180) / Math.PI
     return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, angle: `${deg.toFixed(1)}deg` }
   })
+  const [hides, setHides] = useState(0)
   if (!spot) return null
 
+  const at = { '--sx': share(spot.x), '--sy': share(spot.y), '--angle': spot.angle } as CSSProperties
   return (
     <span className="plant-bugs" aria-hidden style={style}>
-      <svg
-        className="plant-snail"
-        viewBox="0 0 28 22"
-        style={{ '--sx': share(spot.x), '--sy': share(spot.y), '--angle': spot.angle } as CSSProperties}
-      >
-        <g>
+      <svg className="plant-snail" viewBox="0 0 28 22" style={at}>
+        <g key={hides} className={hides ? 'plant-snail-hiding' : undefined} onAnimationEnd={() => setHides(0)}>
           <path className="stalk" d="M21 15.8L20.5 11.2M23.5 16L26 12.2" fill="none" strokeLinecap="round" />
           <circle className="eye" cx="20.4" cy="10.8" r="1.4" />
           <circle className="eye" cx="26.2" cy="11.8" r="1.4" />
@@ -83,6 +81,8 @@ function Snail({ stem, w, h, seed, style }: { stem: Point[]; w: number; h: numbe
           strokeLinecap="round"
         />
       </svg>
+      {/* A finger-sized target, so a tap on the snail tucks it in instead of watering the plant. */}
+      <span className="plant-snail-tap" style={at} onClick={() => setHides((n) => n + 1)} />
     </span>
   )
 }

@@ -352,7 +352,7 @@ test('a blooming plant has bees by day and fireflies by night, all inside its ma
   await expect(flies.first()).toBeVisible()
 })
 
-test('a snail sits on the plant and stays put when the plant grows', async ({ browser }) => {
+test('a snail sits on the plant, stays put when the plant grows, and hides in its shell when tapped', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
   await taskNote(page, 'Groceries', ['Oat milk', 'Bread'])
@@ -367,6 +367,12 @@ test('a snail sits on the plant and stays put when the plant grows', async ({ br
   await page.locator('.editor-body [role=checkbox]').first().click()
   await expect(page.locator('.plant-glow')).toBeVisible()
   expect(await snail.boundingBox()).toEqual(before)
+
+  // A tap tucks it into its shell instead of watering, and it comes back out.
+  await page.mouse.click(before.x + before.width / 2, before.y + before.height / 2)
+  await expect(page.locator('.plant-snail-hiding')).toHaveCount(1)
+  await expect(page.locator('.plant-rain')).toHaveCount(0)
+  await expect(page.locator('.plant-snail-hiding')).toHaveCount(0)
 })
 
 test("tonight's moon matches real lunar dates and hangs behind the plant in dark mode only", async ({ browser }) => {
