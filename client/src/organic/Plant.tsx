@@ -43,6 +43,77 @@ function Bugs({ blooms, leafy, style }: { blooms: Point[]; leafy: boolean; style
   )
 }
 
+function Snail({ stem, w, h, style }: { stem: Point[]; w: number; h: number; style?: CSSProperties }) {
+  // Read once on mount so the snail never moves while the note stays open.
+  const [week] = useState(() => {
+    const now = new Date()
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7))
+    return Math.min(1, Math.max(0, (now.getTime() - monday.getTime()) / (7 * 24 * 3600e3)))
+  })
+  if (stem.length < 2) return null
+
+  const dists = [0]
+  for (let i = 1; i < stem.length; i++)
+    dists.push(dists[i - 1] + Math.hypot((stem[i].x - stem[i - 1].x) * w, (stem[i].y - stem[i - 1].y) * h))
+  const total = dists[dists.length - 1]
+  if (total < 1) return null
+
+  const pad = Math.min(7, total * 0.08)
+  const at = pad + (total - 2 * pad) * week
+  const pointAt = (d: number) => {
+    let i = 1
+    while (i < dists.length - 1 && dists[i] < d) i++
+    const a = stem[i - 1]
+    const b = stem[i]
+    const u = (d - dists[i - 1]) / (dists[i] - dists[i - 1] || 1)
+    return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, i }
+  }
+  const from = pointAt(pad)
+  const now = pointAt(at)
+  const prev = pointAt(Math.max(0, at - 4))
+  const next = pointAt(Math.min(total, at + 4))
+  const angle = `${((Math.atan2((next.y - prev.y) * h, (next.x - prev.x) * w) * 180) / Math.PI).toFixed(1)}deg`
+  const trail =
+    at > pad + 0.5
+      ? [from, ...stem.slice(from.i, now.i), now].map((p) => `${(p.x * 100).toFixed(2)},${(p.y * 100).toFixed(2)}`).join(' ')
+      : ''
+
+  return (
+    <span className="plant-bugs" aria-hidden style={style}>
+      {trail && (
+        <svg className="plant-snail-trail" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <polyline points={trail} vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
+      <svg
+        className="plant-snail"
+        viewBox="0 0 28 22"
+        style={{ '--sx': share(now.x), '--sy': share(now.y), '--angle': angle } as CSSProperties}
+      >
+        <g className="plant-snail-body">
+          <path className="stalk" d="M21 15.8L20.5 11.2M23.5 16L26 12.2" fill="none" strokeLinecap="round" />
+          <circle className="eye" cx="20.4" cy="10.8" r="1.4" />
+          <circle className="eye" cx="26.2" cy="11.8" r="1.4" />
+          <path
+            className="foot"
+            d="M1.8 20C3.8 17.5 6.8 16.8 12 16.6C17.2 16.3 19.6 15.2 22.3 15.2C24.6 15.2 25.8 16.8 25.3 18.6C25 19.6 24 20 22.4 20Z"
+            strokeLinejoin="round"
+          />
+        </g>
+        <ellipse className="shell" cx="11.5" cy="12.2" rx="7.8" ry="7.4" />
+        <path className="stripe" d="M5.7 10.6A6 5.7 0 1 1 16.6 15.2" fill="none" strokeLinecap="round" />
+        <ellipse className="shell-ink" cx="11.5" cy="12.2" rx="7.8" ry="7.4" fill="none" />
+        <path
+          className="spiral"
+          d="M9.9 12.2A1.6 1.5 0 0 1 13.1 12.2A3.1 2.9 0 0 1 6.9 12.2A4.6 4.4 0 0 1 16.1 12.2A5.6 5.3 0 0 1 14.5 16.4"
+          fill="none"
+          strokeLinecap="round"
+        />
+      </svg>
+    </span>
+  )
+}
+
 function Water({ growth }: { growth?: { id: number; n: number } }) {
   const ref = useRef<HTMLButtonElement>(null)
   const [rain, setRain] = useState(0)
@@ -184,8 +255,8 @@ export function VineBand(props: Props) {
   const drawn = useMemo(
     () => {
       if (!visible || !box || box.w <= 0) return undefined
-      const { svg, blooms } = vineSvg(species, step, box.w, [box.r0, box.r1], seed, color)
-      return { src: dataUri(svg), blooms }
+      const { svg, blooms, stem } = vineSvg(species, step, box.w, [box.r0, box.r1], seed, color)
+      return { src: dataUri(svg), blooms, stem, w: box.w, h: 72 }
     },
     [visible, species, step, box, seed, color],
   )
@@ -202,6 +273,7 @@ export function VineBand(props: Props) {
         src={drawn?.src}
         onAnimationEnd={glow.onAnimationEnd}
       />
+      {drawn && season !== 'sprout' && <Snail stem={drawn.stem} w={drawn.w} h={drawn.h} />}
       {drawn && <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} />}
       <Water growth={growth} />
     </>
@@ -250,8 +322,8 @@ export function Planted({ id, hadTasks, children }: Props & { children: ReactNod
   const drawn = useMemo(
     () => {
       if (!tall || !size) return undefined
-      const { svg, blooms } = tallSvg(species, step, size.w, size.h, seed, color)
-      return { src: dataUri(svg), blooms }
+      const { svg, blooms, stem } = tallSvg(species, step, size.w, size.h, seed, color)
+      return { src: dataUri(svg), blooms, stem }
     },
     [tall, species, step, size, seed, color],
   )
@@ -270,6 +342,7 @@ export function Planted({ id, hadTasks, children }: Props & { children: ReactNod
                 style={{ '--glow': color, width: size.w, height: size.h } as CSSProperties}
                 onAnimationEnd={glow.onAnimationEnd}
               />
+              {season !== 'sprout' && <Snail stem={drawn.stem} w={size.w} h={size.h} style={{ width: size.w, height: size.h }} />}
               <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} style={{ width: size.w, height: size.h }} />
             </>
           )}

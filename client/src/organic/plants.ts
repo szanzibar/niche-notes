@@ -235,7 +235,7 @@ function grownStem(pts: Point[], step: number, a0: number, a14: number) {
 // opens a few steps after its buds form. p is the node's place along the full vine, 0 to 1.
 const opensAt = (p: number) => Math.max(38 + 34 * p, 17 + 66 * p)
 
-function sweetPea(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[]) {
+function sweetPea(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[], stem: Point[]) {
   const r = rng(hashStr(`${seed}:pea:fields`))
   const gap = wave(r, 60)
   const bloom = wave(r, 90)
@@ -257,6 +257,7 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
   for (let x = 18; x < L - 14; x += 8) full.push({ x, y: yAt(x) })
   full.push({ x: L - 14, y: yAt(L - 14) })
   const st = grownStem(full, step, 4, 22)
+  stem.push(...st)
   const tip = st[st.length - 1]
   const end = tip.x
   const bloomEnd = 14 + (L - 28) * (0.06 + 0.94 * (60 / 70))
@@ -434,7 +435,7 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
   return out + fl
 }
 
-function morningGlory(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[]) {
+function morningGlory(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[], stem: Point[]) {
   const r = rng(hashStr(`${seed}:glory:fields`))
   const sway = wave(r, 80)
   const gap = wave(r, 55)
@@ -459,6 +460,7 @@ function morningGlory(L: number, step: number, reach: [number, number], seed: st
   for (let x = 10; x < L - 10; x += 3) full.push({ x, y: yAt(x) })
   full.push({ x: L - 10, y: yAt(L - 10) })
   const pts = grownStem(full, step, 8, 26)
+  stem.push(...pts)
   const end = pts[pts.length - 1].x
   const bloomEnd = 12 + (L - 22) * (0.06 + 0.94 * (60 / 70))
 
@@ -571,7 +573,7 @@ function morningGlory(L: number, step: number, reach: [number, number], seed: st
   return out + fl
 }
 
-function pumpkin(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[]) {
+function pumpkin(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[], stem: Point[]) {
   const r = rng(hashStr(`${seed}:pumpkin:fields`))
   const gap = wave(r, 70)
   const bloom = wave(r, 90)
@@ -598,6 +600,7 @@ function pumpkin(L: number, step: number, reach: [number, number], seed: string,
   for (let x = 13; x < L - 10; x += 6) full.push({ x, y: vy(x) })
   full.push({ x: L - 10, y: vy(L - 10) })
   const vine = grownStem(full, step, 1, 26)
+  stem.push(...vine)
   const end = vine[vine.length - 1].x
   const bloomEnd = 12 + (L - 22) * (0.06 + 0.94 * (60 / 70))
   out += reachers(seed, 'pumpkin', rWave, end, reach, vy, stemC, 0.78) + line(vine, stemC, 2)
@@ -703,7 +706,7 @@ function hangLeaf(W: number, kind: LeafKind, len: number, wid: number, x: number
   return leaf(kind, len, wid, x, y, a, color, note, r, sc)
 }
 
-function redwood(W: number, H: number, step: number, seed: string, pal: Pal) {
+function redwood(W: number, H: number, step: number, seed: string, pal: Pal, stem: Point[]) {
   const s = W / 42
   const base = H - 4 * s
   const cx = W / 2 + 1
@@ -747,6 +750,9 @@ function redwood(W: number, H: number, step: number, seed: string, pal: Pal) {
   const T80 = heightAt(80)
   let owlI = Math.round((seedY - base + T80 - T80 * (1 - crownAt(80)) * 0.62) / dy) - 1
   if (owlI % 3 !== 0 && owlI % 2 === 0) owlI++
+  const owlY = seedY - (owlI + 1) * dy
+  // Stay on the trunk and below the owl's branch.
+  stem.push({ x: cx, y: base }, { x: cx, y: Math.min(base - 4 * s, Math.max(top + 4 * s, owlY + 8 * s)) })
   let owl = ''
   let front = ''
   const bCols = ['#2f6b3a', '#3a7a43', '#2a5f35', '#357340']
@@ -810,7 +816,7 @@ const shoot = (x: number, base: number, w: number, h: number, s = 1) => {
 const slip = (x: number, y: number, s: number, c: string, deg: number) =>
   `<g transform="translate(${fx1(x)} ${fx1(y)}) rotate(${Math.round(deg)}) scale(${f2(s)})"><path d="M0 0V5" fill="none" stroke="${INK}" stroke-width=".5"/><rect x="-1.7" y="5" width="3.4" height="9.5" fill="${c}" stroke="${INK}" stroke-width=".6"/><path d="M0 7.2V12.4" fill="none" stroke="#ffffff" stroke-width=".6" stroke-dasharray="1.2 .8" opacity=".8"/></g>`
 
-function bamboo(W: number, H: number, step: number, seed: string, pal: Pal) {
+function bamboo(W: number, H: number, step: number, seed: string, pal: Pal, stem: Point[]) {
   const s = W / 42
   const base = H - 4 * s
   let out = mound(W, H, s)
@@ -856,6 +862,7 @@ function bamboo(W: number, H: number, step: number, seed: string, pal: Pal) {
     const top = base - curH
     const nodes = fullNodes.filter((y) => y > top)
     nodes.push(top)
+    if (ci === 0 && curH > 0) for (const y of nodes) stem.push({ x: xAt(y), y })
 
     const baseCulmC = choose(colR, ['#7fb04a', '#8bb852', '#73a544'])
     const culmC = step < 80 ? baseCulmC : mixHex('#c8b44e', clamp01((step - 79) / 20) * 0.45, baseCulmC)
@@ -954,7 +961,7 @@ const seedWheel = (x: number, y: number, R: number) => {
   return `<g transform="translate(${fx1(x)} ${fx1(y)})"><circle r="${f2(R * 0.52)}" fill="#c4ad66" stroke="${INK}" stroke-width=".7"/>${dots}<circle r="${f2(R * 0.14)}" fill="#8a7440"/></g>`
 }
 
-function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, blooms: Point[]) {
+function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, blooms: Point[], mainStem: Point[]) {
   const s = W / 42
   const base = H - 4 * s
   const cx = W / 2 + 1
@@ -997,6 +1004,7 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, b
     const stem: Point[] = []
     for (let y = base; y > top; y -= 12 * s) stem.push({ x: xAt(y), y })
     stem.push({ x: xAt(top), y: top })
+    if (si === 0) mainStem.push(...stem)
 
     let leaves = ''
     let yLeaf = base - fullH * 0.06
@@ -1048,10 +1056,11 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, b
   return out + stalkSvg[1] + stalkSvg[0] + rosette
 }
 
-// A drawing, and where its open flowers sit as shares of its width and height.
+// A drawing, where its open flowers sit and its main stem's path, all as shares of its width and height.
 interface Drawn {
   svg: string
   blooms: Point[]
+  stem: Point[]
 }
 
 export function vineSvg(species: Species, step: number, width: number, reach: [number, number], seed: string, color: string): Drawn {
@@ -1061,16 +1070,19 @@ export function vineSvg(species: Species, step: number, width: number, reach: [n
   const L = width / s
   const r: [number, number] = [reach[0] / s, reach[1] / s]
   const blooms: Point[] = []
+  const stem: Point[] = []
   const body =
     species === 'glory'
-      ? morningGlory(L, st, r, seed, pal, blooms)
+      ? morningGlory(L, st, r, seed, pal, blooms, stem)
       : species === 'pumpkin'
-        ? pumpkin(L, st, r, seed, pal, blooms)
-        : sweetPea(L, st, r, seed, pal, blooms)
+        ? pumpkin(L, st, r, seed, pal, blooms, stem)
+        : sweetPea(L, st, r, seed, pal, blooms, stem)
+  const toShare = (p: Point): Point => ({ x: (p.x * s) / width, y: (60 + (p.y - 30.5) * s) / 72 })
   // 12px under the soil line, so hanging leaves can poke over the editor's top.
   return {
     svg: wrapSvg(width, 72, `<g transform="translate(0 60) scale(${s}) translate(0 -30.5)">${body}</g>`),
-    blooms: blooms.map((b) => ({ x: (b.x * s) / width, y: (60 + (b.y - 30.5) * s) / 72 })),
+    blooms: blooms.map(toShare),
+    stem: stem.map(toShare),
   }
 }
 
@@ -1078,13 +1090,15 @@ export function tallSvg(species: Species, step: number, width: number, height: n
   const st = clamp(step, 0, 99)
   const pal = palOf(color)
   const blooms: Point[] = []
+  const stem: Point[] = []
   const body =
     species === 'bamboo'
-      ? bamboo(width, height, st, seed, pal)
+      ? bamboo(width, height, st, seed, pal, stem)
       : species === 'hollyhock'
-        ? hollyhock(width, height, st, seed, pal, blooms)
-        : redwood(width, height, st, seed, pal)
-  return { svg: wrapSvg(width, height, body), blooms: blooms.map((b) => ({ x: b.x / width, y: b.y / height })) }
+        ? hollyhock(width, height, st, seed, pal, blooms, stem)
+        : redwood(width, height, st, seed, pal, stem)
+  const toShare = (p: Point): Point => ({ x: p.x / width, y: p.y / height })
+  return { svg: wrapSvg(width, height, body), blooms: blooms.map(toShare), stem: stem.map(toShare) }
 }
 
 export function tickSvg(species: Species, season: Season, color: string): string {

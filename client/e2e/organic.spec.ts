@@ -352,6 +352,42 @@ test('a blooming plant has bees by day and fireflies by night, all inside its ma
   await expect(flies.first()).toBeVisible()
 })
 
+test('a snail climbs the plant over the week, sleeps by day and crawls at night', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk'])
+
+  // Monday morning (2026-06-01), then Saturday evening (2026-06-06).
+  await page.clock.setFixedTime(new Date(2026, 5, 1, 8, 0))
+  await setSteps(page, 560)
+  const snail = page.locator('.plant-snail')
+  const body = page.locator('.plant-snail-body')
+  const column = (await page.locator('.plant-box').boundingBox())!
+
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(snail).toBeVisible()
+  await expect(body).toBeHidden()
+  const mon = (await snail.boundingBox())!
+  expect(mon.x + mon.width / 2).toBeGreaterThan(column.x)
+  expect(mon.x + mon.width / 2).toBeLessThan(column.x + column.width)
+  expect(mon.y + mon.height / 2).toBeGreaterThan(column.y)
+  expect(mon.y + mon.height / 2).toBeLessThan(column.y + column.height)
+
+  await page.clock.setFixedTime(new Date(2026, 5, 6, 20, 0))
+  await page.reload()
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(snail).toBeVisible()
+  await expect(body).toBeVisible()
+  await expect(page.locator('.plant-snail-trail')).toBeVisible()
+  const sat = (await snail.boundingBox())!
+  expect(sat.x + sat.width / 2).toBeGreaterThan(column.x)
+  expect(sat.x + sat.width / 2).toBeLessThan(column.x + column.width)
+  expect(sat.y + sat.height / 2).toBeGreaterThan(column.y)
+  expect(sat.y + sat.height / 2).toBeLessThan(column.y + column.height)
+  // A tall plant climbs upward, so Saturday is higher up the column than Monday.
+  expect(sat.y).toBeLessThan(mon.y)
+})
+
 test('a checked box in a planted note draws its season tick from a data URI with no mask', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
