@@ -341,7 +341,7 @@ html[data-look="organic"] .plant-bee svg {
   width: 21px;
   height: 17px;
   margin: -15px 0 0 -10px;
-  translate: 9px -5px;
+  translate: 9px -2px;
   scale: var(--face) 1;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -446,27 +446,36 @@ html[data-look="organic"] .plant-float {
   @keyframes plant-shower { 0%, 100% { opacity: 0; } 12%, 75% { opacity: 1; } }
   @keyframes plant-fall-near { to { translate: 0 64px; } }
   @keyframes plant-fall-far { to { translate: 0 90px; } }
-  /* About a minute of flight, then they rest, so a note left open costs no frames. */
-  html[data-look="organic"] .plant-bee { animation: plant-bee var(--t) ease-in-out 4 both; }
+  /* About a minute of buzzing, then the bees fly off and the fireflies rest, so a note left open costs no frames. */
+  html[data-look="organic"] .plant-bee { animation: plant-bee var(--t) ease-in-out 4, plant-bee-leave 2.5s ease-in calc(var(--t) * 4) forwards; }
   @keyframes plant-bee {
-    0%, 34% { translate: var(--ax) var(--ay); }
-    46%, 82% { translate: var(--bx) var(--by); }
-    94%, 100% { translate: var(--ax) var(--ay); }
+    0%, 18% { translate: var(--ax) var(--ay); }
+    45%, 66% { translate: var(--bx) var(--by); }
+    93%, 100% { translate: var(--ax) var(--ay); }
   }
-  /* It hovers beside the flowers, wandering a little, lands once a round trip and turns to face the next one. */
-  html[data-look="organic"] .plant-bee svg { animation: plant-bee-hop var(--t) ease-in-out 4 both; }
-  @keyframes plant-bee-hop {
-    10% { translate: 13px -8px; }
-    20% { translate: 6px -3px; }
-    26%, 32% { translate: 0 0; }
-    40% { translate: -8px -6px; }
-    55% { translate: -12px -3px; }
-    65% { translate: -6px -9px; }
-    75% { translate: -10px -4px; }
-    80% { scale: var(--face) 1; }
-    86%, 96% { scale: calc(-1 * var(--face)) 1; }
-    88% { translate: 4px -7px; }
+  @keyframes plant-bee-leave {
+    to { translate: calc(var(--ax) + 20%) calc(var(--ay) - 40%); opacity: 0; }
   }
+  /* It never stops: loops beside a flower, arcs to the next, lands once a round trip and turns to face where it goes. */
+  html[data-look="organic"] .plant-bee svg { animation: plant-bee-wander var(--t) ease-in-out 4, plant-bee-buzz 0.18s linear 330 alternate; }
+  @keyframes plant-bee-wander {
+    6% { translate: 14px -6px; }
+    12% { translate: 5px 3px; }
+    15%, 18% { translate: 0 0; }
+    24% { translate: -8px -4px; }
+    32% { translate: 6px -9px; }
+    40% { translate: -4px 2px; }
+    48% { translate: -12px 6px; }
+    54% { translate: -6px -5px; }
+    60% { translate: 3px 4px; }
+    66% { translate: -9px -2px; }
+    74% { translate: 4px -9px; }
+    82% { translate: -3px 3px; }
+    90% { translate: 12px -3px; }
+    64% { scale: var(--face) 1; }
+    70%, 94% { scale: calc(-1 * var(--face)) 1; }
+  }
+  @keyframes plant-bee-buzz { from { rotate: -5deg; } to { rotate: 5deg; } }
   html[data-look="organic"] .plant-fly { animation: plant-drift var(--t) ease-in-out 16 alternate both, plant-blink 2.4s ease-in-out 25 both; }
   @keyframes plant-drift { to { translate: var(--dx, 7px) var(--dy, -6px); } }
   @keyframes plant-blink { 50% { opacity: 1; } }
