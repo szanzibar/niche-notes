@@ -341,6 +341,7 @@ html[data-look="organic"] .plant-bee svg {
   width: 21px;
   height: 17px;
   margin: -15px 0 0 -10px;
+  translate: 9px -5px;
   scale: var(--face) 1;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -448,17 +449,23 @@ html[data-look="organic"] .plant-float {
   /* About a minute of flight, then they rest, so a note left open costs no frames. */
   html[data-look="organic"] .plant-bee { animation: plant-bee var(--t) ease-in-out 4 both; }
   @keyframes plant-bee {
-    0%, 35% { translate: var(--ax) var(--ay); }
-    50%, 85% { translate: var(--bx) var(--by); }
-    100% { translate: var(--ax) var(--ay); }
+    0%, 34% { translate: var(--ax) var(--ay); }
+    46%, 82% { translate: var(--bx) var(--by); }
+    94%, 100% { translate: var(--ax) var(--ay); }
   }
-  /* It hops up between flowers and turns to face the next one. */
+  /* It hovers beside the flowers, wandering a little, lands once a round trip and turns to face the next one. */
   html[data-look="organic"] .plant-bee svg { animation: plant-bee-hop var(--t) ease-in-out 4 both; }
   @keyframes plant-bee-hop {
-    35%, 50%, 85% { translate: 0 0; }
-    42.5%, 92.5% { translate: 0 -10px; }
+    10% { translate: 13px -8px; }
+    20% { translate: 6px -3px; }
+    26%, 32% { translate: 0 0; }
+    40% { translate: -8px -6px; }
+    55% { translate: -12px -3px; }
+    65% { translate: -6px -9px; }
+    75% { translate: -10px -4px; }
     80% { scale: var(--face) 1; }
     86%, 96% { scale: calc(-1 * var(--face)) 1; }
+    88% { translate: 4px -7px; }
   }
   html[data-look="organic"] .plant-fly { animation: plant-drift var(--t) ease-in-out 16 alternate both, plant-blink 2.4s ease-in-out 25 both; }
   @keyframes plant-drift { to { translate: var(--dx, 7px) var(--dy, -6px); } }
