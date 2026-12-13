@@ -378,7 +378,6 @@ test('a snail climbs the plant over the week, sleeps by day and crawls at night'
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect(snail).toBeVisible()
   await expect(body).toBeVisible()
-  await expect(page.locator('.plant-snail-trail')).toBeVisible()
   const sat = (await snail.boundingBox())!
   expect(sat.x + sat.width / 2).toBeGreaterThan(column.x)
   expect(sat.x + sat.width / 2).toBeLessThan(column.x + column.width)

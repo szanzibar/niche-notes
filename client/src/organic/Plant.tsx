@@ -66,25 +66,15 @@ function Snail({ stem, w, h, style }: { stem: Point[]; w: number; h: number; sty
     const a = stem[i - 1]
     const b = stem[i]
     const u = (d - dists[i - 1]) / (dists[i] - dists[i - 1] || 1)
-    return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, i }
+    return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }
   }
-  const from = pointAt(pad)
   const now = pointAt(at)
   const prev = pointAt(Math.max(0, at - 4))
   const next = pointAt(Math.min(total, at + 4))
   const angle = `${((Math.atan2((next.y - prev.y) * h, (next.x - prev.x) * w) * 180) / Math.PI).toFixed(1)}deg`
-  const trail =
-    at > pad + 0.5
-      ? [from, ...stem.slice(from.i, now.i), now].map((p) => `${(p.x * 100).toFixed(2)},${(p.y * 100).toFixed(2)}`).join(' ')
-      : ''
 
   return (
     <span className="plant-bugs" aria-hidden style={style}>
-      {trail && (
-        <svg className="plant-snail-trail" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <polyline points={trail} vectorEffect="non-scaling-stroke" />
-        </svg>
-      )}
       <svg
         className="plant-snail"
         viewBox="0 0 28 22"
