@@ -325,6 +325,33 @@ test('growth from a tick glows the plant and floats how many steps it grew, with
   await expect(page.locator('.plant-glow')).toHaveCount(0)
 })
 
+test('a blooming plant has bees by day and fireflies by night, all inside its margin and under no tap', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await setSteps(page, 560)
+  const bees = page.locator('.plant-bee')
+  const flies = page.locator('.plant-fly')
+
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(bees).toHaveCount(2)
+  await expect(bees.first()).toBeVisible()
+  await expect(flies.first()).toBeHidden()
+  const column = (await page.locator('.plant-box').boundingBox())!
+  for (const bee of await page.locator('.plant-bee svg').all()) {
+    const box = (await bee.boundingBox())!
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+    expect(x).toBeGreaterThan(column.x)
+    expect(x).toBeLessThan(column.x + column.width)
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.ariaLabel, [x, y])).toBe('Water the plant')
+  }
+
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(bees.first()).toBeHidden()
+  await expect(flies).toHaveCount(4)
+  await expect(flies.first()).toBeVisible()
+})
+
 test('a checked box in a planted note draws its season tick from a data URI with no mask', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
@@ -656,7 +683,7 @@ test('every plant grows a little each step, with no step changing under a quarte
     const [w, h] = VINES.has(species) ? [312, 72] : [45, 700]
     const lives = ['a:0', 'b:3', 'n4:1'].map((seed) =>
       Array.from({ length: 100 }, (_, step) =>
-        VINES.has(species) ? vineSvg(species, step, w, [53, 193], seed, '#2E7D5B') : tallSvg(species, step, w, h, seed, '#2E7D5B'),
+        (VINES.has(species) ? vineSvg(species, step, w, [53, 193], seed, '#2E7D5B') : tallSvg(species, step, w, h, seed, '#2E7D5B')).svg,
       ),
     )
     const changed = await page.evaluate(

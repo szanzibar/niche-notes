@@ -6,9 +6,42 @@ import { useY } from '../sync/hooks'
 import { store } from '../sync/store'
 import { settings } from '../sync/tree'
 import { plantSteps, STEPS_A_LIFE, waterPlant } from './plant-steps'
+import type { Point } from './noise'
 import { seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg } from './plants'
 
 const dataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`
+const share = (n: number) => `${(n * 100).toFixed(1)}%`
+
+// Which open flowers each bee flies between, as shares of the list, and how long its round trip takes.
+const BEES = [[0.15, 0.55, '13s'], [0.9, 0.4, '17s']] as const
+// Where each firefly hangs, as a share of the picture, and how long its drift takes.
+const FLIES = [[0.1, 0.55, '3.1s'], [0.9, 0.7, '4.2s'], [0.35, 0.85, '3.6s'], [0.65, 0.95, '4.8s']] as const
+
+// The layer sits exactly over the plant's picture, so a flower's share of the picture is where its bee goes.
+function Bugs({ blooms, leafy, style }: { blooms: Point[]; leafy: boolean; style?: CSSProperties }) {
+  return (
+    <span className="plant-bugs" aria-hidden style={style}>
+      {BEES.slice(0, Math.min(2, blooms.length)).map(([from, to, t]) => {
+        const a = blooms[Math.floor(from * blooms.length)]
+        const b = blooms[Math.floor(to * blooms.length)]
+        const at = { '--ax': share(a.x), '--ay': share(a.y), '--bx': share(b.x), '--by': share(b.y), '--face': b.x < a.x ? -1 : 1, '--t': t }
+        return (
+          <span key={t} className="plant-bee" style={at as CSSProperties}>
+            <svg viewBox="0 0 30 24">
+              <ellipse className="wing" cx="11" cy="7" rx="5" ry="4.2" />
+              <ellipse className="wing" cx="17" cy="6.5" rx="5" ry="4.2" />
+              <ellipse className="body" cx="14" cy="15" rx="10" ry="7" stroke="none" />
+              <path d="M11.5 8.6v12.8M16.5 8.6v12.8" strokeWidth="2.6" />
+              <ellipse cx="14" cy="15" rx="10" ry="7" fill="none" />
+              <circle cx="24.5" cy="14.5" r="3.6" fill="currentColor" />
+            </svg>
+          </span>
+        )
+      })}
+      {leafy && FLIES.map(([x, y, t]) => <span key={t} className="plant-fly" style={{ '--x': x, '--y': y, '--t': t } as CSSProperties} />)}
+    </span>
+  )
+}
 
 function Water({ growth }: { growth?: { id: number; n: number } }) {
   const ref = useRef<HTMLButtonElement>(null)
@@ -121,11 +154,11 @@ function usePlant({ id, hadTasks }: Props) {
     className: glowing ? 'plant-glow' : undefined,
     onAnimationEnd: () => setGlowing(false),
   }
-  return { show, species, step, growth, glow, seed: `${id}:${life}`, color }
+  return { show, species, step, season: seasonOf(step), growth, glow, seed: `${id}:${life}`, color }
 }
 
 export function VineBand(props: Props) {
-  const { show, species, step, growth, glow, seed, color } = usePlant(props)
+  const { show, species, step, season, growth, glow, seed, color } = usePlant(props)
   const visible = show && VINES.has(species)
   const ref = useRef<HTMLImageElement>(null)
   const [box, setBox] = useState<{ w: number; r0: number; r1: number }>()
@@ -148,8 +181,12 @@ export function VineBand(props: Props) {
     return () => observer.disconnect()
   }, [visible])
 
-  const src = useMemo(
-    () => (visible && box && box.w > 0 ? dataUri(vineSvg(species, step, box.w, [box.r0, box.r1], seed, color)) : undefined),
+  const drawn = useMemo(
+    () => {
+      if (!visible || !box || box.w <= 0) return undefined
+      const { svg, blooms } = vineSvg(species, step, box.w, [box.r0, box.r1], seed, color)
+      return { src: dataUri(svg), blooms }
+    },
     [visible, species, step, box, seed, color],
   )
 
@@ -162,16 +199,17 @@ export function VineBand(props: Props) {
         alt=""
         aria-hidden
         className={`vine-band ${glow.className ?? ''}`}
-        src={src}
+        src={drawn?.src}
         onAnimationEnd={glow.onAnimationEnd}
       />
+      {drawn && <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} />}
       <Water growth={growth} />
     </>
   )
 }
 
 export function Planted({ id, hadTasks, children }: Props & { children: ReactNode }) {
-  const { show, species, step, growth, glow, seed, color } = usePlant({ id, hadTasks })
+  const { show, species, step, season, growth, glow, seed, color } = usePlant({ id, hadTasks })
   const tall = show && !VINES.has(species)
   const boxRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ w: number; h: number }>()
@@ -198,7 +236,6 @@ export function Planted({ id, hadTasks, children }: Props & { children: ReactNod
     return () => observer.disconnect()
   }, [tall])
 
-  const season = seasonOf(step)
   const tickStyle = useMemo(
     () =>
       show
@@ -210,8 +247,12 @@ export function Planted({ id, hadTasks, children }: Props & { children: ReactNod
     [show, species, season, color],
   )
 
-  const tallSrc = useMemo(
-    () => (tall && size ? dataUri(tallSvg(species, step, size.w, size.h, seed, color)) : undefined),
+  const drawn = useMemo(
+    () => {
+      if (!tall || !size) return undefined
+      const { svg, blooms } = tallSvg(species, step, size.w, size.h, seed, color)
+      return { src: dataUri(svg), blooms }
+    },
     [tall, species, step, size, seed, color],
   )
 
@@ -219,15 +260,18 @@ export function Planted({ id, hadTasks, children }: Props & { children: ReactNod
     <div className="relative flex min-h-0 flex-1 flex-col" data-tall={tall || undefined} style={tickStyle}>
       {tall && (
         <div ref={boxRef} className="plant-box" aria-hidden>
-          {tallSrc && size && (
-            <img
-              key={glow.key}
-              alt=""
-              src={tallSrc}
-              className={glow.className}
-              style={{ '--glow': color, width: size.w, height: size.h } as CSSProperties}
-              onAnimationEnd={glow.onAnimationEnd}
-            />
+          {drawn && size && (
+            <>
+              <img
+                key={glow.key}
+                alt=""
+                src={drawn.src}
+                className={glow.className}
+                style={{ '--glow': color, width: size.w, height: size.h } as CSSProperties}
+                onAnimationEnd={glow.onAnimationEnd}
+              />
+              <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} style={{ width: size.w, height: size.h }} />
+            </>
           )}
         </div>
       )}

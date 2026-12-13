@@ -235,7 +235,7 @@ function grownStem(pts: Point[], step: number, a0: number, a14: number) {
 // opens a few steps after its buds form. p is the node's place along the full vine, 0 to 1.
 const opensAt = (p: number) => Math.max(38 + 34 * p, 17 + 66 * p)
 
-function sweetPea(L: number, step: number, reach: [number, number], seed: string, pal: Pal) {
+function sweetPea(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[]) {
   const r = rng(hashStr(`${seed}:pea:fields`))
   const gap = wave(r, 60)
   const bloom = wave(r, 90)
@@ -339,7 +339,7 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
         }
         const or = rng(hashStr(`${seed}:pea:open:${i}`))
         const nodeOpen = opensAt((x - 16) / (L - 30)) + 4 * or()
-        const items: { svg: string; x: number; y: number; r: number }[] = []
+        const items: { svg: string; x: number; y: number; r: number; open: boolean }[] = []
         for (let k = 0; k < count; k++) {
           const isBud = hasBud && k === count - 1
           const bSc = sc0 * 0.85 ** k
@@ -367,6 +367,7 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
               x: bx + Math.sin(rad) * 1.5 * bSc,
               y: by - Math.cos(rad) * 1.5 * bSc,
               r: 5.7 * bSc,
+              open: !isPod && step >= at,
             })
           } else {
             const u = uAt(lens[32] - (count - 1 - k) * spacing)
@@ -393,6 +394,7 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
               x: isBud ? bx : bx + Math.sin(rad) * 1.5 * bSc,
               y: isBud ? by : by - Math.cos(rad) * 1.5 * bSc,
               r: isBud ? 2.1 : 5.7 * bSc,
+              open: !isBud && !isPod && step >= at,
             })
           }
         }
@@ -402,6 +404,7 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
           for (const it of items) {
             cluster += it.svg
             placed.push({ x: it.x, y: it.y, r: it.r })
+            if (it.open) blooms.push({ x: it.x, y: it.y })
           }
           fl += scaledAt(x, y, clamp01((end - x - 8) / 10), cluster)
           prevStalk = stalkPts
@@ -431,7 +434,7 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
   return out + fl
 }
 
-function morningGlory(L: number, step: number, reach: [number, number], seed: string, pal: Pal) {
+function morningGlory(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[]) {
   const r = rng(hashStr(`${seed}:glory:fields`))
   const sway = wave(r, 80)
   const gap = wave(r, 55)
@@ -540,6 +543,7 @@ function morningGlory(L: number, step: number, reach: [number, number], seed: st
             `<path d="M${fx1(x + 2)} ${fx1(cy - 1)}Q${fx1((x + 2 + fx) / 2)} ${fx1((cy + fy) / 2)} ${fx1(fx)} ${fx1(fy + 1.5)}" fill="none" stroke="${stemC}" stroke-width=".9"/>` +
               (step < at ? gloryBud(fx, fy + 1.5, deg, pal.light) : glory(fx, fy, fsc * (step < at + 2.5 || step >= fruitAt - 2 ? 0.65 : 1), choose(rFcol, flCols))),
           )
+          if (step >= at) blooms.push({ x: fx, y: fy })
         } else {
           fl += `<path d="M${fx1(x + 2)} ${fx1(cy - 1)}L${fx1(fx)} ${fx1(cy - 3.5)}" fill="none" stroke="${stemC}" stroke-width=".85"/>` + capsule(fx, cy - 5)
         }
@@ -567,7 +571,7 @@ function morningGlory(L: number, step: number, reach: [number, number], seed: st
   return out + fl
 }
 
-function pumpkin(L: number, step: number, reach: [number, number], seed: string, pal: Pal) {
+function pumpkin(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[]) {
   const r = rng(hashStr(`${seed}:pumpkin:fields`))
   const gap = wave(r, 70)
   const bloom = wave(r, 90)
@@ -654,6 +658,7 @@ function pumpkin(L: number, step: number, reach: [number, number], seed: string,
         const ps = (0.55 + 0.5 * size(x + 70) + rPsc * 0.15) * ((0.3 + 0.1 * rYsc) * clamp01((step - setAt) / 3) + (0.6 - 0.1 * rYsc) * clamp01((step - ripeAt + 6) / 6))
         front += pumpkinFruit(x + 5, yt(x + 5) - 4.1 * ps + 0.6, ps, step < ripeAt ? '#7fae4a' : pal.deep)
       }
+      if (step < ripeAt && step >= at) blooms.push({ x: x + 5, y: fy })
       if (step < ripeAt)
         front += scaledAt(
           x + 5,
@@ -949,7 +954,7 @@ const seedWheel = (x: number, y: number, R: number) => {
   return `<g transform="translate(${fx1(x)} ${fx1(y)})"><circle r="${f2(R * 0.52)}" fill="#c4ad66" stroke="${INK}" stroke-width=".7"/>${dots}<circle r="${f2(R * 0.14)}" fill="#8a7440"/></g>`
 }
 
-function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal) {
+function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, blooms: Point[]) {
   const s = W / 42
   const base = H - 4 * s
   const cx = W / 2 + 1
@@ -1031,6 +1036,7 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal) {
       if (step >= at + 24) {
         flowers += seedWheel(x, y, R * tipSc)
       } else if (step >= at) {
+        blooms.push({ x, y })
         const c = rCol < 0.8 ? pal.note : pal.light
         flowers += hollyFlower(x, y, R * fade * (0.5 + 0.5 * clamp01((step - at) / 4)), mixHex('#c9b48a', 0.6 * wilt, c), rRot * 72)
       } else {
@@ -1042,32 +1048,43 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal) {
   return out + stalkSvg[1] + stalkSvg[0] + rosette
 }
 
-export function vineSvg(species: Species, step: number, width: number, reach: [number, number], seed: string, color: string): string {
+// A drawing, and where its open flowers sit as shares of its width and height.
+interface Drawn {
+  svg: string
+  blooms: Point[]
+}
+
+export function vineSvg(species: Species, step: number, width: number, reach: [number, number], seed: string, color: string): Drawn {
   const st = clamp(step, 0, 99)
   const pal = palOf(color)
   const s = 1.35
   const L = width / s
   const r: [number, number] = [reach[0] / s, reach[1] / s]
+  const blooms: Point[] = []
   const body =
     species === 'glory'
-      ? morningGlory(L, st, r, seed, pal)
+      ? morningGlory(L, st, r, seed, pal, blooms)
       : species === 'pumpkin'
-        ? pumpkin(L, st, r, seed, pal)
-        : sweetPea(L, st, r, seed, pal)
+        ? pumpkin(L, st, r, seed, pal, blooms)
+        : sweetPea(L, st, r, seed, pal, blooms)
   // 12px under the soil line, so hanging leaves can poke over the editor's top.
-  return wrapSvg(width, 72, `<g transform="translate(0 60) scale(${s}) translate(0 -30.5)">${body}</g>`)
+  return {
+    svg: wrapSvg(width, 72, `<g transform="translate(0 60) scale(${s}) translate(0 -30.5)">${body}</g>`),
+    blooms: blooms.map((b) => ({ x: (b.x * s) / width, y: (60 + (b.y - 30.5) * s) / 72 })),
+  }
 }
 
-export function tallSvg(species: Species, step: number, width: number, height: number, seed: string, color: string): string {
+export function tallSvg(species: Species, step: number, width: number, height: number, seed: string, color: string): Drawn {
   const st = clamp(step, 0, 99)
   const pal = palOf(color)
+  const blooms: Point[] = []
   const body =
     species === 'bamboo'
       ? bamboo(width, height, st, seed, pal)
       : species === 'hollyhock'
-        ? hollyhock(width, height, st, seed, pal)
+        ? hollyhock(width, height, st, seed, pal, blooms)
         : redwood(width, height, st, seed, pal)
-  return wrapSvg(width, height, body)
+  return { svg: wrapSvg(width, height, body), blooms: blooms.map((b) => ({ x: b.x / width, y: b.y / height })) }
 }
 
 export function tickSvg(species: Species, season: Season, color: string): string {
