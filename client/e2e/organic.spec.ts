@@ -343,13 +343,39 @@ test('a blooming plant has bees by day and fireflies by night, all inside its ma
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
     expect(x).toBeGreaterThan(column.x)
     expect(x).toBeLessThan(column.x + column.width)
-    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.ariaLabel, [x, y])).toBe('Water the plant')
+    // Over the plant a tap waters it or reaches one of its creatures.
+    expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.plant-water, .plant-box'), [x, y])).toBe(true)
   }
 
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect(bees.first()).toBeHidden()
   await expect(flies).toHaveCount(4)
   await expect(flies.first()).toBeVisible()
+
+  // A tapped firefly darts off instead of watering, and the others blink back.
+  await flies.first().click({ force: true })
+  await expect(flies.first()).toHaveClass(/darting/)
+  await expect(page.locator('.plant-bugs.replying')).toHaveCount(1)
+  await expect(page.locator('.plant-rain')).toHaveCount(0)
+  await expect(page.locator('.plant-bugs.replying')).toHaveCount(0)
+  const dot = (await flies.first().locator('i').boundingBox())!
+  expect(dot.x + dot.width).toBeLessThan(column.x)
+  await expect(flies.nth(1)).not.toHaveClass(/darting/)
+})
+
+test("a vine's fireflies stay below the title, so a tap there still edits it", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await setSteps(page, 260)
+  await expect(page.locator('.plant-fly')).toHaveCount(4)
+  const title = (await page.getByPlaceholder('Title').boundingBox())!
+  // Each one's tap target reaches 12px past its glow, and it roams 6px up from where it starts.
+  for (const fly of await page.locator('.plant-fly').all()) {
+    const top = await fly.evaluate((el) => el.getBoundingClientRect().top - new DOMMatrix(getComputedStyle(el).transform).f)
+    expect(top - 6 - 12).toBeGreaterThanOrEqual(title.y + title.height)
+  }
 })
 
 test('a snail sits on the plant, stays put when the plant grows, and hides in its shell when tapped', async ({ browser }) => {
@@ -375,39 +401,35 @@ test('a snail sits on the plant, stays put when the plant grows, and hides in it
   await expect(page.locator('.plant-snail-hiding')).toHaveCount(0)
 })
 
-test("tonight's moon matches real lunar dates and hangs behind the plant in dark mode only", async ({ browser }) => {
+test("tonight's moon matches real lunar dates and hangs behind a tall plant in dark mode only", async ({ browser }) => {
   expect(Math.abs(moonPhase(new Date('2026-06-30T00:57:00Z')) - 0.5)).toBeLessThan(1 / 29.53)
   const newP = moonPhase(new Date('2026-01-18T19:52:00Z'))
   expect(Math.min(newP, 1 - newP)).toBeLessThan(1 / 29.53)
 
   const page = await signIn(browser, `alice-${uid()}`)
   await page.clock.setFixedTime(new Date('2026-06-30T00:57:00Z'))
+  await page.emulateMedia({ colorScheme: 'dark' })
   await chooseTheme(page, 'Organic')
   await taskNote(page, 'Groceries', ['Oat milk'])
   const moon = page.locator('.plant-moon')
+  await expect(page.locator('.vine-band')).toBeVisible()
+  await expect(moon).toHaveCount(0)
 
-  await page.emulateMedia({ colorScheme: 'dark' })
+  await setSteps(page, 160)
   await expect(moon).toBeVisible()
   await expect(moon.locator('.lit')).toBeVisible()
-  const vineMoon = (await moon.boundingBox())!
-  for (const el of await page.locator('.note-header :is(button:not(.plant-water), input, [data-title])').all()) {
-    const b = await el.boundingBox()
-    if (b && b.width) expect(vineMoon.y).toBeGreaterThanOrEqual(b.y + b.height)
-  }
+  const column = (await page.locator('.plant-box').boundingBox())!
+  const box = (await moon.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(column.x)
+  expect(box.x + box.width).toBeLessThanOrEqual(column.x + column.width)
   await page.emulateMedia({ colorScheme: 'light' })
   await expect(moon).toBeHidden()
 
   await page.clock.setFixedTime(new Date('2026-01-18T19:52:00Z'))
-  await setSteps(page, 160)
   await page.emulateMedia({ colorScheme: 'dark' })
+  await page.reload()
   await expect(moon).toBeVisible()
   await expect(moon.locator('.lit')).toHaveCount(0)
-  const column = (await page.locator('.plant-box').boundingBox())!
-  const tallMoon = (await moon.boundingBox())!
-  expect(tallMoon.x).toBeGreaterThanOrEqual(column.x)
-  expect(tallMoon.x + tallMoon.width).toBeLessThanOrEqual(column.x + column.width)
-  await page.emulateMedia({ colorScheme: 'light' })
-  await expect(moon).toBeHidden()
 })
 
 test("the bottom bar's twig matches across days of one month and changes between January and July", async ({ browser }) => {
@@ -449,11 +471,40 @@ test('ticking the last task brings a ladybug onto the plant, and Uncheck all sen
   expect(x).toBeLessThan(column.x + column.width)
   expect(y).toBeGreaterThan(column.y)
   expect(y).toBeLessThan(column.y + column.height)
-  expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('button')?.ariaLabel, [x, y])).toBe('Water the plant')
+
+  // A tap makes it flutter instead of watering, and it stays.
+  await page.mouse.click(x, y)
+  await expect(page.locator('.plant-ladybug.fluttering')).toHaveCount(1)
+  await expect(page.locator('.plant-rain')).toHaveCount(0)
+  await expect(page.locator('.plant-ladybug.fluttering')).toHaveCount(0)
+  await expect(bug).toHaveCount(1)
 
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('button', { name: 'Uncheck all' }).click()
   await expect(bug).toHaveCount(0)
+})
+
+test("an old redwood's owl blinks slowly when tapped", async ({ browser }) => {
+  expect(tallSvg('redwood', 79, 64, 700, 'a', '#2E7D5B').owl).toBeUndefined()
+  const { svg, owl } = tallSvg('redwood', 85, 64, 700, 'a', '#2E7D5B')
+  const at = (v: number) => Math.round(v * 10) / 10
+  expect(svg).toContain(`translate(${at(owl!.x * 64)} ${at(owl!.y * 700)})`)
+
+  const page = await signIn(browser, `alice-${uid()}`)
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await setSteps(page, 185)
+  const lids = page.locator('.plant-owl')
+  const column = (await page.locator('.plant-box').boundingBox())!
+  const box = (await lids.boundingBox())!
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  expect(x).toBeGreaterThan(column.x)
+  expect(x).toBeLessThan(column.x + column.width)
+
+  await page.mouse.click(x, y)
+  await expect(lids.locator('.blinking')).toHaveCount(1)
+  await expect(page.locator('.plant-rain')).toHaveCount(0)
+  await expect(lids.locator('.blinking')).toHaveCount(0)
 })
 
 test('a checked box in a planted note draws its season tick from a data URI with no mask', async ({ browser }) => {

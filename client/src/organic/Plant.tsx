@@ -14,13 +14,20 @@ const share = (n: number) => `${(n * 100).toFixed(1)}%`
 
 // Which open flowers each bee flies between, as shares of the list, and how long its round trip takes.
 const BEES = [[0.15, 0.55, '13s'], [0.9, 0.4, '17s']] as const
-// Where each firefly hangs, as a share of the picture, and how long its drift takes.
+// Where each firefly roams, as a share of the picture, and how long it takes to cross.
 const FLIES = [[0.1, 0.55, '3.1s'], [0.9, 0.7, '4.2s'], [0.35, 0.85, '3.6s'], [0.65, 0.95, '4.8s']] as const
 
 // The layer sits exactly over the plant's picture, so a flower's share of the picture is where its bee goes.
 function Bugs({ blooms, leafy, style }: { blooms: Point[]; leafy: boolean; style?: CSSProperties }) {
+  const [darted, setDarted] = useState<string[]>([])
+  const [reply, setReply] = useState(false)
   return (
-    <span className="plant-bugs" aria-hidden style={style}>
+    <span
+      className={`plant-bugs${reply ? ' replying' : ''}`}
+      aria-hidden
+      style={style}
+      onAnimationEnd={(e) => e.animationName === 'plant-reply' && setReply(false)}
+    >
       {BEES.slice(0, Math.min(2, blooms.length)).map(([from, to, t]) => {
         const a = blooms[Math.floor(from * blooms.length)]
         const b = blooms[Math.floor(to * blooms.length)]
@@ -38,7 +45,21 @@ function Bugs({ blooms, leafy, style }: { blooms: Point[]; leafy: boolean; style
           </span>
         )
       })}
-      {leafy && FLIES.map(([x, y, t]) => <span key={t} className="plant-fly" style={{ '--x': x, '--y': y, '--t': t } as CSSProperties} />)}
+      {/* A tapped firefly flashes and darts off past the near edge, and the others blink back. */}
+      {leafy &&
+        FLIES.map(([x, y, t]) => (
+          <span
+            key={t}
+            className={`plant-fly${darted.includes(t) ? ' darting' : ''}`}
+            style={{ '--x': x, '--y': y, '--t': t, '--away': x > 0.5 ? 1 : -1 } as CSSProperties}
+            onClick={() => {
+              setDarted((d) => [...d, t])
+              setReply(true)
+            }}
+          >
+            <i />
+          </span>
+        ))}
     </span>
   )
 }
@@ -110,8 +131,10 @@ function Moon() {
 function Ladybug({ leaves, seed, allDone, style }: { leaves: Perch[]; seed: string; allDone: boolean; style?: CSSProperties }) {
   const [phase, setPhase] = useState<'gone' | 'arrive' | 'sit' | 'leave'>(allDone ? 'sit' : 'gone')
   const [seen, setSeen] = useState(allDone)
+  const [flutters, setFlutters] = useState(0)
   if (allDone !== seen) {
     setSeen(allDone)
+    setFlutters(0)
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     setPhase(allDone ? (reduced ? 'sit' : 'arrive') : reduced ? 'gone' : 'leave')
   }
@@ -131,12 +154,14 @@ function Ladybug({ leaves, seed, allDone, style }: { leaves: Perch[]; seed: stri
   return (
     <span className="plant-bugs" aria-hidden style={style}>
       <span
-        className={`plant-ladybug${phase === 'arrive' ? ' arriving' : phase === 'leave' ? ' leaving' : ''}`}
+        key={flutters}
+        className={`plant-ladybug${phase === 'arrive' ? ' arriving' : phase === 'leave' ? ' leaving' : flutters ? ' fluttering' : ''}`}
         style={at}
         onAnimationEnd={(e) => {
           if (e.target !== e.currentTarget) return
           if (phase === 'arrive') setPhase('sit')
           else if (phase === 'leave') setPhase('gone')
+          else setFlutters(0)
         }}
       >
         <svg viewBox="0 0 32 32">
@@ -160,6 +185,24 @@ function Ladybug({ leaves, seed, allDone, style }: { leaves: Perch[]; seed: stri
           <circle className="dot" cx="18.7" cy="10.3" r="1.25" />
         </svg>
       </span>
+      {phase === 'sit' && <span className="plant-ladybug-tap" style={at} onClick={() => setFlutters((n) => n + 1)} />}
+    </span>
+  )
+}
+
+function Owl({ owl, style }: { owl: Point & { w: number }; style?: CSSProperties }) {
+  const [blinks, setBlinks] = useState(0)
+  const at = { '--x': share(owl.x), '--y': share(owl.y), '--w': share(owl.w) } as CSSProperties
+  return (
+    <span className="plant-bugs" aria-hidden style={style}>
+      {/* The owl's body in its own units, from its top left, so the lids land on the eyes the drawing put there. */}
+      <svg className="plant-owl" viewBox="0 0 7.6 9.6" style={at}>
+        <g key={blinks} className={blinks ? 'blinking' : undefined} onAnimationEnd={() => setBlinks(0)}>
+          <circle cx="2.35" cy="2.9" r="1.6" />
+          <circle cx="5.25" cy="2.9" r="1.6" />
+        </g>
+      </svg>
+      <span className="plant-owl-tap" style={at} onClick={() => setBlinks((n) => n + 1)} />
     </span>
   )
 }
@@ -315,7 +358,6 @@ export function VineBand(props: Props) {
   if (!visible) return null
   return (
     <>
-      <Moon />
       <img
         ref={ref}
         key={glow.key}
@@ -375,8 +417,8 @@ export function Planted({ id, hadTasks, allDone, children }: Props & { children:
   const drawn = useMemo(
     () => {
       if (!tall || !size) return undefined
-      const { svg, blooms, stem, leaves } = tallSvg(species, step, size.w, size.h, seed, color)
-      return { src: dataUri(svg), blooms, stem, leaves }
+      const { svg, blooms, stem, leaves, owl } = tallSvg(species, step, size.w, size.h, seed, color)
+      return { src: dataUri(svg), blooms, stem, leaves, owl }
     },
     [tall, species, step, size, seed, color],
   )
@@ -399,6 +441,7 @@ export function Planted({ id, hadTasks, allDone, children }: Props & { children:
               {season !== 'sprout' && <Snail stem={drawn.stem} w={size.w} h={size.h} seed={seed} style={{ width: size.w, height: size.h }} />}
               <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} style={{ width: size.w, height: size.h }} />
               <Ladybug leaves={drawn.leaves} seed={seed} allDone={allDone} style={{ width: size.w, height: size.h }} />
+              {drawn.owl && <Owl owl={drawn.owl} style={{ width: size.w, height: size.h }} />}
             </>
           )}
         </div>

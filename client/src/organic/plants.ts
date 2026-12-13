@@ -741,7 +741,7 @@ function hangLeaf(W: number, kind: LeafKind, len: number, wid: number, x: number
   return leaf(kind, len, wid, x, y, a, color, note, r, sc)
 }
 
-function redwood(W: number, H: number, step: number, seed: string, pal: Pal, stem: Point[], leaves: Perch[]) {
+function redwood(W: number, H: number, step: number, seed: string, pal: Pal, stem: Point[], leaves: Perch[], owls: (Point & { w: number })[]) {
   const s = W / 42
   const base = H - 4 * s
   const cx = W / 2 + 1
@@ -837,8 +837,11 @@ function redwood(W: number, H: number, step: number, seed: string, pal: Pal, ste
         )
       }
     }
-    if (i === owlI && step >= 80)
-      owl = `<g transform="translate(${fx1(cx - hw * 0.6)} ${fx1(y - 1.1 * s + droop / 8 - 4.4 * s)}) scale(${f2(s)})"><ellipse rx="3.8" ry="4.8" fill="#9a7650" stroke="${INK}" stroke-width=".7"/><path d="M-3 -3.4L-2.6 -6.4L-0.9 -4.3M3 -3.4L2.6 -6.4L0.9 -4.3" fill="#9a7650" stroke="${INK}" stroke-width=".6" stroke-linejoin="round"/><circle cx="-1.45" cy="-1.9" r="1.35" fill="#fff8e0" stroke="${INK}" stroke-width=".4"/><circle cx="1.45" cy="-1.9" r="1.35" fill="#fff8e0" stroke="${INK}" stroke-width=".4"/><circle cx="-1.45" cy="-1.9" r=".6" fill="${INK}"/><circle cx="1.45" cy="-1.9" r=".6" fill="${INK}"/><path d="M-.5 -.6L0 .4L.5 -.6Z" fill="#e3a33a"/><ellipse cy="1.6" rx="2.2" ry="2.4" fill="${pal.light}" stroke="${INK}" stroke-width=".4"/></g>`
+    if (i === owlI && step >= 80) {
+      const [ox, oy] = [cx - hw * 0.6, y - 1.1 * s + droop / 8 - 4.4 * s]
+      owls.push({ x: ox, y: oy, w: 7.6 * s })
+      owl = `<g transform="translate(${fx1(ox)} ${fx1(oy)}) scale(${f2(s)})"><ellipse rx="3.8" ry="4.8" fill="#9a7650" stroke="${INK}" stroke-width=".7"/><path d="M-3 -3.4L-2.6 -6.4L-0.9 -4.3M3 -3.4L2.6 -6.4L0.9 -4.3" fill="#9a7650" stroke="${INK}" stroke-width=".6" stroke-linejoin="round"/><circle cx="-1.45" cy="-1.9" r="1.35" fill="#fff8e0" stroke="${INK}" stroke-width=".4"/><circle cx="1.45" cy="-1.9" r="1.35" fill="#fff8e0" stroke="${INK}" stroke-width=".4"/><circle cx="-1.45" cy="-1.9" r=".6" fill="${INK}"/><circle cx="1.45" cy="-1.9" r=".6" fill="${INK}"/><path d="M-.5 -.6L0 .4L.5 -.6Z" fill="#e3a33a"/><ellipse cy="1.6" rx="2.2" ry="2.4" fill="${pal.light}" stroke="${INK}" stroke-width=".4"/></g>`
+    }
   }
   front += `<path d="M${fx1(cx)} ${fx1(top + 3 * s)}L${fx1(cx)} ${fx1(top - 3 * s)}" fill="none" stroke="#3a7a43" stroke-width="${f2(1.6 * s)}" stroke-linecap="round"/>`
   if (!leaves.length) leaves.push({ x: cx, y: seedY - seedLen * 0.5, deg: -90 })
@@ -1100,12 +1103,13 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, b
   return out + stalkSvg[1] + stalkSvg[0] + rosette
 }
 
-// A drawing, where its open flowers and leaves sit and its main stem's path, all as shares of its width and height.
+// A drawing, where its open flowers, leaves and owl sit and its main stem's path, all as shares of its width and height.
 interface Drawn {
   svg: string
   blooms: Point[]
   stem: Point[]
   leaves: Perch[]
+  owl?: Point & { w: number }
 }
 
 export function vineSvg(species: Species, step: number, width: number, reach: [number, number], seed: string, color: string): Drawn {
@@ -1139,18 +1143,20 @@ export function tallSvg(species: Species, step: number, width: number, height: n
   const blooms: Point[] = []
   const stem: Point[] = []
   const leaves: Perch[] = []
+  const owls: (Point & { w: number })[] = []
   const body =
     species === 'bamboo'
       ? bamboo(width, height, st, seed, pal, stem, leaves)
       : species === 'hollyhock'
         ? hollyhock(width, height, st, seed, pal, blooms, stem, leaves)
-        : redwood(width, height, st, seed, pal, stem, leaves)
+        : redwood(width, height, st, seed, pal, stem, leaves, owls)
   const toShare = (p: Point): Point => ({ x: p.x / width, y: p.y / height })
   return {
     svg: wrapSvg(width, height, body),
     blooms: blooms.map(toShare),
     stem: stem.map(toShare),
     leaves: leaves.map((l) => ({ ...toShare(l), deg: l.deg })),
+    owl: owls[0] && { ...toShare(owls[0]), w: owls[0].w / width },
   }
 }
 

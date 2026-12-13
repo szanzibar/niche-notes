@@ -348,19 +348,54 @@ html[data-look="organic"] .plant-bee svg {
 }
 html[data-look="organic"] .plant-bee .wing { fill: #eaf4ff; }
 html[data-look="organic"] .plant-bee .body { fill: #ffd23f; }
-/* A firefly drifts 7px either way. */
+/* A firefly roams --roam-x and --roam-y either way, and its glow stays inside the layer. */
 html[data-look="organic"] .plant-fly {
+  --roam-x: 12px;
+  --roam-y: 16px;
   position: absolute;
-  left: calc(7px + (100% - 19px) * var(--x));
-  top: calc(7px + (100% - 19px) * var(--y));
+  z-index: 1;
+  left: calc(7px + var(--roam-x) + (100% - 19px - 2 * var(--roam-x)) * var(--x));
+  top: calc(7px + var(--roam-y) + (100% - 19px - 2 * var(--roam-y)) * var(--y));
   width: 5px;
   height: 5px;
+}
+/* A vine's strip is wide and short, so its fireflies roam a band below the title, where a tap still edits it, and above
+   the strip's bottom edge, which would cut off their glow. */
+html[data-look="organic"] .note-header .plant-fly {
+  --roam-x: 20px;
+  --roam-y: 6px;
+  top: calc(26px + 26px * var(--y));
+}
+html[data-look="organic"] .plant-fly > i, html[data-look="organic"] .plant-fly::after {
+  position: absolute;
+  inset: 0;
   border-radius: 50%;
   background: #ffe58a;
   box-shadow: 0 0 8px 3px rgb(255 214 90 / 0.55);
   opacity: 0.25;
 }
-html[data-look="organic"] .plant-fly:nth-child(even) { --dx: -7px; --dy: 6px; }
+html[data-look="organic"] .plant-fly::after {
+  content: "";
+  background: #fff3b8;
+  box-shadow: 0 0 10px 4px rgb(255 224 120 / 0.7);
+  opacity: 0;
+}
+html[data-look="organic"] .plant-fly::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  pointer-events: auto;
+}
+html[data-look="organic"] .plant-fly.darting::before, html[data-look="organic"] .plant-fly.darting::after { display: none; }
+html[data-look="organic"] .plant-fly.darting > i { animation: plant-dart 0.9s ease-in forwards; }
+@keyframes plant-dart {
+  0% { opacity: 1; scale: 2.2; }
+  25% { opacity: 1; scale: 1.4; translate: calc(var(--away) * 10px) -14px; }
+  100% { opacity: 1; scale: 1.2; translate: calc(var(--away) * 140px) -160px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-look="organic"] .plant-fly.darting > i { animation-timing-function: steps(1, end); }
+}
 /* Bees fly by day and fireflies glow at night, so neither draws in the other's scheme. */
 html[data-look="organic"][data-theme="dark"] .plant-bee, html[data-look="organic"][data-theme="light"] .plant-fly { display: none; }
 @media (prefers-color-scheme: light) {
@@ -418,11 +453,6 @@ html[data-look="organic"] .plant-box > .plant-moon {
   left: 50%;
   translate: -50% 0;
 }
-html[data-look="organic"] .note-header > .plant-moon {
-  right: 1.25rem;
-  bottom: 1.25rem;
-  z-index: 0;
-}
 html[data-look="organic"] .plant-moon svg {
   display: block;
   width: 16px;
@@ -430,9 +460,6 @@ html[data-look="organic"] .plant-moon svg {
   overflow: visible;
 }
 html[data-look="organic"] .plant-moon .disc { fill: rgb(243 233 198 / 0.12); }
-/* A vine's header keeps its bright color at night, where a pale moon needs a dark disc and a shadow to show. */
-html[data-look="organic"] .note-header > .plant-moon svg { filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.45)); }
-html[data-look="organic"] .note-header > .plant-moon .disc { fill: rgb(0 0 0 / 0.22); }
 html[data-look="organic"] .plant-moon .lit {
   fill: #f3e9c6;
   filter: drop-shadow(0 0 3px rgb(243 233 198 / 0.55));
@@ -494,9 +521,15 @@ html[data-look="organic"] .plant-float {
     97% { scale: var(--face) 1; }
   }
   @keyframes plant-bee-buzz { from { rotate: -5deg; } to { rotate: 5deg; } }
-  html[data-look="organic"] .plant-fly { animation: plant-drift var(--t) ease-in-out 16 alternate both, plant-blink 2.4s ease-in-out 25 both; }
-  @keyframes plant-drift { to { translate: var(--dx, 7px) var(--dy, -6px); } }
+  /* Its two axes take different times, so its path never repeats. */
+  html[data-look="organic"] .plant-fly { animation: plant-roam-x var(--t) ease-in-out 14 alternate both, plant-roam-y calc(var(--t) * 1.4) ease-in-out 10 alternate both; }
+  html[data-look="organic"] .plant-fly:nth-child(even) { animation-direction: alternate-reverse, alternate; }
+  @keyframes plant-roam-x { from { translate: calc(-1 * var(--roam-x)) 0; } to { translate: var(--roam-x) 0; } }
+  @keyframes plant-roam-y { from { transform: translateY(var(--roam-y)); } to { transform: translateY(calc(-1 * var(--roam-y))); } }
+  html[data-look="organic"] .plant-fly > i { animation: plant-blink 2.4s ease-in-out 25 both; }
   @keyframes plant-blink { 50% { opacity: 1; } }
+  html[data-look="organic"] .plant-bugs.replying .plant-fly::after { animation: plant-reply 1.2s ease-in-out 0.35s both; }
+  @keyframes plant-reply { 30%, 70% { opacity: 1; } 50% { opacity: 0.1; } }
   html[data-look="organic"] .plant-float { animation: plant-rise 1.4s ease-out both; }
   @keyframes plant-rise {
     0% { translate: 0 8px; scale: 0.8; opacity: 0; }
@@ -550,7 +583,46 @@ html[data-look="organic"] .plant-ladybug :is(.wing-l, .wing-r) {
   transform-box: view-box;
   transform-origin: 16px 12.2px;
 }
+html[data-look="organic"] .plant-ladybug-tap, html[data-look="organic"] .plant-owl-tap {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  pointer-events: auto;
+}
+html[data-look="organic"] .plant-owl {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  translate: -50% -50%;
+  overflow: visible;
+}
+html[data-look="organic"] .plant-owl circle {
+  fill: #9a7650;
+  stroke: #27231f;
+  stroke-width: 0.4;
+}
+/* The lids hang above the eyes until a tap lowers them for one slow blink. */
+html[data-look="organic"] .plant-owl g {
+  transform-box: view-box;
+  transform-origin: 0 1.3px;
+  scale: 1 0;
+}
 @media (prefers-reduced-motion: no-preference) {
+  html[data-look="organic"] .plant-owl .blinking { animation: plant-owl-blink 1.4s ease-in-out; }
+  @keyframes plant-owl-blink { 35%, 55% { scale: 1 1; } }
+  /* A tap makes it lift its wing cases and flutter for a moment, then it settles back on its leaf. */
+  html[data-look="organic"] .plant-ladybug.fluttering { animation: plant-ladybug-hop 1.2s ease-in-out; }
+  html[data-look="organic"] .plant-ladybug.fluttering .wing-l { animation: plant-ladybug-wl-flutter 1.2s ease-in-out; }
+  html[data-look="organic"] .plant-ladybug.fluttering .wing-r { animation: plant-ladybug-wr-flutter 1.2s ease-in-out; }
+  @keyframes plant-ladybug-hop { 20%, 75% { translate: 0 -3px; } 45% { translate: 0 -6px; } }
+  @keyframes plant-ladybug-wl-flutter { 15%, 35%, 55%, 75% { rotate: 32deg; } 25%, 45%, 65% { rotate: 22deg; } }
+  @keyframes plant-ladybug-wr-flutter { 15%, 35%, 55%, 75% { rotate: -32deg; } 25%, 45%, 65% { rotate: -22deg; } }
+
   /* It drifts down in lazy swoops, side to side, before it settles. */
   html[data-look="organic"] .plant-ladybug.arriving { animation: plant-ladybug-in 4.5s ease-in-out both; }
   html[data-look="organic"] .plant-ladybug.arriving .wing-l { animation: plant-ladybug-wl-in 4.5s ease-in-out both; }
