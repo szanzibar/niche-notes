@@ -43,44 +43,27 @@ function Bugs({ blooms, leafy, style }: { blooms: Point[]; leafy: boolean; style
   )
 }
 
-function Snail({ stem, w, h, style }: { stem: Point[]; w: number; h: number; style?: CSSProperties }) {
-  // Read once on mount so the snail never moves while the note stays open.
-  const [week] = useState(() => {
-    const now = new Date()
-    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7))
-    return Math.min(1, Math.max(0, (now.getTime() - monday.getTime()) / (7 * 24 * 3600e3)))
+// A seeded spot on the stem, new each day and fixed when the note opens, so growth never moves it.
+function Snail({ stem, w, h, seed, style }: { stem: Point[]; w: number; h: number; seed: string; style?: CSSProperties }) {
+  const [spot] = useState(() => {
+    if (stem.length < 2) return undefined
+    const f = (0.15 + 0.7 * rng(hashStr(`${seed}:snail:${new Date().toDateString()}`))()) * (stem.length - 1)
+    const i = Math.min(Math.floor(f), stem.length - 2)
+    const [a, b] = [stem[i], stem[i + 1]]
+    const u = f - i
+    const deg = (Math.atan2((b.y - a.y) * h, (b.x - a.x) * w) * 180) / Math.PI
+    return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, angle: `${deg.toFixed(1)}deg` }
   })
-  if (stem.length < 2) return null
-
-  const dists = [0]
-  for (let i = 1; i < stem.length; i++)
-    dists.push(dists[i - 1] + Math.hypot((stem[i].x - stem[i - 1].x) * w, (stem[i].y - stem[i - 1].y) * h))
-  const total = dists[dists.length - 1]
-  if (total < 1) return null
-
-  const pad = Math.min(7, total * 0.08)
-  const at = pad + (total - 2 * pad) * week
-  const pointAt = (d: number) => {
-    let i = 1
-    while (i < dists.length - 1 && dists[i] < d) i++
-    const a = stem[i - 1]
-    const b = stem[i]
-    const u = (d - dists[i - 1]) / (dists[i] - dists[i - 1] || 1)
-    return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }
-  }
-  const now = pointAt(at)
-  const prev = pointAt(Math.max(0, at - 4))
-  const next = pointAt(Math.min(total, at + 4))
-  const angle = `${((Math.atan2((next.y - prev.y) * h, (next.x - prev.x) * w) * 180) / Math.PI).toFixed(1)}deg`
+  if (!spot) return null
 
   return (
     <span className="plant-bugs" aria-hidden style={style}>
       <svg
         className="plant-snail"
         viewBox="0 0 28 22"
-        style={{ '--sx': share(now.x), '--sy': share(now.y), '--angle': angle } as CSSProperties}
+        style={{ '--sx': share(spot.x), '--sy': share(spot.y), '--angle': spot.angle } as CSSProperties}
       >
-        <g className="plant-snail-body">
+        <g>
           <path className="stalk" d="M21 15.8L20.5 11.2M23.5 16L26 12.2" fill="none" strokeLinecap="round" />
           <circle className="eye" cx="20.4" cy="10.8" r="1.4" />
           <circle className="eye" cx="26.2" cy="11.8" r="1.4" />
@@ -342,7 +325,7 @@ export function VineBand(props: Props) {
         src={drawn?.src}
         onAnimationEnd={glow.onAnimationEnd}
       />
-      {drawn && season !== 'sprout' && <Snail stem={drawn.stem} w={drawn.w} h={drawn.h} />}
+      {drawn && season !== 'sprout' && <Snail stem={drawn.stem} w={drawn.w} h={drawn.h} seed={seed} />}
       {drawn && <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} />}
       {drawn && <Ladybug leaves={drawn.leaves} seed={seed} allDone={props.allDone} />}
       <Water growth={growth} />
@@ -413,7 +396,7 @@ export function Planted({ id, hadTasks, allDone, children }: Props & { children:
                 style={{ '--glow': color, width: size.w, height: size.h } as CSSProperties}
                 onAnimationEnd={glow.onAnimationEnd}
               />
-              {season !== 'sprout' && <Snail stem={drawn.stem} w={size.w} h={size.h} style={{ width: size.w, height: size.h }} />}
+              {season !== 'sprout' && <Snail stem={drawn.stem} w={size.w} h={size.h} seed={seed} style={{ width: size.w, height: size.h }} />}
               <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} style={{ width: size.w, height: size.h }} />
               <Ladybug leaves={drawn.leaves} seed={seed} allDone={allDone} style={{ width: size.w, height: size.h }} />
             </>

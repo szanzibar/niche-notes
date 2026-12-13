@@ -369,15 +369,14 @@ html[data-look="organic"][data-theme="dark"] .plant-bee, html[data-look="organic
 @media (prefers-color-scheme: dark) {
   html[data-look="organic"]:not([data-theme="light"]) .plant-bee { display: none; }
 }
-/* The snail sleeps tucked into its shell in light mode and stretches out along the stem at night. */
 html[data-look="organic"] .plant-snail {
   position: absolute;
   left: var(--sx);
   top: var(--sy);
-  width: 15px;
-  height: 12px;
-  margin: -10.9px 0 0 -7.5px;
-  transform-origin: 7.5px 10.9px;
+  width: 21px;
+  height: 16.5px;
+  margin: -15.3px 0 0 -10.5px;
+  transform-origin: 10.5px 15.3px;
   rotate: var(--angle);
   overflow: visible;
 }
@@ -388,10 +387,6 @@ html[data-look="organic"] .plant-snail .spiral { stroke: #27231f; stroke-width: 
 html[data-look="organic"] .plant-snail .foot { fill: #f0e2c6; stroke: #27231f; stroke-width: 1.5; }
 html[data-look="organic"] .plant-snail .stalk { stroke: #f0e2c6; stroke-width: 1.6; }
 html[data-look="organic"] .plant-snail .eye { fill: #f0e2c6; stroke: #27231f; stroke-width: 1.1; }
-html[data-look="organic"][data-theme="light"] .plant-snail-body { display: none; }
-@media (prefers-color-scheme: light) {
-  html[data-look="organic"]:not([data-theme="dark"]) .plant-snail-body { display: none; }
-}
 html[data-look="organic"] .plant-moon {
   position: absolute;
   pointer-events: none;
@@ -454,7 +449,7 @@ html[data-look="organic"] .plant-float {
     93%, 100% { translate: var(--ax) var(--ay); }
   }
   @keyframes plant-bee-leave {
-    to { translate: calc(var(--ax) + 20%) calc(var(--ay) - 40%); opacity: 0; }
+    to { translate: calc(var(--ax) + 60%) calc(var(--ay) - 110%); }
   }
   /* It never stops: loops beside a flower, arcs to the next, lands once a round trip and turns to face where it goes. */
   html[data-look="organic"] .plant-bee svg { animation: plant-bee-wander var(--t) ease-in-out 4, plant-bee-buzz 0.18s linear 330 alternate; }
@@ -472,8 +467,9 @@ html[data-look="organic"] .plant-float {
     74% { translate: 4px -9px; }
     82% { translate: -3px 3px; }
     90% { translate: 12px -3px; }
-    64% { scale: var(--face) 1; }
-    70%, 94% { scale: calc(-1 * var(--face)) 1; }
+    66.9% { scale: var(--face) 1; }
+    67%, 96.9% { scale: calc(-1 * var(--face)) 1; }
+    97% { scale: var(--face) 1; }
   }
   @keyframes plant-bee-buzz { from { rotate: -5deg; } to { rotate: 5deg; } }
   html[data-look="organic"] .plant-fly { animation: plant-drift var(--t) ease-in-out 16 alternate both, plant-blink 2.4s ease-in-out 25 both; }
@@ -538,12 +534,11 @@ html[data-look="organic"] .plant-ladybug :is(.wing-l, .wing-r) {
   html[data-look="organic"] .plant-ladybug.arriving .wing-l { animation: plant-ladybug-wl-in 4.5s ease-in-out both; }
   html[data-look="organic"] .plant-ladybug.arriving .wing-r { animation: plant-ladybug-wr-in 4.5s ease-in-out both; }
   @keyframes plant-ladybug-in {
-    0% { translate: var(--fly-x) -56px; rotate: calc(var(--deg) - var(--bank)); scale: 0.8; opacity: 0; }
-    10% { opacity: 1; }
+    0% { translate: calc(var(--fly-x) * 5) -80px; rotate: calc(var(--deg) - var(--bank)); scale: 0.8; }
     30% { translate: calc(var(--fly-x) * -0.4) -38px; rotate: calc(var(--deg) + var(--bank)); scale: 0.88; }
     52% { translate: calc(var(--fly-x) * 0.7) -20px; rotate: calc(var(--deg) - var(--bank)); scale: 0.94; }
     72% { translate: calc(var(--fly-x) * -0.25) -8px; rotate: calc(var(--deg) + var(--bank) * 0.5); scale: 1; }
-    86%, 100% { translate: 0 0; rotate: var(--deg); scale: 1; opacity: 1; }
+    86%, 100% { translate: 0 0; rotate: var(--deg); scale: 1; }
   }
   @keyframes plant-ladybug-wl-in {
     0%, 84% { rotate: 34deg; }
@@ -554,14 +549,15 @@ html[data-look="organic"] .plant-ladybug :is(.wing-l, .wing-r) {
     100% { rotate: 0deg; }
   }
 
-  html[data-look="organic"] .plant-ladybug.leaving { animation: plant-ladybug-out 0.8s ease-in both; }
-  html[data-look="organic"] .plant-ladybug.leaving .wing-l { animation: plant-ladybug-wl-out 0.8s ease-in both; }
-  html[data-look="organic"] .plant-ladybug.leaving .wing-r { animation: plant-ladybug-wr-out 0.8s ease-in both; }
+  html[data-look="organic"] .plant-ladybug.leaving { animation: plant-ladybug-out 1.6s ease-in both; }
+  html[data-look="organic"] .plant-ladybug.leaving .wing-l { animation: plant-ladybug-wl-out 1.6s ease-in both; }
+  html[data-look="organic"] .plant-ladybug.leaving .wing-r { animation: plant-ladybug-wr-out 1.6s ease-in both; }
+  /* Flying in and off, it crosses the edge of the plant's area, which cuts it off. */
   @keyframes plant-ladybug-out {
-    0% { translate: 0 0; rotate: var(--deg); scale: 1; opacity: 1; }
-    20% { translate: 0 -2px; rotate: var(--deg); scale: 1.03; opacity: 1; }
-    58% { translate: calc(var(--fly-x) * -0.45) -18px; rotate: calc(var(--deg) + var(--bank) * 0.5); scale: 0.95; opacity: 0.95; }
-    100% { translate: calc(var(--fly-x) * -1) -42px; rotate: calc(var(--deg) + var(--bank)); scale: 0.72; opacity: 0; }
+    0% { translate: 0 0; rotate: var(--deg); scale: 1; }
+    20% { translate: 0 -2px; rotate: var(--deg); scale: 1.03; }
+    58% { translate: calc(var(--fly-x) * -1.5) -28px; rotate: calc(var(--deg) + var(--bank) * 0.5); scale: 0.95; }
+    100% { translate: calc(var(--fly-x) * -5) -80px; rotate: calc(var(--deg) + var(--bank)); scale: 0.85; }
   }
   @keyframes plant-ladybug-wl-out {
     0% { rotate: 0deg; }

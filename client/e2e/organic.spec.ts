@@ -352,39 +352,21 @@ test('a blooming plant has bees by day and fireflies by night, all inside its ma
   await expect(flies.first()).toBeVisible()
 })
 
-test('a snail climbs the plant over the week, sleeps by day and crawls at night', async ({ browser }) => {
+test('a snail sits on the plant and stays put when the plant grows', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await chooseTheme(page, 'Organic')
-  await taskNote(page, 'Groceries', ['Oat milk'])
-
-  // Monday morning (2026-06-01), then Saturday evening (2026-06-06).
-  await page.clock.setFixedTime(new Date(2026, 5, 1, 8, 0))
+  await taskNote(page, 'Groceries', ['Oat milk', 'Bread'])
   await setSteps(page, 560)
   const snail = page.locator('.plant-snail')
-  const body = page.locator('.plant-snail-body')
+  await expect(snail).toBeVisible()
   const column = (await page.locator('.plant-box').boundingBox())!
+  const before = (await snail.boundingBox())!
+  expect(before.x + before.width / 2).toBeGreaterThan(column.x)
+  expect(before.x + before.width / 2).toBeLessThan(column.x + column.width)
 
-  await page.emulateMedia({ colorScheme: 'light' })
-  await expect(snail).toBeVisible()
-  await expect(body).toBeHidden()
-  const mon = (await snail.boundingBox())!
-  expect(mon.x + mon.width / 2).toBeGreaterThan(column.x)
-  expect(mon.x + mon.width / 2).toBeLessThan(column.x + column.width)
-  expect(mon.y + mon.height / 2).toBeGreaterThan(column.y)
-  expect(mon.y + mon.height / 2).toBeLessThan(column.y + column.height)
-
-  await page.clock.setFixedTime(new Date(2026, 5, 6, 20, 0))
-  await page.reload()
-  await page.emulateMedia({ colorScheme: 'dark' })
-  await expect(snail).toBeVisible()
-  await expect(body).toBeVisible()
-  const sat = (await snail.boundingBox())!
-  expect(sat.x + sat.width / 2).toBeGreaterThan(column.x)
-  expect(sat.x + sat.width / 2).toBeLessThan(column.x + column.width)
-  expect(sat.y + sat.height / 2).toBeGreaterThan(column.y)
-  expect(sat.y + sat.height / 2).toBeLessThan(column.y + column.height)
-  // A tall plant climbs upward, so Saturday is higher up the column than Monday.
-  expect(sat.y).toBeLessThan(mon.y)
+  await page.locator('.editor-body [role=checkbox]').first().click()
+  await expect(page.locator('.plant-glow')).toBeVisible()
+  expect(await snail.boundingBox()).toEqual(before)
 })
 
 test("tonight's moon matches real lunar dates and hangs behind the plant in dark mode only", async ({ browser }) => {
