@@ -7,7 +7,7 @@ import { store } from '../sync/store'
 import { settings } from '../sync/tree'
 import { plantSteps, STEPS_A_LIFE, waterPlant } from './plant-steps'
 import type { Point } from './noise'
-import { seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg } from './plants'
+import { moonPhase, seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg } from './plants'
 
 const dataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`
 const share = (n: number) => `${(n * 100).toFixed(1)}%`
@@ -109,6 +109,26 @@ function Snail({ stem, w, h, style }: { stem: Point[]; w: number; h: number; sty
           fill="none"
           strokeLinecap="round"
         />
+      </svg>
+    </span>
+  )
+}
+
+function Moon() {
+  const [phase] = useState(() => moonPhase())
+  const r = 8
+  const c = Math.cos(phase * 2 * Math.PI)
+  const lit = Math.min(phase, 1 - phase) >= 0.03
+  const waxing = phase < 0.5
+  const rx = r * Math.abs(c)
+  const d =
+    `M${r} 0A${r} ${r} 0 0 ${waxing ? 1 : 0} ${r} ${r * 2}` +
+    (rx < 0.05 ? `L${r} 0Z` : `A${rx.toFixed(2)} ${r} 0 0 ${waxing !== (c > 0) ? 1 : 0} ${r} 0Z`)
+  return (
+    <span className="plant-moon" aria-hidden>
+      <svg viewBox="0 0 16 16">
+        <circle className="disc" cx={r} cy={r} r={r} />
+        {lit && <path className="lit" d={d} />}
       </svg>
     </span>
   )
@@ -264,6 +284,7 @@ export function VineBand(props: Props) {
   if (!visible) return null
   return (
     <>
+      <Moon />
       <img
         ref={ref}
         key={glow.key}
@@ -332,6 +353,7 @@ export function Planted({ id, hadTasks, children }: Props & { children: ReactNod
     <div className="relative flex min-h-0 flex-1 flex-col" data-tall={tall || undefined} style={tickStyle}>
       {tall && (
         <div ref={boxRef} className="plant-box" aria-hidden>
+          <Moon />
           {drawn && size && (
             <>
               <img

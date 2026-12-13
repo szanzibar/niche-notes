@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import * as Y from 'yjs'
-import { SPECIES, tallSvg, VINES, vineSvg } from '../src/organic/plants'
+import { moonPhase, SPECIES, tallSvg, VINES, vineSvg } from '../src/organic/plants'
 import { lineEnd, newNote, phoneOnly, row, settle, signIn, test, uid } from './helpers'
 
 async function chooseTheme(page: Page, name: string) {
@@ -386,6 +386,41 @@ test('a snail climbs the plant over the week, sleeps by day and crawls at night'
   expect(sat.y + sat.height / 2).toBeLessThan(column.y + column.height)
   // A tall plant climbs upward, so Saturday is higher up the column than Monday.
   expect(sat.y).toBeLessThan(mon.y)
+})
+
+test("tonight's moon matches real lunar dates and hangs behind the plant in dark mode only", async ({ browser }) => {
+  expect(Math.abs(moonPhase(new Date('2026-06-30T00:57:00Z')) - 0.5)).toBeLessThan(1 / 29.53)
+  const newP = moonPhase(new Date('2026-01-18T19:52:00Z'))
+  expect(Math.min(newP, 1 - newP)).toBeLessThan(1 / 29.53)
+
+  const page = await signIn(browser, `alice-${uid()}`)
+  await page.clock.setFixedTime(new Date('2026-06-30T00:57:00Z'))
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  const moon = page.locator('.plant-moon')
+
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(moon).toBeVisible()
+  await expect(moon.locator('.lit')).toBeVisible()
+  const vineMoon = (await moon.boundingBox())!
+  for (const el of await page.locator('.note-header :is(button:not(.plant-water), input, [data-title])').all()) {
+    const b = await el.boundingBox()
+    if (b && b.width) expect(vineMoon.y).toBeGreaterThanOrEqual(b.y + b.height)
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(moon).toBeHidden()
+
+  await page.clock.setFixedTime(new Date('2026-01-18T19:52:00Z'))
+  await setSteps(page, 160)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(moon).toBeVisible()
+  await expect(moon.locator('.lit')).toHaveCount(0)
+  const column = (await page.locator('.plant-box').boundingBox())!
+  const tallMoon = (await moon.boundingBox())!
+  expect(tallMoon.x).toBeGreaterThanOrEqual(column.x)
+  expect(tallMoon.x + tallMoon.width).toBeLessThanOrEqual(column.x + column.width)
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(moon).toBeHidden()
 })
 
 test('a checked box in a planted note draws its season tick from a data URI with no mask', async ({ browser }) => {
