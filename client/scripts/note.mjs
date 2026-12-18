@@ -1,21 +1,18 @@
 #!/usr/bin/env node
-// Read and tick notes from the terminal, through the same channel the app uses.
-//   ./client/scripts/note.mjs list
-//   ./client/scripts/note.mjs show "<title>"
-//   ./client/scripts/note.mjs check "<title>" "<item text>"
-//   ./client/scripts/note.mjs bullet "<title>" "<heading>" "<text>"
-//   ./client/scripts/note.mjs rewrite "<title>" "<line text>" "<text>"
-//   ./client/scripts/note.mjs tasks show | check "<item>" | bullet "<heading>" "<text>" | rewrite "<old>" "<new>"
+// Read and edit notes from the terminal, through the same channel the app uses.
+//   note.mjs <link> show | add "<lines>" | check "<item>" | bullet "<heading>" "<text>" | rewrite "<old>" "<new>"
+// A note's link reaches just that note on whichever server the link is for. Outside this repo it runs on
+// Node 22 or newer beside `npm i yjs phoenix`, which is how the link's page tells AI agents to use it.
+//   ./client/scripts/note.mjs tasks ...   the same, on PUBLIC_DEV_TASK_LIST from .env
+//   ./client/scripts/note.mjs list | show "<title>" | check "<title>" "<item>" | ...   every note of a dev user
 // NOTES_URL (default http://localhost:4100) and NOTES_AS (dev login name, default dev).
-// NOTES_LINK, a note's guest link, reads and ticks just that note on whichever server the link is for.
-// The `tasks` form reads PUBLIC_DEV_TASK_LIST from .env so callers need no env prefix or title arg.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { Socket } from 'phoenix'
 import * as Y from 'yjs'
 
 const ENV = new URL('../../.env', import.meta.url)
 const argv = process.argv.slice(2)
-const tasksMode = argv[0] === 'tasks'
+const linkMode = argv[0] === 'tasks' || /^https?:\/\//.test(argv[0] ?? '')
 const taskLink = () => {
   if (!existsSync(ENV)) return undefined
   const line = readFileSync(ENV, 'utf8')
@@ -23,25 +20,27 @@ const taskLink = () => {
     .find((l) => l.startsWith('PUBLIC_DEV_TASK_LIST='))
   return line?.slice('PUBLIC_DEV_TASK_LIST='.length).trim() || undefined
 }
-const LINK = tasksMode ? (process.env.NOTES_LINK ?? taskLink()) : process.env.NOTES_LINK
-if (tasksMode && !LINK) {
+const LINK = argv[0] === 'tasks' ? taskLink() : linkMode ? argv[0] : undefined
+if (linkMode && !LINK) {
   console.error('PUBLIC_DEV_TASK_LIST not found in .env')
   process.exit(1)
 }
 const BASE = LINK ? new URL(LINK).origin : (process.env.NOTES_URL ?? 'http://localhost:4100')
 const AS = process.env.NOTES_AS ?? 'dev'
-const [command, titleArg, itemArg, textArg] = tasksMode ? [argv[1], '', ...argv.slice(2)] : argv
+const [command, titleArg, itemArg, textArg] = linkMode ? [argv[1], '', ...argv.slice(2)] : argv
 
-// A visit without the guest's cookie would sign in yet another guest.
-const GUEST = new URL('../../.guest-cookie', import.meta.url)
-const saved = LINK && existsSync(GUEST) ? readFileSync(GUEST, 'utf8') : undefined
+// A visit without the guest's cookie would sign in yet another guest. The file names its server, so another
+// server never gets the cookie.
+const GUEST = '.guest-cookie'
+const [savedFor, savedCookie] = LINK && existsSync(GUEST) ? readFileSync(GUEST, 'utf8').split(' ') : []
+const saved = savedFor === BASE ? savedCookie : undefined
 const login = await fetch(LINK ?? `${BASE}/auth/login?as=${AS}`, {
   method: LINK ? 'POST' : 'GET',
   redirect: 'manual',
   headers: saved ? { cookie: saved } : {},
 })
 const cookie = login.headers.get('set-cookie')?.split(';')[0] ?? saved
-if (LINK) writeFileSync(GUEST, cookie)
+if (LINK) writeFileSync(GUEST, `${BASE} ${cookie}`)
 const linked = LINK && (await login.json()).to.split('/n/')[1].split('#')[0]
 const { user, token } = await (await fetch(`${BASE}/api/me`, { headers: { cookie } })).json()
 
@@ -94,6 +93,21 @@ function render(node, depth = 0) {
   }
 }
 
+// A link that can only read refuses the edit.
+const save = (note, change) =>
+  new Promise((resolve) => {
+    note.doc.once('update', (update) => {
+      note.channel
+        .push('update', { update: Buffer.from(update).toString('base64') })
+        .receive('ok', resolve)
+        .receive('error', ({ reason }) => {
+          console.error(`not saved: ${reason}`)
+          process.exit(1)
+        })
+    })
+    note.doc.transact(change)
+  })
+
 const isChecked = (el) => el.getAttribute('checked') === true || el.getAttribute('checked') === 'true'
 
 function* nodes(node, names) {
@@ -135,31 +149,26 @@ if (command === 'list') {
     console.error(`no line containing ${JSON.stringify(itemArg)}`)
     process.exit(1)
   }
-  await new Promise((resolve) => {
-    note.doc.once('update', (update) => {
-      note.channel.push('update', { update: Buffer.from(update).toString('base64') }).receive('ok', resolve)
-    })
-    note.doc.transact(() => {
-      for (const el of items) el.setAttribute('checked', typeof el.getAttribute('checked') === 'string' ? 'true' : true)
-      for (const line of lines) {
-        const index = content.toArray().indexOf(line)
-        const paragraph = new Y.XmlElement('paragraph')
-        const words = new Y.XmlText()
-        words.insert(0, text(line))
-        paragraph.insert(0, [words])
-        const item = new Y.XmlElement('taskItem')
-        item.setAttribute('checked', true)
-        item.insert(0, [paragraph])
-        const above = content.get(index - 1)
-        content.delete(index, 1)
-        if (above && above.nodeName === 'taskList') above.insert(above.length, [item])
-        else {
-          const list = new Y.XmlElement('taskList')
-          list.insert(0, [item])
-          content.insert(index, [list])
-        }
+  await save(note, () => {
+    for (const el of items) el.setAttribute('checked', typeof el.getAttribute('checked') === 'string' ? 'true' : true)
+    for (const line of lines) {
+      const index = content.toArray().indexOf(line)
+      const paragraph = new Y.XmlElement('paragraph')
+      const words = new Y.XmlText()
+      words.insert(0, text(line))
+      paragraph.insert(0, [words])
+      const item = new Y.XmlElement('taskItem')
+      item.setAttribute('checked', true)
+      item.insert(0, [paragraph])
+      const above = content.get(index - 1)
+      content.delete(index, 1)
+      if (above && above.nodeName === 'taskList') above.insert(above.length, [item])
+      else {
+        const list = new Y.XmlElement('taskList')
+        list.insert(0, [item])
+        content.insert(index, [list])
       }
-    })
+    }
   })
   for (const el of items) console.log(`checked: ${text(el.toArray()[0])}`)
   for (const line of lines) console.log(`checked: ${text(line)}`)
@@ -173,27 +182,52 @@ if (command === 'list') {
     console.error(`no heading containing ${JSON.stringify(itemArg)}`)
     process.exit(1)
   }
-  await new Promise((resolve) => {
-    note.doc.once('update', (update) => {
-      note.channel.push('update', { update: Buffer.from(update).toString('base64') }).receive('ok', resolve)
-    })
-    note.doc.transact(() => {
-      const words = new Y.XmlText()
-      words.insert(0, textArg)
-      const paragraph = new Y.XmlElement('paragraph')
-      paragraph.insert(0, [words])
-      const item = new Y.XmlElement('listItem')
-      item.insert(0, [paragraph])
-      const list = blocks[at + 1]
-      if (list?.nodeName === 'bulletList') list.insert(list.length, [item])
-      else {
-        const made = new Y.XmlElement('bulletList')
-        made.insert(0, [item])
-        content.insert(at + 1, [made])
-      }
-    })
+  await save(note, () => {
+    const words = new Y.XmlText()
+    words.insert(0, textArg)
+    const paragraph = new Y.XmlElement('paragraph')
+    paragraph.insert(0, [words])
+    const item = new Y.XmlElement('listItem')
+    item.insert(0, [paragraph])
+    const list = blocks[at + 1]
+    if (list?.nodeName === 'bulletList') list.insert(list.length, [item])
+    else {
+      const made = new Y.XmlElement('bulletList')
+      made.insert(0, [item])
+      content.insert(at + 1, [made])
+    }
   })
   console.log(`added under ${text(blocks[at])}: ${textArg}`)
+} else if (command === 'add') {
+  // Lines as `show` prints them, at the end of the note: `# heading`, `- [ ] task`, `- bullet` or plain text.
+  const note = pick()
+  const content = note.doc.getXmlFragment('content')
+  await save(note, () => {
+    for (const line of itemArg.split('\n')) {
+      const [, mark, rest] = line.match(/^(# |- \[[ x]\] |- )?(.*)$/)
+      const words = new Y.XmlText()
+      words.insert(0, rest)
+      const block = new Y.XmlElement(mark === '# ' ? 'heading' : 'paragraph')
+      if (mark === '# ') block.setAttribute('level', 1)
+      block.insert(0, [words])
+      if (!mark || mark === '# ') {
+        content.insert(content.length, [block])
+        continue
+      }
+      const kind = mark === '- ' ? 'bulletList' : 'taskList'
+      const item = new Y.XmlElement(kind === 'bulletList' ? 'listItem' : 'taskItem')
+      if (kind === 'taskList') item.setAttribute('checked', mark === '- [x] ')
+      item.insert(0, [block])
+      const last = content.get(content.length - 1)
+      if (last?.nodeName === kind) last.insert(last.length, [item])
+      else {
+        const list = new Y.XmlElement(kind)
+        list.insert(0, [item])
+        content.insert(content.length, [list])
+      }
+    }
+  })
+  console.log(`added ${itemArg.split('\n').length} lines`)
 } else if (command === 'rewrite') {
   // New text for the one list line that contains the old text. The line's formatting goes.
   const note = pick()
@@ -204,21 +238,16 @@ if (command === 'list') {
     console.error(`${lines.length} lines containing ${JSON.stringify(itemArg)}`)
     process.exit(1)
   }
-  await new Promise((resolve) => {
-    note.doc.once('update', (update) => {
-      note.channel.push('update', { update: Buffer.from(update).toString('base64') }).receive('ok', resolve)
-    })
-    note.doc.transact(() => {
-      const words = new Y.XmlText()
-      words.insert(0, textArg)
-      lines[0].delete(0, lines[0].length)
-      lines[0].insert(0, [words])
-    })
+  await save(note, () => {
+    const words = new Y.XmlText()
+    words.insert(0, textArg)
+    lines[0].delete(0, lines[0].length)
+    lines[0].insert(0, [words])
   })
   console.log(`rewrote: ${textArg}`)
 } else {
   console.error(
-    'usage: note.mjs list | show "<title>" | check "<title>" "<item>" | bullet "<title>" "<heading>" "<text>" | rewrite "<title>" "<line text>" "<text>"',
+    'usage: note.mjs <link> show | add "<lines>" | check "<item>" | bullet "<heading>" "<text>" | rewrite "<old>" "<new>"',
   )
   process.exit(1)
 }

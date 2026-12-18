@@ -46,7 +46,7 @@ defmodule NicheNotesWeb.LinkControllerTest do
     link = create(conn, note, false)
     page = get(build_conn(), "/s/#{link}")
 
-    assert html_response(page, 200) =~ ~s(join the channel "doc:NOTE_ID")
+    assert html_response(page, 200) =~ ~r"node note.mjs https?://[^ ]+/s/#{link} show"
     assert get_session(page, :user_id) == nil
     assert Docs.member_ids(note) == [me.id]
 

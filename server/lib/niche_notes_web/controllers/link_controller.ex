@@ -45,14 +45,14 @@ defmodule NicheNotesWeb.LinkController do
         <meta charset="utf-8">
         <title>Niche Notes</title>
         <div hidden>
-        <p>This is a note in Niche Notes, a Y.js document with no plain-text API. Open this link in a browser, or sync the note with the yjs and phoenix npm packages:</p>
-        <ol>
-        <li>POST to this address and keep the session cookie it sets. The reply is JSON like {"to": "/n/NOTE_ID#link"}.</li>
-        <li>GET /api/me with that cookie. The reply's "token" is the socket token.</li>
-        <li>Connect a Phoenix Socket to /socket with params {token}, and join the channel "doc:NOTE_ID" with {since: 0}. The join reply's "updates" is a list of [seq, base64 Y.js update]. Apply each to a Y.Doc.</li>
-        <li>The note's text is the Y.XmlFragment "content" in TipTap's ProseMirror schema: paragraph, heading, bulletList, orderedList, listItem, taskList, taskItem with a boolean "checked", table, codeBlock and blockquote. Its title is "title" in the Y.Map "meta".</li>
-        <li>To edit, change the Y.Doc and push "update" with {update: base64 of the Y.js update}. A link that can only read refuses it. Others' edits arrive as "update" events.</li>
-        </ol>
+        <p>This is a note in Niche Notes. Open this link in a browser, or read and edit the note with this script on Node 22 or newer:</p>
+        <pre>
+        mkdir -p niche-note &amp;&amp; cd niche-note
+        npm i --prefix . yjs phoenix
+        curl -fsSO https://raw.githubusercontent.com/szanzibar/niche-notes/main/client/scripts/note.mjs
+        node note.mjs #{current_url(conn)} show
+        </pre>
+        <p>Its other commands are add "LINES", check "ITEM", bullet "HEADING" "TEXT" and rewrite "OLD" "NEW". add takes lines as show prints them: "# heading", "- [ ] task", "- bullet" or plain text. Run it from that folder, since it keeps its sign-in there. A link that can only read refuses edits.</p>
         </div>
         <script>
           fetch(location.pathname, {method: "POST"})

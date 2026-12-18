@@ -1,4 +1,7 @@
 import { expect, type Locator } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { display, newNote, row, rowTitles, shareWith, signIn, test, typeAtEnd, uid } from './helpers'
 
 test('a shared note lands under the other person\'s pins, can be left via their trash, and goes when unshared', async ({
@@ -102,6 +105,31 @@ test('an edit link lets someone without an account edit the note under a made-up
   await expect(guest.getByText('no longer shared')).toBeVisible()
   await alice.getByRole('button', { name: 'Close' }).click()
   await expect(alice.getByRole('button', { name: 'Share', exact: true })).toBeVisible()
+})
+
+test('an AI agent adds lines to a note through its edit link with the script its page names', async ({ browser }) => {
+  const alice = await signIn(browser, `alice-${uid()}`)
+  await newNote(alice, 'Trip', 'Passports')
+  await alice.getByRole('button', { name: 'Share', exact: true }).click()
+  await alice.getByRole('button', { name: 'New edit link' }).click()
+  await expect(alice.getByText('Nobody yet')).toBeVisible()
+  const { links } = await (await alice.request.get(`/api/docs/${alice.url().split('/n/')[1]}/links`)).json()
+  await alice.getByRole('button', { name: 'Close' }).click()
+
+  const link = `${test.info().project.use.baseURL}/s/${links[0].token}`
+  const page = await (await alice.request.get(link)).text()
+  expect(page).toContain('client/scripts/note.mjs')
+  const lines = '# Packing\n- [ ] Sunscreen\n- Snacks'
+  // Its own folder, since the script keeps the guest's cookie in the folder it runs in.
+  const folder = test.info().outputPath()
+  mkdirSync(folder, { recursive: true })
+  execFileSync('node', [resolve('scripts/note.mjs'), link, 'add', lines], { cwd: folder })
+
+  const body = alice.locator('.editor-body')
+  await expect(body.getByRole('heading', { name: 'Packing' })).toBeVisible()
+  await expect(body.locator('li[data-checked=false]')).toHaveText('Sunscreen')
+  await expect(body.locator('li:not([data-checked])')).toHaveText('Snacks')
+  await expect(body).toContainText('Passports')
 })
 
 test('a read link shows the note and its edits without letting its guest change it, and turns off on its own', async ({
