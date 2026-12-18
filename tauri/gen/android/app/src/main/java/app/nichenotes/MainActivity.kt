@@ -1,6 +1,7 @@
 package app.nichenotes
 
 import android.Manifest
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
@@ -10,11 +11,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.print.PrintManager
+import android.provider.MediaStore
+import android.util.Base64
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -46,6 +50,21 @@ class MainActivity : TauriActivity() {
         getSystemService(PrintManager::class.java).print(job, webView.createPrintDocumentAdapter(job), null)
       }
     }, "nicheNotesPrint")
+    // The webview drops every download. A photo arrives as a data: link, which holds the whole file, and goes into the
+    // phone's gallery.
+    webView.setDownloadListener { url, _, _, type, _ ->
+      if (url.startsWith("data:image/")) savePhoto(Base64.decode(url.substringAfter(','), Base64.DEFAULT), type)
+    }
+  }
+
+  private fun savePhoto(photo: ByteArray, type: String) {
+    val entry = ContentValues().apply {
+      put(MediaStore.Images.Media.DISPLAY_NAME, "Niche Notes ${System.currentTimeMillis()}")
+      put(MediaStore.Images.Media.MIME_TYPE, type)
+    }
+    val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, entry) ?: return
+    contentResolver.openOutputStream(uri)!!.use { it.write(photo) }
+    Toast.makeText(this, R.string.photo_saved, Toast.LENGTH_SHORT).show()
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {

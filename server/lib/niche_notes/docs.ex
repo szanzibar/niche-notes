@@ -704,6 +704,10 @@ defmodule NicheNotes.Docs do
       "horizontalRule" ->
         {[%{line: "", depth: depth}], counts}
 
+      # A widget shows text alone.
+      "photo" ->
+        {[], counts}
+
       _ ->
         text = text(element)
         {row, counts} = count_row(%{line: text, text: text, depth: depth}, counts)

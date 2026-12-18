@@ -580,7 +580,7 @@ async function load(id: string): Promise<Y.Doc> {
   return doc
 }
 
-function toBase64(bytes: Uint8Array) {
+export function toBase64(bytes: Uint8Array) {
   let s = ''
   for (const b of bytes) s += String.fromCharCode(b)
   return btoa(s)

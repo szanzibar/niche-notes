@@ -56,6 +56,7 @@ import { contentExtensions, markdownPaste } from './content'
 import { find, FindInNote } from './find'
 import { History } from './History'
 import { OfflineIcon } from './OfflineIcon'
+import { PhotoViewer } from './PhotoViewer'
 import { NoteBitmap, TitleStripes } from './pixels'
 import { Popover } from './Popover'
 import { ShareDialog } from './ShareDialog'
@@ -473,6 +474,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         </header>
         {/* Sunken and muted: readable, clearly not for writing. */}
         <EditorContent editor={editor} data-body data-readonly className="flex-1 overflow-y-auto bg-sunken text-ink-muted" />
+        <PhotoViewer id={id} editor={editor} />
       </>
     )
   }
@@ -657,6 +659,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         </DragHandle>
       )}
       {!reading && <Toolbar editor={editor} people={people(id)} />}
+      <PhotoViewer id={id} editor={editor} />
     </>
   )
 }

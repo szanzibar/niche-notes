@@ -46,6 +46,19 @@ defmodule NicheNotesWeb.WidgetControllerTest do
     assert ink in ["#FFFFFF", "#111111"]
   end
 
+  test "a photo stays out of the widget, and its task keeps its text", %{conn: conn, note: note} do
+    edit!(note, fn doc ->
+      content = Yex.Doc.get_xml_fragment(doc, "content")
+      eggs = Yex.XmlElementPrelim.new("paragraph", [Yex.XmlTextPrelim.from("eggs")])
+      item = Yex.XmlElementPrelim.new("taskItem", [eggs], %{"photo" => "b"})
+      Yex.XmlFragment.push(content, Yex.XmlElementPrelim.new("photo", [], %{"photo" => "a"}))
+      Yex.XmlFragment.push(content, Yex.XmlElementPrelim.new("taskList", [item]))
+    end)
+
+    assert [%{"line" => "milk"}, %{"line" => "eggs"}] =
+             json_response(read(token(conn, note)), 200)["rows"]
+  end
+
   test "a heading carries its level, and a blank line stays between lines but not at either end",
        %{
          conn: conn,

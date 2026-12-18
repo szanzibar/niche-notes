@@ -14,6 +14,7 @@ import { store } from '../sync/store'
 import { folds, settings } from '../sync/tree'
 import { chipLabel, describeRule, nextDue, overdue, parseDay, parseRule, type Typed, typedDates, withTyped } from './dates'
 import { CHEVRON_DOWN, CHEVRON_RIGHT, GRIP, MORE } from './icons'
+import { drawPhoto, photoAttribute } from './photos'
 
 export type ListType = 'taskList' | 'bulletList' | 'orderedList'
 const ITEM: Record<ListType, string> = { taskList: 'taskItem', bulletList: 'listItem', orderedList: 'listItem' }
@@ -799,6 +800,7 @@ export const TaskItem = TipTapTaskItem.extend({
         parseHTML: (el) => el.getAttribute('data-assignee'),
         renderHTML: ({ assignee }) => (assignee ? { 'data-assignee': assignee } : {}),
       },
+      photo: photoAttribute,
       // Who assigned the line to someone else, until the server has told them. A pasted copy tells nobody.
       assignedBy: {
         default: null,
@@ -817,7 +819,8 @@ export const TaskItem = TipTapTaskItem.extend({
   },
   // The date, its repeat and the person follow the line's text, the way Obsidian's Tasks plugin writes them.
   renderMarkdown(node, h, ctx) {
-    const { due, repeat, assignee } = node.attrs ?? {}
+    const { due, repeat, assignee, photo } = node.attrs ?? {}
+    const withPhoto = (text: string) => (photo ? text.replace(/(?=\n|$)/, ` ![](${photo})`) : text)
     const rule = due && parseRule(repeat)
     const words = rule ? describeRule(rule, parseDay(due.split('T')[0])) : ''
     const person = store.users.find((u) => u.id === assignee)
@@ -826,10 +829,10 @@ export const TaskItem = TipTapTaskItem.extend({
       words && `🔁 ${words[0].toLowerCase()}${words.slice(1)}`,
       person && `@${person.name.split(' ')[0]}`,
     ].filter(Boolean)
-    if (tail.length === 0) return this.parent!(node, h, ctx)
+    if (tail.length === 0) return withPhoto(this.parent!(node, h, ctx))
     const [line, ...nested] = node.content!
     const text = [...(line.content ?? []), { type: 'text', text: ` ${tail.join(' ')}` }]
-    return this.parent!({ ...node, content: [{ ...line, content: text }, ...nested] }, h, ctx)
+    return withPhoto(this.parent!({ ...node, content: [{ ...line, content: text }, ...nested] }, h, ctx))
   },
   addNodeView() {
     const render = this.parent?.()
@@ -889,10 +892,21 @@ export const TaskItem = TipTapTaskItem.extend({
         editor.view.dom.dispatchEvent(new Event(chip.classList.contains('person-chip') ? 'assign' : 'due-date'))
       })
       view.stopEvent = (e) => meta.contains(e.target as Element)
+      let photo: string | null = null
+      let picture: HTMLElement | undefined
+      const drawPicture = (node: Node) => {
+        if (node.attrs.photo === photo) return
+        photo = node.attrs.photo
+        picture?.remove()
+        picture = photo ? drawPhoto(editor, photo, getPos)?.img : undefined
+        if (picture) li.append(picture)
+      }
+      drawPicture(props.node)
       const update = view.update!
       view.update = (node, decorations, inner) => {
         if (isFolded(decorations) || !update(node, decorations, inner)) return false
         drawMeta(decorations)
+        drawPicture(node)
         describe(node)
         return true
       }

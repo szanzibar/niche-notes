@@ -164,6 +164,12 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
 }
 .editor-body hr { height: var(--rule-height, 0); border-top: var(--rule-width, 2px) solid var(--rule-ink, var(--border)); border-bottom: var(--rule-bottom, 0); margin: 1rem 0; background: var(--rule-bg, none); mask: var(--rule-mask, none); -webkit-mask: var(--rule-mask, none); }
 .editor-body hr.ProseMirror-selectednode { border-color: var(--accent-ink); background: var(--rule-selected-bg, none); }
+/* A task's photo is the last thing in its row, beside the text. */
+.editor-body .photo { display: block; border: var(--chip-border, 2px solid var(--border)); box-shadow: var(--chip-shadow, none); cursor: pointer; }
+.editor-body ul[data-type="taskList"] > li > .photo { flex: none; width: 4.5rem; height: 4.5rem; margin-bottom: 0.4rem; object-fit: cover; }
+.editor-body li[data-checked="true"] > .photo { opacity: 0.5; }
+.editor-body .photo-block { margin: 1rem 0; }
+.editor-body .photo-block.ProseMirror-selectednode > .photo { outline: 3px solid var(--accent-ink); }
 .editor-body blockquote { border-left: var(--quote-width, 4px) solid var(--quote-ink, var(--accent-ink)); border-radius: var(--quote-radius, 0); background: var(--quote-bar, none); padding-left: 1rem; color: var(--ink-muted); }
 .editor-body code { background: var(--code-bg, var(--sunken)); border: var(--code-border, 1px solid var(--ink-muted)); border-radius: var(--code-radius, 0); box-shadow: var(--code-shadow, none); padding: 0 0.25rem; font-family: ui-monospace, monospace; font-size: 0.9em; }
 .editor-body pre { background: var(--code-bg, var(--sunken)); border: var(--pre-border, 2px solid var(--border)); border-radius: var(--code-radius, 0); box-shadow: var(--code-shadow, none); padding: 0.75rem 1rem; overflow-x: auto; line-height: 1.45; }

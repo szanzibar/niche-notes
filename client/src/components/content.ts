@@ -1,3 +1,4 @@
+import { Document } from '@tiptap/extension-document'
 import Highlight from '@tiptap/extension-highlight'
 import { OrderedList, TaskList } from '@tiptap/extension-list'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
@@ -7,9 +8,10 @@ import { Plugin } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import { Extension, type JSONContent } from '@tiptap/react'
 import { TaskItem } from './lists'
+import { PhotoBlock } from './photos'
 
 // What a note's content can hold, so an import builds the same nodes the editor reads. client/scripts/note.mjs
-// holds the same list for AI agents, so a node added here goes there too.
+// holds the same list for AI agents, so a node Markdown can write goes there too.
 export const contentExtensions = [
   // A tap on a link places the cursor to edit it, and a box under it shows the address to open it.
   StarterKit.configure({
@@ -17,7 +19,10 @@ export const contentExtensions = [
     dropcursor: { color: 'var(--accent-ink)', width: 3 },
     link: { openOnClick: false },
     orderedList: false,
+    document: false,
   }),
+  Document.extend({ content: '(block | photo)+' }),
+  PhotoBlock,
   // Without its own paste handler, which would keep a pasted numbered list from taking the kind of the line it lands on.
   OrderedList.extend({ addProseMirrorPlugins: () => [] }),
   TaskList,

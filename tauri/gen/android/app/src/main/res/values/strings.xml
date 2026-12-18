@@ -15,4 +15,5 @@
     <string name="update_ready">Update ready</string>
     <string name="update_install">Tap to install</string>
     <string name="new_note">New note</string>
+    <string name="photo_saved">Saved to your photos</string>
 </resources>
