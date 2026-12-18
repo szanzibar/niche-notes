@@ -7,6 +7,8 @@ import { ALT, MOD, SHIFT } from '../lib/keys'
 import { notePath } from '../lib/links'
 import type { User } from '../lib/types'
 import { settings } from '../sync/tree'
+import { addPhoto } from './add-photo'
+import { MenuItem } from './Button'
 import { DAYS, type Day, describeRule, formatRule, inDays, onRule, parseDay, parseRule, type Rule, ruleOn, WEEK } from './dates'
 import {
   AddColumnIcon,
@@ -14,6 +16,7 @@ import {
   BoldIcon,
   BulletListIcon,
   CalendarIcon,
+  CameraIcon,
   CheckIcon,
   CloseIcon,
   CodeBlockIcon,
@@ -32,6 +35,7 @@ import {
   OpenLinkIcon,
   OutdentIcon,
   PersonIcon,
+  PhotoIcon,
   PlusIcon,
   QuoteIcon,
   RedoIcon,
@@ -79,8 +83,9 @@ const suggesting: BubbleMenuProps['shouldShow'] = ({ view, state }) =>
 // `people` are who a task on the note can be assigned to.
 export function Toolbar({ editor, people }: { editor: Editor | null; people: User[] }) {
   const [, force] = useReducer((x: number) => x + 1, 0)
-  // One box opens above the bar at a time: text styles, the address of a link, a checkbox line's date or its person.
-  const [row, setRow] = useState<'styles' | 'link' | 'due' | 'person' | null>(null)
+  // One box opens above the bar at a time: text styles, the address of a link, a checkbox line's date or its person, or
+  // where a photo comes from.
+  const [row, setRow] = useState<'styles' | 'link' | 'due' | 'person' | 'photo' | 'photo-refused' | null>(null)
   const [href, setHref] = useState('')
   // Daily is Weekly on all seven days, so the date box remembers which was tapped until it closes.
   const [weekly, setWeekly] = useState(false)
@@ -88,6 +93,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   const navigate = useNavigate()
   const dueTool = useRef<HTMLButtonElement>(null)
   const personTool = useRef<HTMLButtonElement>(null)
+  const photoFile = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (!editor) return
     // A tap on a line's date or person opens its box too, and brings its button back into view on a scrolled bar.
@@ -99,14 +105,17 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
       personTool.current?.scrollIntoView({ inline: 'center', block: 'nearest' })
       setRow('person')
     }
+    const refused = () => setRow('photo-refused')
     const dom = editor.view.dom
     editor.on('transaction', force)
     dom.addEventListener('due-date', due)
     dom.addEventListener('assign', person)
+    dom.addEventListener('photo-refused', refused)
     return () => {
       editor.off('transaction', force)
       dom.removeEventListener('due-date', due)
       dom.removeEventListener('assign', person)
+      dom.removeEventListener('photo-refused', refused)
     }
   }, [editor])
   // Moving into a table brings its tools into view on a narrow bar.
@@ -176,6 +185,12 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   const assignee = people.find((u) => u.id === line?.attrs.assignee)?.id ?? null
   const typed = typedPerson.getState(editor.state)?.at
   const suggested = suggestions.getState(editor.state)
+
+  const pickPhoto = (camera: boolean) => {
+    setRow(null)
+    photoFile.current!.toggleAttribute('capture', camera)
+    photoFile.current!.click()
+  }
 
   const applyLink = () => {
     close()
@@ -524,6 +539,43 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                 ))}
               </Popover>
             )}
+            <Popover
+              side="top"
+              open={row === 'photo' || row === 'photo-refused'}
+              // A computer has no camera to choose, so its button opens the files at once.
+              onOpenChange={(open) => (!open ? setRow(null) : matchMedia('(pointer: coarse)').matches ? setRow('photo') : pickPhoto(false))}
+              sticky
+              trigger={
+                <Tool label="Photo" active={row === 'photo' || Boolean(line?.attrs.photo)}>
+                  <PhotoIcon className={ICON} />
+                </Tool>
+              }
+            >
+              {row === 'photo-refused' ? (
+                <p className="px-2 py-1 font-bold">This photo can't be opened.</p>
+              ) : (
+                // Presses leave the cursor in the note, so typing goes on once the photo is in.
+                <div className="flex w-48 flex-col" onMouseDown={(e) => e.preventDefault()}>
+                  <MenuItem icon={<CameraIcon />} onClick={() => pickPhoto(true)}>
+                    Take photo
+                  </MenuItem>
+                  <MenuItem icon={<PhotoIcon />} onClick={() => pickPhoto(false)}>
+                    Choose photo
+                  </MenuItem>
+                </div>
+              )}
+            </Popover>
+            <input
+              ref={photoFile}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                const [file] = e.target.files!
+                e.target.value = ''
+                if (file) void addPhoto(editor, file)
+              }}
+            />
           </Group>
           <Group>
             <Tool

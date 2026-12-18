@@ -1,6 +1,6 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test'
 import type { Editor } from '@tiptap/react'
-import { newNote, phoneOnly, row, shareWith, signIn, test, typeAtEnd, uid } from './helpers'
+import { newNote, phoneOnly, row, settle, shareWith, signIn, test, typeAtEnd, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const body = (page: Page) => page.locator('.editor-body')
@@ -22,32 +22,131 @@ async function phone(browser: Browser) {
   return page
 }
 
-// Straight into the note, as another device's edit brings a photo: the task at the cursor gets it, or else it goes below
-// the cursor's block.
-const addPhoto = (page: Page, width = 800, height = 600) =>
-  body(page).evaluate(
-    async (el, [width, height]) => {
+async function picture(page: Page, width = 800, height = 600) {
+  const base64 = await page.evaluate(
+    ([width, height]) => {
       const canvas = document.createElement('canvas')
       canvas.width = width
       canvas.height = height
       const paper = canvas.getContext('2d')!
       paper.fillStyle = 'teal'
       paper.fillRect(0, 0, width, height)
-      const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg'))
-      const { state, view } = (el as HTMLElement & { editor: Editor }).editor
-      const { doc } = state.plugins.find((plugin) => plugin.spec.key?.key?.startsWith('y-sync'))!.getState(state)
-      const id = crypto.randomUUID()
-      doc.getMap('photos').set(id, { jpeg: new Uint8Array(await jpeg!.arrayBuffer()), width, height })
-      const { $from } = state.selection
-      const onTask = $from.depth > 1 && $from.node(-1).type.name === 'taskItem'
-      view.dispatch(
-        onTask
-          ? state.tr.setNodeAttribute($from.before(-1), 'photo', id)
-          : state.tr.insert($from.after(1), state.schema.nodes.photo.create({ photo: id })),
-      )
+      paper.fillStyle = 'gold'
+      paper.fillRect(width / 4, height / 4, width / 2, height / 2)
+      return canvas.toDataURL('image/png').split(',')[1]
     },
     [width, height],
   )
+  return { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') }
+}
+
+async function choose(page: Page, file: { name: string; mimeType: string; buffer: Buffer }, press: () => Promise<void>) {
+  const chooser = page.waitForEvent('filechooser')
+  await press()
+  await (await chooser).setFiles(file)
+}
+const addPhoto = async (page: Page, width?: number, height?: number) =>
+  choose(page, await picture(page, width, height), () => tool(page, 'Photo').click())
+
+// Files on the clipboard, or dropped onto an element, the way another app hands them over.
+async function hand(page: Page, how: 'paste' | 'drop', target: Locator, html = '') {
+  const { buffer } = await picture(page)
+  await target.evaluate(
+    (el, { how, base64, html }) => {
+      const data = new DataTransfer()
+      data.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], 'photo.png', { type: 'image/png' }))
+      if (html) data.setData('text/html', html)
+      const { left, top, width, height } = el.getBoundingClientRect()
+      const at = { clientX: left + width / 2, clientY: top + height / 2, bubbles: true, cancelable: true }
+      el.dispatchEvent(how === 'paste' ? new ClipboardEvent('paste', { clipboardData: data, ...at }) : new DragEvent('drop', { dataTransfer: data, ...at }))
+    },
+    { how, base64: buffer.toString('base64'), html },
+  )
+}
+
+test('on a phone, Photo takes or chooses a photo for the task the cursor is on, and typing goes on', async ({ browser }) => {
+  phoneOnly()
+  const page = await phone(browser)
+  await newNote(page, 'Groceries', 'milk')
+  await tool(page, 'Task list').click()
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('gochugaru')
+  await tool(page, 'Photo').click()
+  await choose(page, await picture(page, 3000, 4000), () => tool(page, 'Choose photo').click())
+  await drawn(onTask(page, 'gochugaru'))
+  // Shrunk to 1600 on its longer side, and shown as a small square.
+  expect(await onTask(page, 'gochugaru').evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1200, 1600])
+  const box = (await onTask(page, 'gochugaru').boundingBox())!
+  expect([box.width, box.height]).toEqual([72, 72])
+  await expect(page.locator('input[type=file]')).not.toHaveAttribute('capture')
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('eggs')
+  await expect(body(page).locator('li')).toHaveText(['milk', 'gochugaru', 'eggs'])
+  await expect(body(page).locator('.photo')).toHaveCount(1)
+
+  await tool(page, 'Photo').click()
+  await choose(page, await picture(page), () => tool(page, 'Take photo').click())
+  await drawn(onTask(page, 'eggs'))
+  await expect(page.locator('input[type=file]')).toHaveAttribute('capture')
+})
+
+test('a photo is one step to undo, moves and goes with its task, and a new one takes its place', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Groceries', 'milk')
+  await tool(page, 'Task list').click()
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('gochugaru')
+  await addPhoto(page)
+  await drawn(onTask(page, 'gochugaru'))
+  await tool(page, 'Undo').click()
+  await expect(body(page).locator('.photo')).toHaveCount(0)
+  await expect(body(page).locator('li')).toHaveText(['milk', 'gochugaru'])
+  await tool(page, 'Redo').click()
+  await drawn(onTask(page, 'gochugaru'))
+
+  const id = () => body(page).evaluate((el) => {
+    const ids: string[] = []
+    ;(el as HTMLElement & { editor: Editor }).editor.state.doc.descendants((node) => void (node.attrs.photo && ids.push(node.attrs.photo)))
+    return ids.join()
+  })
+  const first = await id()
+  await addPhoto(page, 600, 900)
+  await expect.poll(id).not.toBe(first)
+  await expect(body(page).locator('.photo')).toHaveCount(1)
+
+  await page.keyboard.press('Alt+Shift+ArrowUp')
+  await expect(body(page).locator('li')).toHaveText(['gochugaru', 'milk'])
+  await drawn(onTask(page, 'gochugaru'))
+  await tool(page, 'Indent').click()
+  await body(page).locator('li', { hasText: 'gochugaru' }).locator('label').click()
+  await expect(body(page).locator('li', { hasText: 'gochugaru' })).toHaveAttribute('data-checked', 'true')
+  await drawn(onTask(page, 'gochugaru'))
+})
+
+test('outside a task list a photo is a block of its own, and never splits a list', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Recipe', '- flour\nwater')
+  await page.keyboard.press('ArrowUp')
+  await settle(page)
+  await addPhoto(page)
+  await drawn(block(page))
+  expect(await blocks(page)).toEqual(['bulletList:flourwater', 'photo:', 'paragraph:'])
+
+  // On an empty line the photo goes above it, so writing goes on below the photo.
+  await page.keyboard.press('ControlOrMeta+End')
+  await settle(page)
+  await addPhoto(page)
+  await expect(block(page)).toHaveCount(2)
+  await page.keyboard.insertText('Mix it.')
+  expect(await blocks(page)).toEqual(['bulletList:flourwater', 'photo:', 'photo:', 'paragraph:Mix it.'])
+
+  // The keyboard alone selects a photo and deletes it.
+  await page.keyboard.press('ArrowUp')
+  await expect(body(page).locator('.ProseMirror-selectednode')).toHaveCount(1)
+  await page.keyboard.press('Backspace')
+  await expect(block(page)).toHaveCount(1)
+})
 
 test('a photo dragged by its handle moves, and shows in the picture that follows the mouse', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
@@ -126,7 +225,8 @@ test('two fingers zoom a photo', async ({ browser }) => {
   const page = await phone(browser)
   await newNote(page, 'Trip')
   await page.keyboard.press('Enter')
-  await addPhoto(page)
+  await tool(page, 'Photo').click()
+  await choose(page, await picture(page), () => tool(page, 'Choose photo').click())
   await block(page).tap()
   const photo = viewer(page).getByRole('img', { name: 'Photo' })
   await drawn(photo)
@@ -171,6 +271,55 @@ test('a photo added offline reaches everyone on the note, and a read link shows 
   await onTask(guest, 'gochugaru').click()
   await expect(viewer(guest).getByRole('button', { name: 'Download' })).toBeVisible()
   await expect(viewer(guest).getByRole('button', { name: 'Remove photo' })).toHaveCount(0)
+})
+
+test('a photo is pasted and dropped, and comes along when its task is pasted into another note', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Groceries', 'milk')
+  await tool(page, 'Task list').click()
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('gochugaru')
+  await hand(page, 'paste', body(page), '<img src="https://example.com/a.png">')
+  await drawn(onTask(page, 'gochugaru'))
+  await hand(page, 'drop', body(page).locator('li p', { hasText: 'milk' }))
+  await drawn(onTask(page, 'milk'))
+
+  // Text from an office app comes with a picture of itself, and only the text is wanted.
+  await page.keyboard.press('ControlOrMeta+End')
+  await settle(page)
+  await hand(page, 'paste', body(page), '<p>from a document</p>')
+  await expect(body(page)).toContainText('from a document')
+  await expect(body(page).locator('.photo')).toHaveCount(2)
+
+  const copied = await body(page).evaluate((el) => {
+    const { editor } = el as HTMLElement & { editor: Editor }
+    return editor.view.serializeForClipboard(editor.state.doc.slice(0, editor.state.doc.firstChild!.nodeSize)).dom.innerHTML
+  })
+  await newNote(page, 'Next week')
+  await page.keyboard.press('Enter')
+  await expect(body(page)).toBeFocused()
+  const paste = (html: string) =>
+    body(page).evaluate((el, html) => {
+      const data = new DataTransfer()
+      data.setData('text/html', html)
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    }, html)
+  await paste(copied)
+  await drawn(onTask(page, 'milk'))
+  await drawn(onTask(page, 'gochugaru'))
+
+  // This app has never seen the picture behind this one, so nothing empty goes in for it.
+  const before = await blocks(page)
+  await paste('<div data-photo="elsewhere"></div>')
+  expect(await blocks(page)).toEqual(before)
+})
+
+test('a file that is no photo says so', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Groceries', 'milk')
+  await choose(page, { name: 'photo.heic', mimeType: 'image/heic', buffer: Buffer.from('not a photo') }, () => tool(page, 'Photo').click())
+  await expect(page.getByText("This photo can't be opened.")).toBeVisible()
+  await expect(body(page).locator('.photo')).toHaveCount(0)
 })
 
 test('History shows and restores a removed photo, and Export writes photos into the Markdown', async ({ browser }) => {

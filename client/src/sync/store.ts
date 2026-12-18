@@ -88,6 +88,9 @@ export function getDoc(id: string) {
   return docs.get(id)
 }
 
+// The notes opened since the app started.
+export const openDocs = () => docs.values()
+
 export function getAwareness(id: string) {
   return awarenesses.get(id)!
 }

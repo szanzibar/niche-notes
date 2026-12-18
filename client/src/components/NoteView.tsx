@@ -33,6 +33,7 @@ import {
   titleOf,
   togglePin,
 } from '../sync/tree'
+import { PhotoPaste } from './add-photo'
 import { Button, IconButton, MenuItem } from './Button'
 import {
   ChevronDownIcon,
@@ -222,6 +223,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
       extensions: [
         ...contentExtensions,
         markdownPaste,
+        PhotoPaste,
         ListKeys,
         TableEnter,
         JoinLists,
