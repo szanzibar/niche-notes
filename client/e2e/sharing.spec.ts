@@ -107,7 +107,7 @@ test('an edit link lets someone without an account edit the note under a made-up
   await expect(alice.getByRole('button', { name: 'Share', exact: true })).toBeVisible()
 })
 
-test('an AI agent adds lines to a note through its edit link with the script its page names', async ({ browser }) => {
+test('an AI agent adds Markdown to a note through its edit link with the script its page names', async ({ browser }) => {
   const alice = await signIn(browser, `alice-${uid()}`)
   await newNote(alice, 'Trip', 'Passports')
   await alice.getByRole('button', { name: 'Share', exact: true }).click()
@@ -119,15 +119,17 @@ test('an AI agent adds lines to a note through its edit link with the script its
   const link = `${test.info().project.use.baseURL}/s/${links[0].token}`
   const page = await (await alice.request.get(link)).text()
   expect(page).toContain('client/scripts/note.mjs')
-  const lines = '# Packing\n- [ ] Sunscreen\n- Snacks'
+  const findings = '## Packing\n\nBring **sunscreen**.\n\n| Item | Count |\n|---|---|\n| Socks | 4 |\n\n- [ ] Passport check\n- Snacks\n'
   // Its own folder, since the script keeps the guest's cookie in the folder it runs in.
   const folder = test.info().outputPath()
   mkdirSync(folder, { recursive: true })
-  execFileSync('node', [resolve('scripts/note.mjs'), link, 'add', lines], { cwd: folder })
+  execFileSync('node', [resolve('scripts/note.mjs'), link, 'add'], { cwd: folder, input: findings })
 
   const body = alice.locator('.editor-body')
-  await expect(body.getByRole('heading', { name: 'Packing' })).toBeVisible()
-  await expect(body.locator('li[data-checked=false]')).toHaveText('Sunscreen')
+  await expect(body.getByRole('heading', { level: 2, name: 'Packing' })).toBeVisible()
+  await expect(body.locator('strong')).toHaveText('sunscreen')
+  await expect(body.locator('td')).toHaveText(['Socks', '4'])
+  await expect(body.locator('li[data-checked=false]')).toHaveText('Passport check')
   await expect(body.locator('li:not([data-checked])')).toHaveText('Snacks')
   await expect(body).toContainText('Passports')
 })

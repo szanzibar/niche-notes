@@ -1,11 +1,18 @@
 #!/usr/bin/env node
 // Read and edit notes from the terminal, through the same channel the app uses.
-//   note.mjs <link> show | add "<lines>" | check "<item>" | bullet "<heading>" "<text>" | rewrite "<old>" "<new>"
-// A note's link reaches just that note on whichever server the link is for. Outside this repo it runs on
-// Node 22 or newer beside `npm i yjs phoenix`, which is how the link's page tells AI agents to use it.
+//   note.mjs <link> show | add "<markdown>" | check "<item>" | bullet "<heading>" "<text>" | rewrite "<old>" "<new>"
+// A note's link reaches just that note on whichever server the link is for. Outside this repo it runs on Node 22
+// or newer beside the packages it imports, which is how the link's page tells AI agents to use it.
 //   ./client/scripts/note.mjs tasks ...   the same, on PUBLIC_DEV_TASK_LIST from .env
 //   ./client/scripts/note.mjs list | show "<title>" | check "<title>" "<item>" | ...   every note of a dev user
 // NOTES_URL (default http://localhost:4100) and NOTES_AS (dev login name, default dev).
+import { getSchema } from '@tiptap/core'
+import Highlight from '@tiptap/extension-highlight'
+import { OrderedList, TaskItem, TaskList } from '@tiptap/extension-list'
+import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
+import { MarkdownManager } from '@tiptap/markdown'
+import StarterKit from '@tiptap/starter-kit'
+import { prosemirrorJSONToYXmlFragment, yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { Socket } from 'phoenix'
 import * as Y from 'yjs'
@@ -66,31 +73,32 @@ const text = (node) =>
     ? node.toDelta().map((part) => (typeof part.insert === 'string' ? part.insert : '')).join('')
     : node.toArray().map(text).join('')
 
-function render(node, depth = 0) {
-  if (node instanceof Y.XmlText) return text(node)
-  const pad = '  '.repeat(depth)
-  const kids = node.toArray()
-  switch (node.nodeName) {
-    case 'taskItem': {
-      const [first, ...rest] = kids
-      const box = isChecked(node) ? 'x' : ' '
-      return `${pad}- [${box}] ${text(first)}\n` + rest.map((k) => render(k, depth + 1)).join('')
-    }
-    case 'listItem': {
-      const [first, ...rest] = kids
-      return `${pad}- ${text(first)}\n` + rest.map((k) => render(k, depth + 1)).join('')
-    }
-    case 'taskList':
-    case 'bulletList':
-    case 'orderedList':
-      return kids.map((k) => render(k, depth)).join('')
-    case 'heading':
-      return `${pad}# ${text(node)}\n`
-    case 'paragraph':
-      return `${pad}${text(node)}\n`
-    default:
-      return kids.map((k) => render(k, depth)).join('')
+// The nodes of client/src/components/content.ts, which the app's paste reads Markdown with.
+const extensions = [
+  StarterKit.configure({ undoRedo: false, orderedList: false }),
+  OrderedList,
+  TaskList,
+  TaskItem.configure({ nested: true }),
+  Highlight,
+  Table,
+  TableRow,
+  TableHeader.extend({ content: 'paragraph+' }),
+  TableCell.extend({ content: 'paragraph+' }),
+]
+const markdown = new MarkdownManager({ extensions })
+
+// As the app's paste does, each line of a paragraph becomes its own paragraph.
+const byLine = (node) => {
+  if (node.type !== 'paragraph') return [{ ...node, content: node.content?.flatMap(byLine) }]
+  const lines = [[]]
+  for (const inline of node.content ?? []) {
+    inline.text?.split('\n').forEach((text, i) => {
+      if (i) lines.push([])
+      if (text) lines.at(-1).push({ ...inline, text })
+    })
+    if (inline.text === undefined) lines.at(-1).push(inline)
   }
+  return lines.map((content) => ({ type: 'paragraph', content }))
 }
 
 // A link that can only read refuses the edit.
@@ -107,8 +115,6 @@ const save = (note, change) =>
     })
     note.doc.transact(change)
   })
-
-const isChecked = (el) => el.getAttribute('checked') === true || el.getAttribute('checked') === 'true'
 
 function* nodes(node, names) {
   if (node instanceof Y.XmlText) return
@@ -137,7 +143,7 @@ if (command === 'list') {
 } else if (command === 'show') {
   const note = pick()
   console.log(`# ${note.title}\n`)
-  process.stdout.write(render(note.doc.getXmlFragment('content')))
+  console.log(markdown.serialize(yXmlFragmentToProsemirrorJSON(note.doc.getXmlFragment('content'))))
 } else if (command === 'check') {
   const note = pick()
   const content = note.doc.getXmlFragment('content')
@@ -199,35 +205,14 @@ if (command === 'list') {
   })
   console.log(`added under ${text(blocks[at])}: ${textArg}`)
 } else if (command === 'add') {
-  // Lines as `show` prints them, at the end of the note: `# heading`, `- [ ] task`, `- bullet` or plain text.
+  // Markdown, from the argument or else stdin, at the end of the note.
   const note = pick()
+  const doc = markdown.parse(itemArg ?? readFileSync(0, 'utf8'))
+  const parsed = new Y.Doc().getXmlFragment('content')
+  prosemirrorJSONToYXmlFragment(getSchema(extensions), { ...doc, content: doc.content?.flatMap(byLine) }, parsed)
   const content = note.doc.getXmlFragment('content')
-  await save(note, () => {
-    for (const line of itemArg.split('\n')) {
-      const [, mark, rest] = line.match(/^(# |- \[[ x]\] |- )?(.*)$/)
-      const words = new Y.XmlText()
-      words.insert(0, rest)
-      const block = new Y.XmlElement(mark === '# ' ? 'heading' : 'paragraph')
-      if (mark === '# ') block.setAttribute('level', 1)
-      block.insert(0, [words])
-      if (!mark || mark === '# ') {
-        content.insert(content.length, [block])
-        continue
-      }
-      const kind = mark === '- ' ? 'bulletList' : 'taskList'
-      const item = new Y.XmlElement(kind === 'bulletList' ? 'listItem' : 'taskItem')
-      if (kind === 'taskList') item.setAttribute('checked', mark === '- [x] ')
-      item.insert(0, [block])
-      const last = content.get(content.length - 1)
-      if (last?.nodeName === kind) last.insert(last.length, [item])
-      else {
-        const list = new Y.XmlElement(kind)
-        list.insert(0, [item])
-        content.insert(content.length, [list])
-      }
-    }
-  })
-  console.log(`added ${itemArg.split('\n').length} lines`)
+  await save(note, () => content.insert(content.length, parsed.toArray().map((node) => node.clone())))
+  console.log(`added ${parsed.length} blocks`)
 } else if (command === 'rewrite') {
   // New text for the one list line that contains the old text. The line's formatting goes.
   const note = pick()
@@ -247,7 +232,7 @@ if (command === 'list') {
   console.log(`rewrote: ${textArg}`)
 } else {
   console.error(
-    'usage: note.mjs <link> show | add "<lines>" | check "<item>" | bullet "<heading>" "<text>" | rewrite "<old>" "<new>"',
+    'usage: note.mjs <link> show | add "<markdown>" | check "<item>" | bullet "<heading>" "<text>" | rewrite "<old>" "<new>"',
   )
   process.exit(1)
 }

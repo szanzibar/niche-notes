@@ -8,7 +8,8 @@ import StarterKit from '@tiptap/starter-kit'
 import { Extension, type JSONContent } from '@tiptap/react'
 import { TaskItem } from './lists'
 
-// What a note's content can hold, so an import builds the same nodes the editor reads.
+// What a note's content can hold, so an import builds the same nodes the editor reads. client/scripts/note.mjs
+// holds the same list for AI agents, so a node added here goes there too.
 export const contentExtensions = [
   // A tap on a link places the cursor to edit it, and a box under it shows the address to open it.
   StarterKit.configure({

@@ -48,11 +48,11 @@ defmodule NicheNotesWeb.LinkController do
         <p>This is a note in Niche Notes. Open this link in a browser, or read and edit the note with this script on Node 22 or newer:</p>
         <pre>
         mkdir -p niche-note &amp;&amp; cd niche-note
-        npm i --prefix . yjs phoenix
+        npm i --prefix . yjs phoenix @tiptap/core @tiptap/starter-kit @tiptap/markdown @tiptap/extension-list @tiptap/extension-highlight @tiptap/extension-table @tiptap/y-tiptap
         curl -fsSO https://raw.githubusercontent.com/szanzibar/niche-notes/main/client/scripts/note.mjs
         node note.mjs #{current_url(conn)} show
         </pre>
-        <p>Its other commands are add "LINES", check "ITEM", bullet "HEADING" "TEXT" and rewrite "OLD" "NEW". add takes lines as show prints them: "# heading", "- [ ] task", "- bullet" or plain text. Run it from that folder, since it keeps its sign-in there. A link that can only read refuses edits.</p>
+        <p>show prints the note as Markdown. add puts Markdown at the end of the note, from stdin as in <code>node note.mjs LINK add &lt;&lt;'EOF'</code>: headings, bold, italic, strikethrough, ==highlight==, code, links, lists, "- [ ]" tasks, tables, quotes, code blocks and rules. Its other commands are check "ITEM", bullet "HEADING" "TEXT" and rewrite "OLD" "NEW". Run it from that folder, since it keeps its sign-in there. A link that can only read refuses edits.</p>
         </div>
         <script>
           fetch(location.pathname, {method: "POST"})
