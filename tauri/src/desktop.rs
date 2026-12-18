@@ -1,7 +1,7 @@
 //! A desktop app sits in the tray when its window closes, so alerts still arrive, and updates itself
 //! while no window is open.
 
-use crate::{alerts, page, show_window};
+use crate::{alerts, page, show_window, CLOSED_ON};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -219,8 +219,6 @@ pub fn setup(app: &mut App) -> tauri::Result<()> {
     Ok(())
 }
 
-// Only a Mac has a Dock to leave and an icon there to open the app again.
-#[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
 pub fn on_event(app: &AppHandle, event: RunEvent) {
     match event {
         // Closing the last window leaves the tray, and on a Mac no icon in the Dock.
@@ -230,6 +228,17 @@ pub fn on_event(app: &AppHandle, event: RunEvent) {
             api.prevent_exit();
             #[cfg(target_os = "macos")]
             let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+        }
+        // Another site's page, such as the sign-in, would open outside the app.
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::CloseRequested { .. },
+            ..
+        } if label == "main" => {
+            let url = app
+                .get_webview_window("main")
+                .and_then(|window| window.url().ok());
+            *CLOSED_ON.lock().unwrap() = url.filter(|url| url.origin() == page("/").origin());
         }
         RunEvent::WindowEvent {
             label,

@@ -26,6 +26,9 @@ struct WidgetPlugin(tauri::plugin::PluginHandle<tauri::Wry>);
 #[cfg(mobile)]
 static FIRST_PAGE: Mutex<(bool, Option<Url>)> = Mutex::new((false, None));
 
+/// The page the desktop window was on when it closed, which it opens on again until the app restarts.
+pub static CLOSED_ON: Mutex<Option<Url>> = Mutex::new(None);
+
 /// In place of the page on screen, so Back goes from the link's note to the list and then leaves, as after a tap.
 #[cfg(mobile)]
 fn replace_page(window: &tauri::WebviewWindow, url: Url) {
@@ -98,6 +101,7 @@ pub fn show_window(app: &AppHandle, url: Option<Url>) {
 
         let home = page("/").origin();
         let (browser, new_window_browser) = (app.clone(), app.clone());
+        let url = url.or_else(|| CLOSED_ON.lock().unwrap().take());
         let window =
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.unwrap_or(page("/"))))
                 // Windows' webview has this interface with no push service behind it, and Settings offers alerts by it.
