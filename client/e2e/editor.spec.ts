@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { lineEnd, newNote, row, settle, signIn, test, uid } from './helpers'
+import { highlighted, lineEnd, newNote, row, settle, signIn, test, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const body = (page: Page) => page.locator('.editor-body')
@@ -140,17 +140,61 @@ test('Find in note marks each match outside hidden tasks and steps through them'
   await expect(field).toBeFocused()
   await page.keyboard.type('APPLE')
   await expect(page.getByText('1 of 2')).toBeVisible()
-  await expect(body(page).locator('.find-current')).toHaveText('Apple')
+  await highlighted(page, 'find-current').toBe('Apple')
+  await highlighted(page, 'find-match').toBe('apple')
   await page.keyboard.press('Enter')
   await expect(page.getByText('2 of 2')).toBeVisible()
-  await expect(body(page).locator('.find-current')).toHaveText('apple')
+  await highlighted(page, 'find-current').toBe('apple')
 
   await page.keyboard.press('Escape')
   await expect(field).toBeHidden()
-  await expect(body(page).locator('.find-match, .find-current')).toHaveCount(0)
+  await highlighted(page, 'find-current').toBe('')
+  await highlighted(page, 'find-match').toBe('')
   await page.keyboard.press('ControlOrMeta+f')
   await expect(field).toBeFocused()
 })
+
+for (const phone of [false, true]) {
+  test(`a ${phone ? 'tap' : 'click'} on a link Find in note led to puts the cursor there without moving the note`, async ({ browser }) => {
+    const name = `alice-${uid()}`
+    let page = await signIn(browser, name)
+    if (phone) {
+      const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+      page = await context.newPage()
+      await page.goto(`/auth/login?as=${name}`, { waitUntil: 'domcontentloaded' })
+    }
+    await newNote(page, 'Long')
+    await page.keyboard.press('Enter')
+    await expect(body(page)).toBeFocused()
+    const lines = Array.from({ length: 80 }, (_, i) => (i % 10 ? `line ${i}` : `recipe ${i} https://example.com/${i}`))
+    await body(page).evaluate((el, text) => {
+      const clipboardData = new DataTransfer()
+      clipboardData.setData('text/plain', text)
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    }, lines.join('\n\n'))
+    await expect(body(page).getByRole('link')).toHaveCount(8)
+
+    await page.getByRole('button', { name: 'More' }).click()
+    await page.getByRole('button', { name: 'Find in note' }).click()
+    await page.keyboard.type('recipe')
+    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Next match' }).click()
+    await expect(page.getByText('5 of 8')).toBeVisible()
+    const link = body(page).locator('a[href="https://example.com/40"]')
+    await expect(link).toBeInViewport({ ratio: 1 })
+    const at = (await link.boundingBox())!
+    const spot = [at.x + at.width / 2, at.y + at.height / 2] as const
+    if (phone) await page.touchscreen.tap(...spot)
+    else await page.mouse.click(...spot, { delay: 60 })
+
+    await expect(page.getByTitle('Open link')).toBeVisible()
+    await settle(page)
+    expect((await link.boundingBox())!.y).toBeCloseTo(at.y, 0)
+    await page.keyboard.insertText('!')
+    await expect(link).toContainText('!')
+    expect((await link.boundingBox())!.y).toBeCloseTo(at.y, 0)
+    await expect(page.getByText('5 of 8')).toBeVisible()
+  })
+}
 
 test("a note's text asks for spell checking, which Android checks only where asked", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)

@@ -184,8 +184,8 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
 .editor-body .selectedCell { background: color-mix(in srgb, var(--accent) 35%, var(--bg)); }
 /* Tints mixed with the page color, since the design has no transparency. */
 .editor-body mark { background: var(--mark-bg, color-mix(in srgb, var(--accent) 30%, var(--bg))); color: var(--mark-ink, currentcolor); border-radius: var(--mark-radius, 0); padding: 0 0.1em; }
-.editor-body .find-match { background: var(--mark-bg, color-mix(in srgb, var(--accent) 30%, var(--bg))); color: var(--mark-ink, currentcolor); }
-.editor-body .find-current { background: var(--find-bg, var(--accent)); color: var(--find-ink, var(--on-accent)); outline: var(--find-outline, none); }
+::highlight(find-match) { background-color: var(--mark-bg, color-mix(in srgb, var(--accent) 30%, var(--bg))); color: var(--mark-ink, currentcolor); }
+::highlight(find-current) { background-color: var(--find-bg, var(--accent)); color: var(--find-ink, var(--on-accent)); }
 /* The find box floats over the top of the note, so the note makes room under it. */
 [data-finding] { scroll-padding-top: 4.5rem; }
 [data-finding] .editor-body { padding-top: 4.5rem; }

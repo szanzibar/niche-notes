@@ -1,6 +1,5 @@
 import type { Node } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
-import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { Extension } from '@tiptap/react'
 import { done, foldedLines, foldsHolding } from './lists'
 
@@ -49,24 +48,40 @@ export const FindInNote = (hiding: () => boolean) =>
             return { query, matches, current: meta ? 0 : Math.max(Math.min(was.current, matches.length - 1), 0) }
           },
         },
-        props: {
-          decorations: (state) => {
-            const { matches, current } = find.getState(state)!
-            return DecorationSet.create(
-              state.doc,
-              matches.map(({ from, to }, i) => Decoration.inline(from, to, { class: i === current ? 'find-current' : 'find-match' })),
-            )
-          },
+        // Highlights leave the text alone, so they never move the cursor or split a word an IME is writing.
+        view: (view) => {
+          const clear = () => ['find-match', 'find-current'].forEach((name) => CSS.highlights.delete(name))
+          return {
+            update: (_view, prev) => {
+              clear()
+              const now = find.getState(view.state)!
+              if (!now.matches.length) return
+              const ranges = now.matches.map(({ from, to }) => {
+                const start = view.domAtPos(from, 1)
+                const end = view.domAtPos(to, -1)
+                const range = new Range()
+                range.setStart(start.node, start.offset)
+                range.setEnd(end.node, end.offset)
+                return range
+              })
+              const [current] = ranges.splice(now.current, 1)
+              CSS.highlights.set('find-match', new Highlight(...ranges))
+              CSS.highlights.set('find-current', new Highlight(current))
+
+              // An edit can change which match is current too, and the note stays put while someone types.
+              const was = find.getState(prev)!
+              if (prev.doc !== view.state.doc || (now.query === was.query && now.current === was.current)) return
+              current.startContainer.parentElement!.scrollIntoView({ block: 'nearest' })
+              // A paragraph can be taller than the screen, with the match outside it.
+              const note = view.dom.parentElement!
+              const match = current.getBoundingClientRect()
+              const { top, bottom } = note.getBoundingClientRect()
+              const visibleTop = top + parseFloat(getComputedStyle(note).scrollPaddingTop)
+              if (match.top < visibleTop || match.bottom > bottom) note.scrollTop += match.top - (visibleTop + bottom) / 2
+            },
+            destroy: clear,
+          }
         },
-        view: () => ({
-          update: (view, prev) => {
-            const now = find.getState(view.state)!
-            const was = find.getState(prev)!
-            if (now.query !== was.query || now.current !== was.current) {
-              view.dom.querySelector('.find-current')?.scrollIntoView({ block: 'nearest' })
-            }
-          },
-        }),
       }),
     ],
   })

@@ -59,7 +59,6 @@ html[data-look="retro"] {
   --mark-ink: var(--on-mark);
   --find-bg: var(--sel);
   --find-ink: var(--on-sel);
-  --find-outline: 1px dotted var(--ink);
   --selection-bg: var(--sel);
   --caret: var(--ink);
   --bullet: square;

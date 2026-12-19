@@ -2,7 +2,7 @@ import * as Radix from '@radix-ui/react-popover'
 import { IconButton } from './Button'
 import { InfoIcon } from './icons'
 
-// A box that floats over the note beside the button that opens it, and a tap anywhere else closes it.
+// A box that floats over the note beside the button that opens it. A tap anywhere else closes it, unless it is pinned.
 // Focus stays where it was, so the keyboard stays up while typing.
 export function Popover({
   side,
@@ -10,6 +10,7 @@ export function Popover({
   onOpenChange,
   trigger,
   sticky,
+  pinned,
   className = '',
   children,
 }: {
@@ -19,6 +20,7 @@ export function Popover({
   trigger: React.ReactElement
   // Stays on screen when its button has scrolled out of the bar.
   sticky?: boolean
+  pinned?: boolean
   className?: string
   children: React.ReactNode
 }) {
@@ -34,6 +36,7 @@ export function Popover({
           align={side === 'top' ? 'center' : 'end'}
           collisionPadding={8}
           sticky={sticky ? 'always' : 'partial'}
+          onInteractOutside={(e) => pinned && e.preventDefault()}
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
           data-popover

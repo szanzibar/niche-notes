@@ -15,9 +15,10 @@ export const test = base.extend<{ closeWindows: void }>({
 // suite for the Mac app, which has neither.
 export const phoneOnly = () => test.skip(test.info().project.use.browserName === 'webkit', 'a flow of the phone alone')
 
-// The words marked as a date, which the page paints with a CSS highlight.
-export const typedWords = (page: Page) =>
-  expect.poll(() => page.evaluate(() => [...(CSS.highlights.get('typed-words') ?? [])].map((range) => range.toString()).join('')))
+// The words the page paints with a CSS highlight, such as the ones marked as a date.
+export const highlighted = (page: Page, name: 'typed-words' | 'find-match' | 'find-current') =>
+  expect.poll(() => page.evaluate((name) => [...(CSS.highlights.get(name) ?? [])].map((range) => range.toString()).join(''), name))
+export const typedWords = (page: Page) => highlighted(page, 'typed-words')
 
 export const uid = () => Math.random().toString(36).slice(2, 8)
 

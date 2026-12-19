@@ -492,6 +492,8 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
       side="bottom"
       open={panel != null}
       onOpenChange={(open) => setPanel(open ? 'menu' : null)}
+      // Closing takes away the room the box has above the text, which would move the line under the tap.
+      pinned={panel === 'find'}
       className={panel === 'find' ? 'w-[min(calc(100vw-1rem),24rem)]' : ''}
       trigger={
         <IconButton label="More" className="-mr-1">
