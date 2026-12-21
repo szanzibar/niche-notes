@@ -9,7 +9,8 @@ import { photoData, photoUrl, type Tapped } from './photos'
 import { TitleStripes } from './pixels'
 
 const MAX_ZOOM = 8
-const TAP_ZOOM = 3
+// A tap on the photo steps through these and back to the start.
+const TAP_ZOOMS = [1, 2.5, 6]
 
 // A photo of the note over the whole screen, opened by a tap on it. It is a page of its own in the browser's history,
 // so Back closes the photo and not the note.
@@ -85,21 +86,23 @@ export function PhotoViewer({ id, editor }: { id: string; editor: Editor | null 
               <CloseIcon />
             </IconButton>
           </header>
-          <Zoom src={photoUrl(shown.photo)} />
+          <Zoom src={photoUrl(shown.photo)} onTapOutside={close} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   )
 }
 
-// One finger or the mouse moves the photo, two zoom it, and a tap zooms in and back out. Ours, since the Android app's
-// webview doesn't pinch and a browser would zoom the whole app.
-function Zoom({ src }: { src: string }) {
+// One finger or the mouse moves the photo, and two fingers or the wheel zoom it. A tap on the photo zooms it a step, and
+// a tap beside it closes it. Ours, since the Android app's webview doesn't pinch and a browser would zoom the whole app.
+function Zoom({ src, onTapOutside }: { src: string; onTapOutside: () => void }) {
   const frame = useRef<HTMLDivElement>(null)
   const img = useRef<HTMLImageElement>(null)
   const [view, setView] = useState({ scale: 1, x: 0, y: 0 })
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const tap = useRef<{ x: number; y: number } | null>(null)
+  // Closing waits for the tap's click, which would otherwise land on the note under the photo.
+  const leaving = useRef(false)
 
   // Scales around `from` and moves that spot to `to`, both measured from the middle of the frame, and keeps the photo's
   // edges from coming inside the frame's.
@@ -129,11 +132,23 @@ function Zoom({ src }: { src: string }) {
     return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, apart: Math.hypot(a.x - b.x, a.y - b.y) || 1 }
   }
   const lift = (e: React.PointerEvent) => pointers.current.delete(e.pointerId)
+  // A trackpad's pinch arrives as the wheel with Ctrl held, which the browser would take for zooming the whole page.
+  useEffect(() => {
+    const el = frame.current!
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const box = el.getBoundingClientRect()
+      const at = { x: e.clientX - box.left - box.width / 2, y: e.clientY - box.top - box.height / 2 }
+      zoom(Math.exp(-e.deltaY / (e.ctrlKey ? 100 : 400)), at)
+    }
+    el.addEventListener('wheel', wheel, { passive: false })
+    return () => el.removeEventListener('wheel', wheel)
+  }, [])
 
   return (
     <div
       ref={frame}
-      className={`flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden ${view.scale > 1 ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}
+      className="flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden"
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
         pointers.current.set(e.pointerId, place(e))
@@ -150,18 +165,22 @@ function Zoom({ src }: { src: string }) {
         zoom(after.apart / before.apart, before.mid, after.mid)
       }}
       onPointerUp={(e) => {
-        if (tap.current) zoom(view.scale > 1 ? 1 / MAX_ZOOM : TAP_ZOOM, tap.current)
+        const { left, right, top, bottom } = img.current!.getBoundingClientRect()
+        const onPhoto = e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom
+        leaving.current = Boolean(tap.current) && !onPhoto
+        if (tap.current && onPhoto) zoom((TAP_ZOOMS.find((step) => step > view.scale + 0.01) ?? 1) / view.scale, tap.current)
         tap.current = null
         lift(e)
       }}
       onPointerCancel={lift}
+      onClick={() => leaving.current && onTapOutside()}
     >
       <img
         ref={img}
         src={src}
         alt="Photo"
         draggable={false}
-        className="max-h-full max-w-full select-none"
+        className={`max-h-full max-w-full select-none ${view.scale < TAP_ZOOMS.at(-1)! ? 'cursor-zoom-in' : 'cursor-zoom-out'}`}
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
       />
     </div>

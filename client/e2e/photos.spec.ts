@@ -77,12 +77,16 @@ test('on a phone, Photo takes or chooses a photo for the task the cursor is on, 
   // Shrunk to 1600 on its longer side, and shown as a small square.
   expect(await onTask(page, 'gochugaru').evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1200, 1600])
   const box = (await onTask(page, 'gochugaru').boundingBox())!
-  expect([box.width, box.height]).toEqual([72, 72])
+  expect([box.width, box.height]).toEqual([96, 96])
   await expect(page.locator('input[type=file]')).not.toHaveAttribute('capture')
+  // The photo follows the words, and a tap beside it still writes on the task.
+  await page.touchscreen.tap(box.x + box.width + 20, box.y + 10)
+  await page.keyboard.insertText(' flakes')
+  await expect(body(page).locator('li').nth(1)).toHaveText('gochugaru flakes')
 
   await page.keyboard.press('Enter')
   await page.keyboard.insertText('eggs')
-  await expect(body(page).locator('li')).toHaveText(['milk', 'gochugaru', 'eggs'])
+  await expect(body(page).locator('li')).toHaveText(['milk', 'gochugaru flakes', 'eggs'])
   await expect(body(page).locator('.photo')).toHaveCount(1)
 
   await tool(page, 'Photo').click()
@@ -133,19 +137,26 @@ test('outside a task list a photo is a block of its own, and never splits a list
   await drawn(block(page))
   expect(await blocks(page)).toEqual(['bulletList:flourwater', 'photo:', 'paragraph:'])
 
-  // On an empty line the photo goes above it, so writing goes on below the photo.
+  // On an empty line too the photo goes below, and the keys type on that line at once.
   await page.keyboard.press('ControlOrMeta+End')
   await settle(page)
   await addPhoto(page)
   await expect(block(page)).toHaveCount(2)
-  await page.keyboard.insertText('Mix it.')
-  expect(await blocks(page)).toEqual(['bulletList:flourwater', 'photo:', 'photo:', 'paragraph:Mix it.'])
+  await page.keyboard.type('Mix it.')
+  expect(await blocks(page)).toEqual(['bulletList:flourwater', 'photo:', 'paragraph:Mix it.', 'photo:', 'paragraph:'])
+
+  // A second photo from the same line goes after the first.
+  const ids = () => body(page).evaluate((el) => (el as HTMLElement & { editor: Editor }).editor.state.doc.content.content.map((node) => node.attrs.photo).filter(Boolean))
+  const before = await ids()
+  await addPhoto(page)
+  await expect.poll(async () => (await ids()).slice(0, 2)).toEqual(before)
+  expect(await blocks(page)).toEqual(['bulletList:flourwater', 'photo:', 'paragraph:Mix it.', 'photo:', 'photo:', 'paragraph:'])
 
   // The keyboard alone selects a photo and deletes it.
   await page.keyboard.press('ArrowUp')
   await expect(body(page).locator('.ProseMirror-selectednode')).toHaveCount(1)
   await page.keyboard.press('Backspace')
-  await expect(block(page)).toHaveCount(1)
+  await expect(block(page)).toHaveCount(2)
 })
 
 test('a photo dragged by its handle moves, and shows in the picture that follows the mouse', async ({ browser }) => {
@@ -184,15 +195,22 @@ test('a tap opens a photo over the screen, where it zooms, downloads and is remo
   const width = async () => Math.round((await photo.boundingBox())!.width)
   await drawn(photo)
   const fits = await width()
+  const zoomed = async () => (await width()) / fits
   await photo.click()
-  await expect.poll(async () => (await width()) / fits).toBeCloseTo(3, 1)
+  await expect.poll(zoomed).toBeCloseTo(2.5, 1)
   // Dragged far past its end, the photo stops at its edge.
   await page.mouse.move(640, 400)
   await page.mouse.down()
   await page.mouse.move(4000, 400, { steps: 4 })
   await page.mouse.up()
   expect(Math.abs((await photo.boundingBox())!.x)).toBeLessThan(2)
-  await photo.click({ position: { x: 900, y: 900 } })
+  await page.mouse.click(640, 450)
+  await expect.poll(zoomed).toBeCloseTo(6, 1)
+  await page.mouse.click(640, 450)
+  await expect.poll(width).toBe(fits)
+  await page.mouse.wheel(0, -300)
+  await expect.poll(zoomed).toBeGreaterThan(1.5)
+  await page.mouse.wheel(0, 3000)
   await expect.poll(width).toBe(fits)
 
   const picked = page.waitForEvent('download')
@@ -210,6 +228,10 @@ test('a tap opens a photo over the screen, where it zooms, downloads and is remo
 
   await onTask(page, 'gochugaru').click()
   await viewer(page).getByRole('button', { name: 'Close' }).click()
+  await expect(viewer(page)).toHaveCount(0)
+  await onTask(page, 'gochugaru').click()
+  await drawn(photo)
+  await page.mouse.click(20, 450)
   await expect(viewer(page)).toHaveCount(0)
   await onTask(page, 'gochugaru').click()
   await viewer(page).getByRole('button', { name: 'Remove photo' }).click()

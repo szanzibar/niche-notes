@@ -844,7 +844,7 @@ export const TaskItem = TipTapTaskItem.extend({
       const view = render(props)
       const li = view.dom as HTMLElement
       const { editor, getPos } = props
-      // The date, person and count sit outside the line's text, so the caret never meets them. Their words come from
+      // The date, person, count and photo sit outside the line's text, so the caret never meets them. Their words come from
       // CSS, since Android keyboards read real text near the line. A tap on the date or the person opens its box, and
       // the cursor and the keyboard stay where they were.
       li.style.setProperty('--meta-anchor', `--line-${++metaAnchors}`)
@@ -872,9 +872,19 @@ export const TaskItem = TipTapTaskItem.extend({
         }
         if (spec.person) chips.push(chip('person-chip', spec.person))
         if (spec.count) chips.push(chip('task-count', spec.count))
-        meta.replaceChildren(...chips)
+        meta.replaceChildren(...chips, ...(picture ? [picture] : []))
+      }
+      let photo: string | null = null
+      let picture: HTMLElement | undefined
+      const drawPicture = (node: Node) => {
+        if (node.attrs.photo === photo) return
+        photo = node.attrs.photo
+        picture?.remove()
+        picture = photo ? drawPhoto(editor, photo, getPos)?.img : undefined
+        if (picture) meta.append(picture)
       }
       drawMeta(props.decorations)
+      drawPicture(props.node)
       // The gap after the text is as wide as the chips, which change with their words and when fonts load.
       const sizes = new ResizeObserver(() => {
         const width = meta.getBoundingClientRect().width
@@ -892,16 +902,6 @@ export const TaskItem = TipTapTaskItem.extend({
         editor.view.dom.dispatchEvent(new Event(chip.classList.contains('person-chip') ? 'assign' : 'due-date'))
       })
       view.stopEvent = (e) => meta.contains(e.target as Element)
-      let photo: string | null = null
-      let picture: HTMLElement | undefined
-      const drawPicture = (node: Node) => {
-        if (node.attrs.photo === photo) return
-        photo = node.attrs.photo
-        picture?.remove()
-        picture = photo ? drawPhoto(editor, photo, getPos)?.img : undefined
-        if (picture) li.append(picture)
-      }
-      drawPicture(props.node)
       const update = view.update!
       view.update = (node, decorations, inner) => {
         if (isFolded(decorations) || !update(node, decorations, inner)) return false

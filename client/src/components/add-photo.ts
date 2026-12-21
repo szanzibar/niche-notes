@@ -25,8 +25,8 @@ async function shrink(file: Blob): Promise<Photo> {
   return { jpeg: new Uint8Array(await jpeg!.arrayBuffer()), width, height }
 }
 
-// On a task the photo is the task's, in place of the one it had. Anywhere else it goes below the block the cursor is in,
-// or above an empty line, which leaves the cursor under the photo.
+// On a task the photo is the task's, in place of the one it had. Anywhere else it goes below the block the cursor is in
+// and any photos already there, and the cursor stays, so every photo added has a line above it to write in.
 export async function addPhoto(editor: Editor, file: Blob) {
   const photo = await shrink(file).catch(() => null)
   if (editor.isDestroyed) return
@@ -37,15 +37,21 @@ export async function addPhoto(editor: Editor, file: Blob) {
   // A step of its own, so Undo takes back the photo and not the typing before it.
   yUndoPluginKey.getState(editor.state)?.undoManager.stopCapturing()
   const { item, depth } = listPosition(editor)
+  const { $from, to } = editor.state.selection
+  const task = item === 'taskItem' ? $from.before(depth) : null
   editor.commands.command(({ tr }) => {
-    const { $from, to } = tr.selection
-    if (item === 'taskItem') tr.setNodeAttribute($from.before(depth), 'photo', id)
+    if (task != null) tr.setNodeAttribute(task, 'photo', id)
     else {
-      const emptyLine = $from.depth === 1 && $from.parent.content.size === 0
-      tr.insert($from.depth === 0 ? to : emptyLine ? $from.before(1) : $from.after(1), editor.schema.nodes.photo.create({ photo: id }))
+      let at = $from.depth === 0 ? to : $from.after(1)
+      for (let next = tr.doc.nodeAt(at); next?.type.name === 'photo'; next = tr.doc.nodeAt(at)) at += next.nodeSize
+      tr.insert(at, editor.schema.nodes.photo.create({ photo: id }))
     }
+    // A camera or a file dialog often comes back with the line scrolled away.
+    tr.scrollIntoView()
     return true
   })
+  // A task's photo hangs below its line, so it is brought into view too.
+  if (task != null) (editor.view.nodeDOM(task) as HTMLElement).querySelector('.photo')?.scrollIntoView({ block: 'nearest' })
 }
 
 const picture = (data: DataTransfer | null) => [...(data?.files ?? [])].find((file) => file.type.startsWith('image/'))
