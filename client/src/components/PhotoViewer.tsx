@@ -48,7 +48,7 @@ export function PhotoViewer({ id, editor }: { id: string; editor: Editor | null 
       const node = at == null ? null : tr.doc.nodeAt(at)
       if (at == null || node?.attrs.photo !== shown.id) return false
       if (node.type.name === 'photo') tr.delete(at, at + node.nodeSize)
-      else tr.setNodeMarkup(at, undefined, { ...node.attrs, photo: null })
+      else tr.setNodeMarkup(at, undefined, { ...node.attrs, photo: null, photoWidth: null })
       return true
     })
     close()

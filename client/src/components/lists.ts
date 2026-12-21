@@ -14,7 +14,7 @@ import { store } from '../sync/store'
 import { folds, settings } from '../sync/tree'
 import { chipLabel, describeRule, nextDue, overdue, parseDay, parseRule, type Typed, typedDates, withTyped } from './dates'
 import { CHEVRON_DOWN, CHEVRON_RIGHT, GRIP, MORE } from './icons'
-import { drawPhoto, photoAttribute } from './photos'
+import { photoAttribute, photoFrame, photoWidthAttribute, type ResizablePhoto } from './photos'
 
 export type ListType = 'taskList' | 'bulletList' | 'orderedList'
 const ITEM: Record<ListType, string> = { taskList: 'taskItem', bulletList: 'listItem', orderedList: 'listItem' }
@@ -801,6 +801,7 @@ export const TaskItem = TipTapTaskItem.extend({
         renderHTML: ({ assignee }) => (assignee ? { 'data-assignee': assignee } : {}),
       },
       photo: photoAttribute,
+      photoWidth: photoWidthAttribute,
       // Who assigned the line to someone else, until the server has told them. A pasted copy tells nobody.
       assignedBy: {
         default: null,
@@ -844,10 +845,12 @@ export const TaskItem = TipTapTaskItem.extend({
       const view = render(props)
       const li = view.dom as HTMLElement
       const { editor, getPos } = props
-      // The date, person, count and photo sit outside the line's text, so the caret never meets them. Their words come from
+      // The date, person and count sit outside the line's text, so the caret never meets them. Their words come from
       // CSS, since Android keyboards read real text near the line. A tap on the date or the person opens its box, and
       // the cursor and the keyboard stay where they were.
-      li.style.setProperty('--meta-anchor', `--line-${++metaAnchors}`)
+      const anchorId = ++metaAnchors
+      li.style.setProperty('--meta-anchor', `--line-${anchorId}`)
+      li.style.setProperty('--photo-anchor', `--photo-${anchorId}`)
       const meta = document.createElement('span')
       meta.className = 'line-meta'
       meta.contentEditable = 'false'
@@ -872,16 +875,48 @@ export const TaskItem = TipTapTaskItem.extend({
         }
         if (spec.person) chips.push(chip('person-chip', spec.person))
         if (spec.count) chips.push(chip('task-count', spec.count))
-        meta.replaceChildren(...chips, ...(picture ? [picture] : []))
+        meta.replaceChildren(...chips)
       }
       let photo: string | null = null
-      let picture: HTMLElement | undefined
+      let picture: ResizablePhoto | null = null
+      const syncPhotoHeight = () => {
+        if (!picture) return
+        const height = picture.dom.getBoundingClientRect().height
+        if (height > 0) li.style.setProperty('--photo-h', `${Math.ceil(height)}px`)
+      }
+      const photoSizes = new ResizeObserver(syncPhotoHeight)
       const drawPicture = (node: Node) => {
-        if (node.attrs.photo === photo) return
+        if (node.attrs.photo === photo) {
+          picture?.setWidth(node.attrs.photoWidth)
+          return
+        }
         photo = node.attrs.photo
-        picture?.remove()
-        picture = photo ? drawPhoto(editor, photo, getPos)?.img : undefined
-        if (picture) meta.append(picture)
+        if (picture) {
+          photoSizes.unobserve(picture.dom)
+          picture.destroy()
+          picture.dom.remove()
+        }
+        picture = photo
+          ? photoFrame({
+              editor,
+              id: photo,
+              getPos,
+              width: node.attrs.photoWidth,
+              attr: 'photoWidth',
+              className: 'task-photo',
+              defaultWidth: ({ width, height }) => `min(${width}px, ${(8 * width) / Math.max(width, height)}rem)`,
+              minWidth: 64,
+              room: () => view.contentDOM!.clientWidth,
+              onResize: syncPhotoHeight,
+            })
+          : null
+        if (picture) {
+          meta.after(picture.dom)
+          photoSizes.observe(picture.dom)
+          syncPhotoHeight()
+        } else {
+          li.style.removeProperty('--photo-h')
+        }
       }
       drawMeta(props.decorations)
       drawPicture(props.node)
@@ -901,7 +936,7 @@ export const TaskItem = TipTapTaskItem.extend({
         editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, end)))
         editor.view.dom.dispatchEvent(new Event(chip.classList.contains('person-chip') ? 'assign' : 'due-date'))
       })
-      view.stopEvent = (e) => meta.contains(e.target as Element)
+      view.stopEvent = (e) => meta.contains(e.target as Element) || Boolean(picture?.dom.contains(e.target as Element))
       const update = view.update!
       view.update = (node, decorations, inner) => {
         if (isFolded(decorations) || !update(node, decorations, inner)) return false
@@ -927,10 +962,13 @@ export const TaskItem = TipTapTaskItem.extend({
       // The editor would read these marks and the box's state as edits to the line.
       view.ignoreMutation = (m) =>
         meta.contains(m.target) ||
+        Boolean(picture?.dom.contains(m.target)) ||
         (m.type === 'attributes' && (m.target === box || (m.target === li && m.attributeName === 'style')))
       const destroy = view.destroy
       view.destroy = () => {
         sizes.disconnect()
+        photoSizes.disconnect()
+        picture?.destroy()
         destroy?.()
       }
       // A tick while typing moves the cursor to the end of the ticked line, so the note stays put, and a tick with

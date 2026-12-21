@@ -74,12 +74,12 @@ test('on a phone, Photo takes or chooses a photo for the task the cursor is on, 
   await tool(page, 'Photo').click()
   await choose(page, await picture(page, 3000, 4000), () => tool(page, 'Choose photo').click())
   await drawn(onTask(page, 'gochugaru'))
-  // Shrunk to 1600 on its longer side, and shown as a small square.
+  // Shrunk to 1600 on its longer side, and shown uncropped underneath the task's line.
   expect(await onTask(page, 'gochugaru').evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1200, 1600])
   const box = (await onTask(page, 'gochugaru').boundingBox())!
-  expect([box.width, box.height]).toEqual([96, 96])
+  expect([Math.round(box.width), Math.round(box.height)]).toEqual([96, 128])
   await expect(page.locator('input[type=file]')).not.toHaveAttribute('capture')
-  // The photo follows the words, and a tap beside it still writes on the task.
+  // A tap beside the photo still writes on the task.
   await page.touchscreen.tap(box.x + box.width + 20, box.y + 10)
   await page.keyboard.insertText(' flakes')
   await expect(body(page).locator('li').nth(1)).toHaveText('gochugaru flakes')
@@ -485,4 +485,110 @@ test('on a phone, dragging the corner resizes a photo while tapping it still ope
 
   await block(page).tap()
   await expect(viewer(page)).toBeVisible()
+})
+
+test('resizing a photo near the bottom of a long note keeps the top of the note still in both directions', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  const lines = Array.from({ length: 30 }, (_, i) => `Line ${i + 1}`).join('\n')
+  await newNote(page, 'Trip', lines)
+  await addPhoto(page, 800, 600)
+  await drawn(block(page))
+
+  await page.evaluate(() => {
+    const scroller = document.querySelector('[data-body]')!
+    scroller.scrollTop = scroller.scrollHeight
+  })
+  const position = () =>
+    page.evaluate(() => ({
+      scrollTop: Math.round(document.querySelector('[data-body]')!.scrollTop),
+      top: Math.round(document.querySelector('.photo-block')!.getBoundingClientRect().top),
+    }))
+  const before = await position()
+
+  const handle = body(page).locator('.photo-resize')
+  const drag = async (dx: number, dy: number) => {
+    await block(page).hover()
+    const h = (await handle.boundingBox())!
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(h.x + h.width / 2 + dx, h.y + h.height / 2 + dy, { steps: 5 })
+    expect(await position()).toEqual(before)
+    await page.mouse.up()
+    expect(await position()).toEqual(before)
+  }
+
+  // Shrinking, shrinking again, and growing all leave the top of the photo and note fixed.
+  await drag(-150, -110)
+  await drag(-80, -60)
+  await drag(280, 210)
+  await drag(-160, -120)
+
+  // Scrolling back up releases the held scroll floor cleanly.
+  await page.evaluate(() => {
+    document.querySelector('[data-body]')!.scrollTop = 0
+  })
+  await expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>('.editor-body')!.style.minHeight)).toBe('')
+})
+
+test('a task photo sits uncropped under its line, resizes from its corner, pushes lines below, and syncs', async ({ browser }) => {
+  const b = `bob-${uid()}`
+  const [bob, alice] = await Promise.all([signIn(browser, b), signIn(browser, `alice-${uid()}`)])
+  await newNote(alice, 'Groceries', 'gochugaru')
+  await tool(alice, 'Task list').click()
+  await alice.keyboard.press('Enter')
+  await alice.keyboard.insertText('eggs')
+  await body(alice).locator('li p', { hasText: 'gochugaru' }).click()
+  await addPhoto(alice, 800, 600)
+  await drawn(onTask(alice, 'gochugaru'))
+  await shareWith(alice, b)
+  await row(bob, 'Groceries').click()
+  await drawn(onTask(bob, 'gochugaru'))
+
+  const photo = (page: Page) => onTask(page, 'gochugaru')
+  const taskText = body(alice).locator('li p', { hasText: 'gochugaru' })
+  const nextTask = body(alice).locator('li p', { hasText: 'eggs' })
+  const initial = (await photo(alice).boundingBox())!
+  // 4:3 landscape fits uncropped in 8rem (128x96) underneath the line, above the next task.
+  expect([Math.round(initial.width), Math.round(initial.height)]).toEqual([128, 96])
+  expect(initial.y).toBeGreaterThan((await taskText.boundingBox())!.y)
+  expect((await nextTask.boundingBox())!.y).toBeGreaterThanOrEqual(initial.y + initial.height)
+
+  const handle = body(alice).locator('li', { hasText: 'gochugaru' }).locator('.photo-resize')
+  await photo(alice).hover()
+  await expect(handle).toBeVisible()
+  const h = (await handle.boundingBox())!
+  await alice.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+  await alice.mouse.down()
+  await alice.mouse.move(h.x + h.width / 2 + 160, h.y + h.height / 2 + 120, { steps: 5 })
+  await alice.mouse.up()
+
+  await expect(viewer(alice)).toHaveCount(0)
+  const wider = (await photo(alice).boundingBox())!
+  expect(wider.width).toBeCloseTo(initial.width + 160, -1)
+  expect(wider.width / wider.height).toBeCloseTo(4 / 3, 1)
+  // Growing the photo pushes the task below it down so nothing overlaps.
+  expect((await nextTask.boundingBox())!.y).toBeGreaterThanOrEqual(wider.y + wider.height)
+  // Syncs to Bob.
+  await expect.poll(async () => (await photo(bob).boundingBox())!.width).toBeCloseTo(wider.width, -1)
+
+  // Moving the task keeps its resized width, and Undo/double-click work as on block photos.
+  await body(alice).locator('li p', { hasText: 'gochugaru' }).click()
+  await alice.keyboard.press('Alt+Shift+ArrowDown')
+  await expect(body(alice).locator('li')).toHaveText(['eggs', 'gochugaru'])
+  expect((await photo(alice).boundingBox())!.width).toBeCloseTo(wider.width, -1)
+
+  await photo(alice).hover()
+  await handle.dblclick()
+  await expect.poll(async () => (await photo(alice).boundingBox())!.width).toBeCloseTo(initial.width, -1)
+
+  // Replacing the task's photo resets any custom width to the new photo's default.
+  await photo(alice).hover()
+  const h2 = (await handle.boundingBox())!
+  await alice.mouse.move(h2.x + h2.width / 2, h2.y + h2.height / 2)
+  await alice.mouse.down()
+  await alice.mouse.move(h2.x + h2.width / 2 + 140, h2.y + h2.height / 2 + 100, { steps: 4 })
+  await alice.mouse.up()
+  await expect.poll(async () => (await photo(alice).boundingBox())!.width).toBeGreaterThan(220)
+  await addPhoto(alice, 600, 900)
+  await expect.poll(async () => Math.round((await photo(alice).boundingBox())?.width ?? 0)).toBe(85)
 })

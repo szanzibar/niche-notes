@@ -164,27 +164,33 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
 }
 .editor-body hr { height: var(--rule-height, 0); border-top: var(--rule-width, 2px) solid var(--rule-ink, var(--border)); border-bottom: var(--rule-bottom, 0); margin: 1rem 0; background: var(--rule-bg, none); mask: var(--rule-mask, none); -webkit-mask: var(--rule-mask, none); }
 .editor-body hr.ProseMirror-selectednode { border-color: var(--accent-ink); background: var(--rule-selected-bg, none); }
-/* A task's photo follows its words like a date does, and the text makes room below for the rest of it. */
+/* A task's photo sits underneath its line, outside the text, and the paragraph makes room below for it. */
 .editor-body .photo { display: block; border: var(--chip-border, 2px solid var(--border)); box-shadow: var(--chip-shadow, none); cursor: pointer; }
-.editor-body ul[data-type="taskList"] > li > .line-meta > .photo { flex: none; align-self: flex-start; width: 6rem; height: 6rem; object-fit: cover; pointer-events: auto; }
-.editor-body ul[data-type="taskList"] > li:has(> .line-meta > .photo) > div > p:first-of-type { padding-bottom: calc(6rem - 1lh + 0.5rem); }
-.editor-body li[data-checked="true"] > .line-meta > .photo { opacity: 0.5; }
-.editor-body .photo-block { position: relative; max-width: 100%; margin: 1rem 0; }
-.editor-body .photo-block > .photo { width: 100%; height: auto; }
-.editor-body .photo-block:is(.ProseMirror-selectednode, [data-resizing]) > .photo { outline: 3px solid var(--accent-ink); }
+.editor-body .photo-frame { position: relative; max-width: 100%; }
+.editor-body .photo-frame > .photo { width: 100%; height: auto; }
+.editor-body .photo-frame:is(.ProseMirror-selectednode, [data-resizing]) > .photo { outline: 3px solid var(--accent-ink); }
+.editor-body .photo-block { margin: 1rem 0; }
+.editor-body ul[data-type="taskList"] > li:has(> .task-photo) > div > p:first-of-type { anchor-name: var(--photo-anchor); padding-bottom: calc(var(--photo-h, 0px) + 0.65rem); }
+.editor-body ul[data-type="taskList"] > li > .task-photo { position: absolute; position-anchor: var(--photo-anchor); left: anchor(left); top: calc(anchor(bottom) - var(--photo-h, 0px) - 0.35rem); max-width: anchor-size(width); }
+@supports not (anchor-name: --a) {
+  .editor-body ul[data-type="taskList"] > li > .task-photo { left: calc(var(--box-size, 1.15rem) + 0.6rem); bottom: 0.35rem; max-width: calc(100% - var(--box-size, 1.15rem) - 0.6rem); }
+}
+.editor-body li[data-checked="true"] > .task-photo > .photo { opacity: 0.5; }
 .editor-body .photo-resize { position: absolute; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; background: var(--handle-bg, var(--surface)); color: var(--ink); border: var(--handle-border, 2px solid var(--border)); border-radius: var(--handle-radius, 0); box-shadow: var(--handle-shadow, none); cursor: nwse-resize; touch-action: none; user-select: none; opacity: 0; }
 .editor-body .photo-resize svg { width: 1rem; height: 1rem; }
 @media (hover: hover) {
-  .editor-body .photo-block:hover > .photo-resize { opacity: 1; }
+  .editor-body .photo-frame:hover > .photo-resize { opacity: 1; }
   .editor-body .photo-resize:hover { background: var(--handle-active-bg, var(--accent)); color: var(--handle-active-ink, var(--on-accent)); }
 }
 @media (pointer: coarse) {
   .editor-body .photo-resize { opacity: 1; width: 1.75rem; height: 1.75rem; }
   .editor-body .photo-resize::after { content: ''; position: absolute; inset: -0.5rem; }
 }
-.editor-body .photo-block:is(.ProseMirror-selectednode, [data-resizing]) > .photo-resize { opacity: 1; }
-.editor-body .photo-block[data-resizing] > .photo-resize { background: var(--handle-active-bg, var(--accent)); color: var(--handle-active-ink, var(--on-accent)); }
-.editor-body:has(.photo-block[data-resizing]) ::selection { background: transparent; }
+.editor-body .photo-frame:is(.ProseMirror-selectednode, [data-resizing]) > .photo-resize { opacity: 1; }
+.editor-body .photo-frame[data-resizing] > .photo-resize { background: var(--handle-active-bg, var(--accent)); color: var(--handle-active-ink, var(--on-accent)); }
+.editor-body:has(.photo-frame[data-resizing]) ::selection { background: transparent; }
+body:has(.photo-frame[data-resizing]) { cursor: nwse-resize; }
+body:has(.photo-frame[data-resizing]) .drag-handle { visibility: hidden; }
 .editor-body[contenteditable="false"] .photo-resize { display: none; }
 .editor-body blockquote { border-left: var(--quote-width, 4px) solid var(--quote-ink, var(--accent-ink)); border-radius: var(--quote-radius, 0); background: var(--quote-bar, none); padding-left: 1rem; color: var(--ink-muted); }
 .editor-body code { background: var(--code-bg, var(--sunken)); border: var(--code-border, 1px solid var(--ink-muted)); border-radius: var(--code-radius, 0); box-shadow: var(--code-shadow, none); padding: 0 0.25rem; font-family: ui-monospace, monospace; font-size: 0.9em; }

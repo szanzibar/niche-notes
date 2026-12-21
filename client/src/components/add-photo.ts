@@ -40,7 +40,7 @@ export async function addPhoto(editor: Editor, file: Blob) {
   const { $from, to } = editor.state.selection
   const task = item === 'taskItem' ? $from.before(depth) : null
   editor.commands.command(({ tr }) => {
-    if (task != null) tr.setNodeAttribute(task, 'photo', id)
+    if (task != null) tr.setNodeAttribute(task, 'photo', id).setNodeAttribute(task, 'photoWidth', null)
     else {
       let at = $from.depth === 0 ? to : $from.after(1)
       for (let next = tr.doc.nodeAt(at); next?.type.name === 'photo'; next = tr.doc.nodeAt(at)) at += next.nodeSize
@@ -91,7 +91,10 @@ export const PhotoPaste = Extension.create({
               if (here.has(id)) continue
               const photo = [...openDocs()].map((doc) => photosOf(doc).get(id)).find(Boolean)
               if (photo) here.set(id, photo)
-              else if (el.matches('li')) el.removeAttribute('data-photo')
+              else if (el.matches('li')) {
+                el.removeAttribute('data-photo')
+                el.removeAttribute('data-photo-width')
+              }
               else el.remove()
             }
             return body.innerHTML

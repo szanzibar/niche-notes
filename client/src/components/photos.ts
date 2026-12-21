@@ -56,8 +56,210 @@ export const photoAttribute = {
   renderHTML: ({ photo }: Record<string, string | null>) => (photo ? { 'data-photo': photo } : {}),
 }
 
-const MIN_WIDTH = 96
+const widthAttribute = (attr: 'width' | 'photoWidth', html: string) => ({
+  default: null,
+  keepOnSplit: false,
+  parseHTML: (el: HTMLElement) => {
+    const width = Number(el.getAttribute(html))
+    return Number.isFinite(width) && width > 0 ? Math.round(width) : null
+  },
+  renderHTML: (attrs: Record<string, number | null>) => (attrs[attr] ? { [html]: attrs[attr] } : {}),
+})
+
+export const photoWidthAttribute = widthAttribute('photoWidth', 'data-photo-width')
+
 const MIN_HEIGHT = 48
+
+// Keeps the top of the note still while resizing a photo near the bottom, and lets the extra room go as you scroll up.
+const floors = new WeakMap<HTMLElement, { settle: () => void; clear: () => void }>()
+
+function holdScroll(dom: HTMLElement) {
+  const body = dom.closest<HTMLElement>('.editor-body')
+  const scroller = dom.closest<HTMLElement>('[data-body]')
+  if (!body || !scroller) return
+  const view = scroller.clientHeight
+  let floor = Math.min(body.offsetHeight, Math.ceil(scroller.scrollTop + view))
+  floors.get(body)?.clear()
+  const naturalHeight = () => {
+    const last = body.lastElementChild
+    if (!last) return 0
+    const bottom = last.getBoundingClientRect().bottom - body.getBoundingClientRect().top
+    return Math.ceil(bottom + parseFloat(getComputedStyle(last).marginBottom) + parseFloat(getComputedStyle(body).paddingBottom))
+  }
+  const clear = () => {
+    body.style.minHeight = ''
+    scroller.style.overflowAnchor = ''
+    scroller.removeEventListener('scroll', trim)
+    removeEventListener('resize', trim)
+    if (floors.get(body)?.clear === clear) floors.delete(body)
+  }
+  const trim = () => {
+    const next = Math.ceil(scroller.scrollTop + scroller.clientHeight)
+    if (next >= floor) return
+    if (next <= scroller.clientHeight || naturalHeight() + 1 >= next) clear()
+    else {
+      floor = next
+      body.style.minHeight = `${floor}px`
+    }
+  }
+  const settle = () => {
+    if (floor <= scroller.clientHeight || naturalHeight() + 1 >= floor) clear()
+  }
+  scroller.style.overflowAnchor = 'none'
+  if (floor > view) {
+    body.style.minHeight = `${floor}px`
+    scroller.addEventListener('scroll', trim, { passive: true })
+    addEventListener('resize', trim)
+  }
+  floors.set(body, { settle, clear })
+  return floors.get(body)!
+}
+
+export interface ResizablePhoto {
+  dom: HTMLDivElement
+  setWidth: (width: number | null) => void
+  destroy: () => void
+}
+
+interface FrameOptions {
+  editor: Editor
+  id: string
+  getPos: () => number | undefined
+  width: number | null
+  attr: 'width' | 'photoWidth'
+  className: string
+  defaultWidth: (photo: Photo) => string
+  minWidth: number
+  room: (dom: HTMLElement) => number
+  onResize?: () => void
+}
+
+// A photo in a frame whose bottom-right corner drags to resize it, and double-clicks to reset its size.
+export function photoFrame({ editor, id, getPos, width: initial, attr, className, defaultWidth, minWidth, room, onResize }: FrameOptions): ResizablePhoto | null {
+  const drawn = drawPhoto(editor, id, getPos)
+  if (!drawn) return null
+  const { width, height } = drawn.photo
+  let saved = initial
+
+  const dom = document.createElement('div')
+  dom.className = `photo-frame ${className}`
+  dom.contentEditable = 'false'
+  const size = (wide: number | null) => (wide ? `${wide}px` : defaultWidth(drawn.photo))
+  // Its place is held before the picture is decoded, so the text under it doesn't jump.
+  drawn.img.style.aspectRatio = `${width} / ${height}`
+  dom.style.width = size(saved)
+
+  const handle = document.createElement('span')
+  handle.className = 'photo-resize'
+  handle.contentEditable = 'false'
+  handle.role = 'button'
+  handle.ariaLabel = handle.title = 'Resize photo'
+  handle.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="${RESIZE}"/></svg>`
+
+  const commit = (wide: number | null) => {
+    const at = getPos()
+    if (at == null) return
+    // A step of its own, so Undo takes back the resize and not the typing before it.
+    yUndoPluginKey.getState(editor.state)?.undoManager.stopCapturing()
+    editor.commands.command(({ tr }) => {
+      const latest = tr.doc.nodeAt(at)
+      if (!latest || latest.attrs.photo !== id) return false
+      tr.setNodeAttribute(at, attr, wide)
+      return true
+    })
+  }
+
+  let drag: { id: number; x: number; y: number; w: number; h: number; min: number; max: number; moved: boolean; next: number } | null = null
+  const finish = (save: boolean) => {
+    if (!drag) return
+    const { id: pointerId, moved, next, w } = drag
+    drag = null
+    delete dom.dataset.resizing
+    removeEventListener('keydown', cancel)
+    if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId)
+    if (save && moved && next !== Math.round(w) && next !== saved) commit(next)
+    else {
+      dom.style.width = size(saved)
+      onResize?.()
+    }
+    const body = dom.closest<HTMLElement>('.editor-body')
+    if (body) floors.get(body)?.settle()
+  }
+  const cancel = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return
+    e.preventDefault()
+    finish(false)
+  }
+
+  handle.addEventListener('mousedown', (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+  })
+  handle.addEventListener('click', (e) => e.stopPropagation())
+  handle.addEventListener('dblclick', (e) => {
+    if (!editor.isEditable) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (saved != null) {
+      const held = holdScroll(dom)
+      commit(null)
+      onResize?.()
+      held?.settle()
+    }
+  })
+  handle.addEventListener('pointerdown', (e) => {
+    if (!editor.isEditable || e.button > 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    handle.setPointerCapture(e.pointerId)
+    holdScroll(dom)
+    const { width: w, height: h } = dom.getBoundingClientRect()
+    const max = Math.max(w, room(dom))
+    const min = Math.min(max, width, Math.max(minWidth, Math.ceil((MIN_HEIGHT * width) / height)))
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, w, h, min, max, moved: false, next: Math.round(w) }
+    dom.dataset.resizing = ''
+    addEventListener('keydown', cancel)
+  })
+  handle.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return
+    const dx = e.clientX - drag.x
+    const dy = e.clientY - drag.y
+    if (!drag.moved && Math.hypot(dx, dy) < 3) return
+    drag.moved = true
+    const u = dx / drag.w
+    const v = dy / drag.h
+    const raw = drag.w * (1 + Math.max(u, v, 0) + Math.min(u, v, 0))
+    drag.next = Math.round(Math.min(drag.max, Math.max(drag.min, raw)))
+    dom.style.width = `${drag.next}px`
+    onResize?.()
+  })
+  handle.addEventListener('pointerup', (e) => {
+    if (drag?.id === e.pointerId) finish(true)
+  })
+  handle.addEventListener('pointercancel', (e) => {
+    if (drag?.id === e.pointerId) finish(false)
+  })
+  handle.addEventListener('lostpointercapture', (e) => {
+    if (drag?.id === e.pointerId) finish(true)
+  })
+
+  dom.append(drawn.img, handle)
+  return {
+    dom,
+    setWidth: (wide) => {
+      saved = wide
+      if (!drag) {
+        dom.style.width = size(wide)
+        onResize?.()
+      }
+    },
+    destroy: () => {
+      const body = dom.closest<HTMLElement>('.editor-body')
+      finish(false)
+      if (body && !body.isConnected) floors.get(body)?.clear()
+    },
+  }
+}
 
 // A photo between blocks, only at the top level. In a task list a photo is an attribute of its task instead.
 export const PhotoBlock = Node.create({
@@ -65,14 +267,7 @@ export const PhotoBlock = Node.create({
   atom: true,
   addAttributes: () => ({
     photo: photoAttribute,
-    width: {
-      default: null,
-      parseHTML: (el) => {
-        const width = Number(el.getAttribute('data-width'))
-        return Number.isFinite(width) && width > 0 ? Math.round(width) : null
-      },
-      renderHTML: ({ width }) => (width ? { 'data-width': width } : {}),
-    },
+    width: widthAttribute('width', 'data-width'),
   }),
   parseHTML: () => [{ tag: 'div[data-photo]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', HTMLAttributes],
@@ -82,108 +277,25 @@ export const PhotoBlock = Node.create({
     () =>
     ({ node, editor, getPos, decorations }) => {
       let current = node
-      const dom = document.createElement('div')
-      dom.className = 'photo-block'
-      dom.hidden = decorations.some((d) => d.spec.folded)
-      const drawn = !dom.hidden && drawPhoto(editor, node.attrs.photo, getPos)
-      let drag: { id: number; x: number; y: number; w: number; h: number; min: number; max: number; moved: boolean; next: number } | null = null
-      let stop: (() => void) | undefined
-      const size = (wide: number | null) => {
-        if (!drawn) return ''
-        const { width, height } = drawn.photo
-        return wide ? `${wide}px` : `min(${width}px, ${(24 * width) / height}rem)`
-      }
-      if (drawn) {
-        const { width, height } = drawn.photo
-        // Its place is held before the picture is decoded, so the text under it doesn't jump.
-        drawn.img.style.aspectRatio = `${width} / ${height}`
-        dom.style.width = size(current.attrs.width)
-
-        const handle = document.createElement('span')
-        handle.className = 'photo-resize'
-        handle.contentEditable = 'false'
-        handle.role = 'button'
-        handle.ariaLabel = handle.title = 'Resize photo'
-        handle.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="${RESIZE}"/></svg>`
-
-        const commit = (wide: number | null) => {
-          const at = getPos()
-          if (at == null) return
-          // A step of its own, so Undo takes back the resize and not the typing before it.
-          yUndoPluginKey.getState(editor.state)?.undoManager.stopCapturing()
-          editor.commands.command(({ tr }) => {
-            const latest = tr.doc.nodeAt(at)
-            if (!latest || latest.type !== current.type) return false
-            tr.setNodeAttribute(at, 'width', wide)
-            return true
-          })
-        }
-
-        const finish = (save: boolean) => {
-          if (!drag) return
-          const { id, moved, next, w } = drag
-          drag = null
-          delete dom.dataset.resizing
-          removeEventListener('keydown', cancel)
-          if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id)
-          if (save && moved && next !== Math.round(w) && next !== current.attrs.width) commit(next)
-          else dom.style.width = size(current.attrs.width)
-        }
-        const cancel = (e: KeyboardEvent) => {
-          if (e.key !== 'Escape') return
-          e.preventDefault()
-          finish(false)
-        }
-        stop = () => finish(false)
-
-        handle.addEventListener('mousedown', (e) => {
-          e.preventDefault()
-          e.stopPropagation()
+      const folded = decorations.some((d) => d.spec.folded)
+      const frame = folded
+        ? null
+        : photoFrame({
+          editor,
+          id: node.attrs.photo,
+          getPos,
+          width: node.attrs.width,
+          attr: 'width',
+          className: 'photo-block',
+          defaultWidth: ({ width, height }) => `min(${width}px, ${(24 * width) / height}rem)`,
+          minWidth: 96,
+          room: (dom) => {
+            const parent = dom.parentElement!
+            const style = getComputedStyle(parent)
+            return parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+          },
         })
-        handle.addEventListener('click', (e) => e.stopPropagation())
-        handle.addEventListener('dblclick', (e) => {
-          if (!editor.isEditable) return
-          e.preventDefault()
-          e.stopPropagation()
-          if (current.attrs.width != null) commit(null)
-        })
-        handle.addEventListener('pointerdown', (e) => {
-          if (!editor.isEditable || e.button > 0) return
-          e.preventDefault()
-          e.stopPropagation()
-          handle.setPointerCapture(e.pointerId)
-          const { width: w, height: h } = dom.getBoundingClientRect()
-          const parent = dom.parentElement!
-          const style = getComputedStyle(parent)
-          const room = parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-          const max = Math.max(w, room)
-          const min = Math.min(max, width, Math.max(MIN_WIDTH, Math.ceil((MIN_HEIGHT * width) / height)))
-          drag = { id: e.pointerId, x: e.clientX, y: e.clientY, w, h, min, max, moved: false, next: Math.round(w) }
-          dom.dataset.resizing = ''
-          addEventListener('keydown', cancel)
-        })
-        handle.addEventListener('pointermove', (e) => {
-          if (!drag || e.pointerId !== drag.id) return
-          const dx = e.clientX - drag.x
-          const dy = e.clientY - drag.y
-          if (!drag.moved && Math.hypot(dx, dy) < 3) return
-          drag.moved = true
-          const raw = Math.abs(dx) * drag.h >= Math.abs(dy) * drag.w ? drag.w + dx : (drag.h + dy) * (drag.w / drag.h)
-          drag.next = Math.round(Math.min(drag.max, Math.max(drag.min, raw)))
-          dom.style.width = `${drag.next}px`
-        })
-        handle.addEventListener('pointerup', (e) => {
-          if (drag?.id === e.pointerId) finish(true)
-        })
-        handle.addEventListener('pointercancel', (e) => {
-          if (drag?.id === e.pointerId) finish(false)
-        })
-        handle.addEventListener('lostpointercapture', (e) => {
-          if (drag?.id === e.pointerId) finish(true)
-        })
-
-        dom.append(drawn.img, handle)
-      }
+      const dom = frame ? frame.dom : Object.assign(document.createElement('div'), { className: 'photo-block', hidden: folded })
       return {
         dom,
         update: (next, nextDecorations) => {
@@ -195,10 +307,10 @@ export const PhotoBlock = Node.create({
             return false
           }
           current = next
-          if (drawn && !drag) dom.style.width = size(next.attrs.width)
+          frame?.setWidth(next.attrs.width)
           return true
         },
-        destroy: () => stop?.(),
+        destroy: () => frame?.destroy(),
         ignoreMutation: () => true,
       }
     },
