@@ -91,6 +91,11 @@ html[data-look="retro"] {
   --selection-ink: var(--on-sel);
   --chip-border: 1px solid var(--line);
   --chip-shadow: inset 1px 1px var(--hi);
+  --handle-bg: var(--face);
+  --handle-border: 0;
+  --handle-shadow: var(--raised);
+  --handle-active-bg: var(--sel);
+  --handle-active-ink: var(--on-sel);
   --overdue-ink: var(--red);
   --typed-bg: var(--sel);
   --typed-ink: var(--on-sel);

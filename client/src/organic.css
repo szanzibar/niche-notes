@@ -51,6 +51,7 @@ html[data-look="organic"] {
   --tick-ink: var(--accent-ink);
   --tick-mask: var(--sk-tick) center / 100% 100% no-repeat;
   --chip-radius: 58% 42% 55% 45% / 62% 55% 45% 38%;
+  --handle-radius: 10px 0 0 0;
   --typed-bg: color-mix(in oklab, var(--note) 40%, transparent);
   --typed-ink: var(--ink);
   --strike-ink: var(--leaf);

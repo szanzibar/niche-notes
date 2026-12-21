@@ -381,3 +381,108 @@ test('History shows and restores a removed photo, and Export writes photos into 
   await expect(body(page)).toHaveAttribute('contenteditable', 'true')
   await drawn(onTask(page, 'gochugaru'))
 })
+
+test('a block photo resizes from its corner, undoes, resets on double-click, syncs, and hides its handle when read-only', async ({ browser }) => {
+  const b = `bob-${uid()}`
+  const [bob, alice] = await Promise.all([signIn(browser, b), signIn(browser, `alice-${uid()}`)])
+  await newNote(alice, 'Trip', 'One')
+  await addPhoto(alice, 800, 600)
+  await drawn(block(alice))
+  await shareWith(alice, b)
+  await row(bob, 'Trip').click()
+  await drawn(block(bob))
+
+  const handle = body(alice).locator('.photo-resize')
+  const box = async (page: Page) => (await block(page).boundingBox())!
+  const initial = await box(alice)
+
+  const dragCorner = async (dx: number, dy: number, cancel = false) => {
+    await block(alice).hover()
+    await expect(handle).toBeVisible()
+    const h = (await handle.boundingBox())!
+    const [x0, y0] = [h.x + h.width / 2, h.y + h.height / 2]
+    await alice.mouse.move(x0, y0)
+    await alice.mouse.down()
+    await alice.mouse.move(x0 + dx, y0 + dy, { steps: 5 })
+    if (cancel) await alice.keyboard.press('Escape')
+    await alice.mouse.up()
+  }
+
+  // Shrink, keeping aspect ratio and without opening the viewer.
+  await dragCorner(-150, 0)
+  await expect(viewer(alice)).toHaveCount(0)
+  const smaller = await box(alice)
+  expect(smaller.width).toBeCloseTo(initial.width - 150, -1)
+  expect(smaller.width / smaller.height).toBeCloseTo(4 / 3, 1)
+
+  // Grow larger than the default size, and sync to another device.
+  await dragCorner(250, 180)
+  const wider = await box(alice)
+  expect(wider.width).toBeGreaterThan(initial.width + 50)
+  expect(wider.width / wider.height).toBeCloseTo(4 / 3, 1)
+  await expect.poll(async () => (await box(bob)).width).toBeCloseTo(wider.width, -1)
+
+  // Escape cancels a drag in progress.
+  await dragCorner(-200, 0, true)
+  expect((await box(alice)).width).toBeCloseTo(wider.width, -1)
+
+  // Clamps at minimum width when dragged far left.
+  await dragCorner(-2000, 0)
+  expect((await box(alice)).width).toBeCloseTo(96, -1)
+
+  // Undo and Redo step through resizes.
+  await tool(alice, 'Undo').click()
+  await expect.poll(async () => (await box(alice)).width).toBeCloseTo(wider.width, -1)
+  await tool(alice, 'Redo').click()
+  await expect.poll(async () => (await box(alice)).width).toBeCloseTo(96, -1)
+
+  // Double-clicking the handle resets to the default size.
+  await block(alice).hover()
+  await handle.dblclick()
+  await expect.poll(async () => (await box(alice)).width).toBeCloseTo(initial.width, -1)
+
+  // Set a custom width and verify a read-only link renders it without a handle.
+  await dragCorner(-140, 0)
+  const custom = await box(alice)
+  await alice.getByRole('button', { name: /^Shared with/ }).click()
+  await alice.getByRole('button', { name: 'New read link' }).click()
+  const links = async () => (await (await alice.request.get(`/api/docs/${alice.url().split('/n/')[1]}/links`)).json()).links
+  await expect.poll(async () => (await links()).length).toBe(1)
+  const guest = await (await browser.newContext()).newPage()
+  await guest.goto(`/s/${(await links())[0].token}`)
+  await drawn(block(guest))
+  expect((await box(guest)).width).toBeCloseTo(custom.width, -1)
+  await expect(body(guest).locator('.photo-resize')).toBeHidden()
+})
+
+test('on a phone, dragging the corner resizes a photo while tapping it still opens the viewer', async ({ browser }) => {
+  phoneOnly()
+  const page = await phone(browser)
+  await newNote(page, 'Trip')
+  await page.keyboard.press('Enter')
+  await tool(page, 'Photo').click()
+  await choose(page, await picture(page, 800, 600), () => tool(page, 'Choose photo').click())
+  await drawn(block(page))
+
+  const handle = body(page).locator('.photo-resize')
+  await expect(handle).toBeVisible()
+  await expect(handle).toHaveCSS('opacity', '1')
+  const before = (await block(page).boundingBox())!
+  const h = (await handle.boundingBox())!
+  const [x0, y0] = [h.x + h.width / 2, h.y + h.height / 2]
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y?: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x == null ? [] : [{ x, y: y!, id: 0 }] })
+  await touch('touchStart', x0, y0)
+  await touch('touchMove', x0 - 60, y0 - 45)
+  await touch('touchMove', x0 - 110, y0 - 80)
+  await touch('touchEnd')
+
+  await expect(viewer(page)).toHaveCount(0)
+  const after = (await block(page).boundingBox())!
+  expect(after.width).toBeCloseTo(before.width - 110, -1)
+  expect(after.width / after.height).toBeCloseTo(4 / 3, 1)
+
+  await block(page).tap()
+  await expect(viewer(page)).toBeVisible()
+})
