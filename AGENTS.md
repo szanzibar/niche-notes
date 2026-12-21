@@ -21,7 +21,7 @@ The family notices every glitch in typing, the cursor, Enter, Tab, ticking and t
 
 ## How we build
 
-Every fix and feature ships with its tests unasked: an e2e test for each flow it adds or changes, and an ExUnit test for server behavior. Finished, tested work gets committed with a one-sentence message about what the person sees. Push only when Steven asks, since a push deploys and he reviews and tests first. Leave the `playwright` container running, since other sessions test against it.
+Every fix and feature ships with its tests unasked: an e2e test for each flow it adds or changes, and an ExUnit test for server behavior. Finished, tested work gets committed with a one-sentence message about what the person sees. Leave the `playwright` container running, since other sessions test against it.
 
 ## Stack
 
