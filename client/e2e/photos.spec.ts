@@ -483,6 +483,30 @@ test('on a phone, dragging the corner resizes a photo while tapping it still ope
   expect(after.width).toBeCloseTo(before.width - 110, -1)
   expect(after.width / after.height).toBeCloseTo(4 / 3, 1)
 
+  // Double-tapping the handle (even with slight finger drift) resets the photo without letting touch reach the editor.
+  const h2 = (await handle.boundingBox())!
+  const [x1, y1] = [h2.x + h2.width / 2, h2.y + h2.height / 2]
+  const selBefore = await body(page).evaluate((el) => {
+    const { selection } = (el as HTMLElement & { editor: Editor }).editor.state
+    let touchReachedEditor = false
+    el.addEventListener('touchstart', () => (touchReachedEditor = true), { once: true })
+    ;(window as unknown as { touchReachedEditor: () => boolean }).touchReachedEditor = () => touchReachedEditor
+    return [selection.from, selection.to]
+  })
+  await touch('touchStart', x1, y1)
+  await touch('touchMove', x1 + 4, y1 + 2)
+  await touch('touchEnd')
+  await touch('touchStart', x1, y1)
+  await touch('touchEnd')
+  await expect.poll(async () => (await block(page).boundingBox())!.width).toBeCloseTo(before.width, -1)
+  expect(await page.evaluate(() => (window as unknown as { touchReachedEditor: () => boolean }).touchReachedEditor())).toBe(false)
+  expect(
+    await body(page).evaluate((el) => {
+      const { selection } = (el as HTMLElement & { editor: Editor }).editor.state
+      return [selection.from, selection.to]
+    }),
+  ).toEqual(selBefore)
+
   await block(page).tap()
   await expect(viewer(page)).toBeVisible()
 })

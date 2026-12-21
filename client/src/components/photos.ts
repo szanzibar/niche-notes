@@ -170,15 +170,34 @@ export function photoFrame({ editor, id, getPos, width: initial, attr, className
   }
 
   let drag: { id: number; x: number; y: number; w: number; h: number; min: number; max: number; moved: boolean; next: number } | null = null
-  const finish = (save: boolean) => {
+  let lastTap: { at: number; x: number; y: number } | null = null
+  const finish = (save: boolean, tap?: { x: number; y: number }) => {
     if (!drag) return
     const { id: pointerId, moved, next, w } = drag
     drag = null
     delete dom.dataset.resizing
     removeEventListener('keydown', cancel)
     if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId)
-    if (save && moved && next !== Math.round(w) && next !== saved) commit(next)
-    else {
+    if (save && moved) {
+      lastTap = null
+      if (next !== Math.round(w) && next !== saved) commit(next)
+      else {
+        dom.style.width = size(saved)
+        onResize?.()
+      }
+    } else if (save && tap) {
+      const now = Date.now()
+      if (lastTap && now - lastTap.at < 350 && Math.hypot(tap.x - lastTap.x, tap.y - lastTap.y) < 24) {
+        lastTap = null
+        if (saved != null) {
+          commit(null)
+          onResize?.()
+        }
+      } else {
+        lastTap = { at: now, x: tap.x, y: tap.y }
+      }
+    } else {
+      lastTap = null
       dom.style.width = size(saved)
       onResize?.()
     }
@@ -191,22 +210,17 @@ export function photoFrame({ editor, id, getPos, width: initial, attr, className
     finish(false)
   }
 
-  handle.addEventListener('mousedown', (e) => {
+  // Keep touch and mouse taps on the handle out of the editable text, so mobile double-tap never moves the caret.
+  const keepOut = (e: Event) => {
     e.preventDefault()
     e.stopPropagation()
-  })
-  handle.addEventListener('click', (e) => e.stopPropagation())
-  handle.addEventListener('dblclick', (e) => {
-    if (!editor.isEditable) return
-    e.preventDefault()
-    e.stopPropagation()
-    if (saved != null) {
-      const held = holdScroll(dom)
-      commit(null)
-      onResize?.()
-      held?.settle()
-    }
-  })
+  }
+  handle.addEventListener('touchstart', (e) => editor.isEditable && keepOut(e), { passive: false })
+  handle.addEventListener('touchend', keepOut)
+  handle.addEventListener('mousedown', keepOut)
+  handle.addEventListener('mouseup', keepOut)
+  handle.addEventListener('click', keepOut)
+  handle.addEventListener('dblclick', keepOut)
   handle.addEventListener('pointerdown', (e) => {
     if (!editor.isEditable || e.button > 0) return
     e.preventDefault()
@@ -224,7 +238,8 @@ export function photoFrame({ editor, id, getPos, width: initial, attr, className
     if (!drag || e.pointerId !== drag.id) return
     const dx = e.clientX - drag.x
     const dy = e.clientY - drag.y
-    if (!drag.moved && Math.hypot(dx, dy) < 3) return
+    // A finger is never quite still during a tap.
+    if (!drag.moved && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 8 : 3)) return
     drag.moved = true
     const u = dx / drag.w
     const v = dy / drag.h
@@ -234,7 +249,7 @@ export function photoFrame({ editor, id, getPos, width: initial, attr, className
     onResize?.()
   })
   handle.addEventListener('pointerup', (e) => {
-    if (drag?.id === e.pointerId) finish(true)
+    if (drag?.id === e.pointerId) finish(true, { x: e.clientX, y: e.clientY })
   })
   handle.addEventListener('pointercancel', (e) => {
     if (drag?.id === e.pointerId) finish(false)
@@ -311,6 +326,7 @@ export const PhotoBlock = Node.create({
           return true
         },
         destroy: () => frame?.destroy(),
+        stopEvent: (e) => !(e instanceof DragEvent),
         ignoreMutation: () => true,
       }
     },
