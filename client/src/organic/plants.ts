@@ -755,8 +755,8 @@ function pumpkin(L: number, step: number, seed: string, pal: Pal, blooms: Point[
       const setAt = Math.min(at + 4 + 14 * rYoung, ripeAt - 9)
       const fy = y - 6 - rFy * 3
       if (step >= setAt) {
-        const ps = (0.55 + 0.5 * size(x + 70) + rPsc * 0.15) * ((0.3 + 0.1 * rYsc) * clamp01((step - setAt) / 3) + (0.6 - 0.1 * rYsc) * clamp01((step - ripeAt + 6) / 6))
-        front += pumpkinFruit(x + 5, yt(x + 5) - 4.1 * ps + 0.6, ps, step < ripeAt ? '#7fae4a' : pal.deep)
+        const ps = 1.35 * (0.55 + 0.5 * size(x + 70) + rPsc * 0.15) * ((0.55 + 0.1 * rYsc) * clamp01((step - setAt) / 9) + (0.35 - 0.1 * rYsc) * clamp01((step - ripeAt + 6) / 6))
+        front += pumpkinFruit(x + 5, yt(x + 5) - 4.1 * ps + 0.6, ps, step < ripeAt ? '#7fae4a' : '#f08a2c')
       }
       if (step < ripeAt && step >= at) blooms.push({ x: x + 5, y: fy })
       if (step < ripeAt)
@@ -848,27 +848,30 @@ function redwood(W: number, H: number, step: number, seed: string, pal: Pal, ste
     back += line([{ x: cx, y: seedY }, { x: cx + Math.cos(a) * seedLen, y: seedY + (Math.sin(a) + 1 / 7) * seedLen }], '#5fae45', 1.1 * s)
   }
 
-  // The owl perches where the crown was 62% down at step 80, on the nearest tier with a branch to the left.
+  // The owl perches where the crown was 62% down at step 80, on a tier that always has a branch to the left.
   const T80 = heightAt(80)
-  let owlI = Math.round((seedY - base + T80 - T80 * (1 - crownAt(80)) * 0.62) / dy) - 1
-  if (owlI % 3 !== 0 && owlI % 2 === 0) owlI++
+  const owlI = Math.round((seedY - base + T80 - T80 * (1 - crownAt(80)) * 0.62) / dy) - 1
   const owlY = seedY - (owlI + 1) * dy
   // Stay on the trunk and below the owl's branch.
   stem.push({ x: cx, y: base }, { x: cx, y: Math.min(base - 4 * s, Math.max(top + 4 * s, owlY + 8 * s)) })
   let owl = ''
   let front = ''
+  const fullness = wave(rng(hashStr(`${seed}:redwood:crown`)), 26 * s)
   const bCols = ['#2f6b3a', '#3a7a43', '#2a5f35', '#357340']
-  for (let i = Math.floor((seedY - top - 3 * s) / dy) - 1; i >= 0; i--) {
-    const y = seedY - (i + 1) * dy
-    const shed = clamp01((y - crownLow) / (2 * dy))
-    if (shed >= 1) break
+  for (let i = Math.floor((seedY - top - 3 * s) / dy); i >= 0; i--) {
     const tr = rng(hashStr(`${seed}:redwood:tier:${i}`))
     const rW = tr()
+    const y = seedY - (i + 1) * dy - (i === owlI ? 0 : (tr() - 0.5) * 0.9 * dy)
+    const shed = clamp01((y - crownLow) / (2 * dy))
+    if (shed >= 1) continue
+    const full = i === owlI ? 1 : fullness(y)
+    if (i !== owlI && tr() < 0.35 * (1 - full) ** 1.5) continue
     const t = clamp01((y - top) / crownH)
-    const hw = Math.min(maxHW, 2.5 * s + (maxHW - 2.5 * s) * Math.pow(t, 0.8) * (0.72 + 0.32 * rW))
+    const hw = Math.min(maxHW, 2.5 * s + (maxHW - 2.5 * s) * Math.pow(t, 0.8) * (0.45 + 0.45 * full + 0.25 * rW))
     const size = clamp01((y - top - 3 * s) / dy) * (1 - shed)
-    const droop = 2 * s + hw * 0.28
-    const sides = i % 3 === 0 ? [-1, 1] : [i % 2 ? -1 : 1]
+    const droop = 2 * s + hw * (0.12 + 0.4 * tr())
+    const rSide = tr()
+    const sides = i === owlI || rSide < 0.45 ? [-1, 1] : [rSide < 0.725 ? -1 : 1]
     for (const side of sides) {
       const rAut = tr()
       const rCone = tr()
@@ -893,7 +896,7 @@ function redwood(W: number, H: number, step: number, seed: string, pal: Pal, ste
           deg: (Math.atan2(droop, side * hw) * 180) / Math.PI,
         })
       const cone = clamp01((step - autStep(rCone) + 1) / 3)
-      if (i % 4 === 2 && side === (i % 8 === 2 ? -1 : 1) && cone > 0) {
+      if (tr() < 0.18 && cone > 0) {
         const coneX = clamp(x2, 4 + 1.8 * s, W - 2 - 1.8 * s)
         const coneY = y + droop + 1.6 * s
         front += scaledAt(
@@ -934,10 +937,12 @@ function bamboo(W: number, H: number, step: number, seed: string, pal: Pal, stem
   let out = mound(W, H, s)
 
   const cw = Math.max(3.2, W * 0.1)
+  const pr = rng(hashStr(`${seed}:bamboo:clump`))
+  const spots = [0.28, 0.55, 0.82].map((x) => ({ x: x + (pr() - 0.5) * 0.12, order: pr() })).sort((a, b) => a.order - b.order)
   const specs: [number, number, number, number][] = [
-    [4, 0.36, 0.96, 1],
-    [40, 0.62, 0.7, 0.9],
-    [62, 0.82, 0.46, 0.72],
+    [4, spots[0].x, 0.9 + 0.06 * pr(), 1],
+    [40, spots[1].x, 0.56 + 0.26 * pr(), 0.9],
+    [62, spots[2].x, 0.34 + 0.24 * pr(), 0.72],
   ]
   const culmTips: [number, number][][] = [[], [], []]
   const culmSvg: string[] = ['', '', '']
@@ -996,9 +1001,10 @@ function bamboo(W: number, H: number, step: number, seed: string, pal: Pal, stem
       const rBx = nr()
       const rBy = nr()
       const nLeaves = 3 + Math.floor(nr() * 3)
+      const rSide = nr()
       const t = (base - y1) / fullH
       if (k && t > 0.32 && rFan < 0.85) {
-        const side = k % 2 ? 1 : -1
+        const side = rSide < 0.5 ? 1 : -1
         const bx = clamp(x1 + side * (W - 6) * (0.18 + 0.14 * rBx), 4 + (W - 6) * 0.22, W - 2 - (W - 6) * 0.14)
         const by = y1 - (3 + rBy * 3) * s
         // A node's branch grows out over the four steps after the culm's tip passes it.
@@ -1020,12 +1026,19 @@ function bamboo(W: number, H: number, step: number, seed: string, pal: Pal, stem
     }
 
     const tr = rng(hashStr(`${seed}:bamboo:top:${ci}`))
+    // The thin tip arches over, away from the column's nearer edge.
+    const rDir = tr()
+    const dir = x0 > W * 0.6 ? -1 : x0 < W * 0.4 || rDir < 0.5 ? 1 : -1
+    const arc = ws * s * clamp01((tipH / s - 26) / 60)
+    const tip = [[0, 0], [1.5, -5], [5, -8], [9, -7], [12, -3]].map(([dx, dy]) => ({ x: xAt(base - tipH) + dir * dx * arc, y: base - tipH + dy * arc }))
+    if (arc) body += line(tip, culmC, 1.1 * s)
     for (let j = 0; j < 4; j++) {
+      const p = tip[j + 1]
       const rA = tr()
       const rCol = tr()
       const rAut = tr()
       const len = (W - 6) * 0.31
-      leaves += hangLeaf(W, 'oval', len, len * 0.17, xAt(base - tipH), base - tipH + s, [-60, -120, 40, 140][j] + (rA - 0.5) * 30, choose(rCol, step >= autStep(rAut) ? bamAut : BAMBOO), pal.note, tr, 2, clamp01((tipH / s - 26 - 10 * j) / 14), perches)
+      leaves += hangLeaf(W, 'oval', len, len * 0.17, p.x, p.y, 90 + dir * [50, -35, 25, -20][j] + (rA - 0.5) * 30, choose(rCol, step >= autStep(rAut) ? bamAut : BAMBOO), pal.note, tr, 2, clamp01((tipH / s - 26 - 10 * j) / 14), perches)
     }
     const sheath = 1 - clamp01((step - birth - 3) / 10)
     culmSvg[ci] = body + rings + leaves + scaledAt(xAt(base), base, sheath * shootSc, shoot(xAt(base), base, W * 0.15 * ws, shootFull, s))
@@ -1047,11 +1060,12 @@ function bamboo(W: number, H: number, step: number, seed: string, pal: Pal, stem
     used.add(`${sx}:${sy}`)
     out += slip(clamp(sx, 4 + 2.5 * s, W - 2 - 2.5 * s), sy, s * 1.35, slipColors[k], (sr() - 0.5) * 16)
   }
-  if (!perches.length) perches.push({ x: 4 + (W - 6) * 0.36, y: base - 16 * s, deg: -90 })
+  if (!perches.length) perches.push({ x: 4 + (W - 6) * spots[0].x, y: base - 16 * s, deg: -90 })
   return out
 }
 
-const hollyFlower = (x: number, y: number, R: number, c: string, rot = 0) => {
+// `turn` narrows a flower that faces partly sideways, and its sign picks the side.
+const hollyFlower = (x: number, y: number, R: number, c: string, rot = 0, turn = 1) => {
   let p = ''
   let veins = ''
   for (let k = 0; k < 5; k++) {
@@ -1059,7 +1073,7 @@ const hollyFlower = (x: number, y: number, R: number, c: string, rot = 0) => {
     p += `<circle cx="${f2(Math.cos(a) * R * 0.42)}" cy="${f2(Math.sin(a) * R * 0.42)}" r="${f2(R * 0.6)}" fill="${c}" stroke="${INK}" stroke-width=".7"/>`
     veins += `M0 0L${f2(Math.cos(a) * R * 0.8)} ${f2(Math.sin(a) * R * 0.8)}`
   }
-  return `<g transform="translate(${fx1(x)} ${fx1(y)})">${p}<path d="${veins}" fill="none" stroke="${mixHex(c, 0.6, INK)}" stroke-width=".5" opacity=".5"/><circle r="${f2(R * 0.3)}" fill="${mixHex(c, 0.55, INK)}" stroke="${INK}" stroke-width=".5"/><circle r="${f2(R * 0.14)}" fill="#fff3b0"/></g>`
+  return `<g transform="translate(${fx1(x)} ${fx1(y)}) scale(${f2(turn)} 1)">${p}<path d="${veins}" fill="none" stroke="${mixHex(c, 0.6, INK)}" stroke-width=".5" opacity=".5"/><circle r="${f2(R * 0.3)}" fill="${mixHex(c, 0.55, INK)}" stroke="${INK}" stroke-width=".5"/><circle r="${f2(R * 0.14)}" fill="#fff3b0"/></g>`
 }
 
 const hollyBud = (x: number, y: number, R: number, open: number, note: string) =>
@@ -1093,12 +1107,14 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, b
     const rAng = rr()
     const rCol = rr()
     const rAut = rr()
-    rosette += hangLeaf(W, 'heart', (W - 6) * 0.36, (W - 6) * 0.25, cx + (k < 2 ? -s : s), base - s, rosDeg[k] + (rAng - 0.5) * 14, choose(rCol, step >= 80 + 5 * k + 4 * rAut ? ['#c9b24a', '#b99a3e'] : GREENS), pal.note, rr, 3, Math.sqrt(clamp01((step - 2.5 * n) / 8)), perches)
+    rosette += hangLeaf(W, 'lobed', (W - 6) * 0.36, (W - 6) * 0.25, cx + (k < 2 ? -s : s), base - s, rosDeg[k] + (rAng - 0.5) * 14, choose(rCol, step >= 80 + 5 * k + 4 * rAut ? ['#c9b24a', '#b99a3e'] : GREENS), pal.note, rr, 3, Math.sqrt(clamp01((step - 2.5 * n) / 8)), perches)
   }
 
+  const pr = rng(hashStr(`${seed}:hollyhock:plant`))
+  const flip = pr() < 0.5
   const stalks: [number, number, number, number, number, number][] = [
-    [9, 0.42, 0.97, 46, 36, 49],
-    [55, 0.66, 0.6, 44, 72, 40],
+    [9, flip ? 0.58 : 0.42, 0.97, 46, 36, 49],
+    [55, flip ? 0.34 : 0.66, 0.48 + 0.24 * pr(), 44, 72, 40],
   ]
   const stalkSvg: string[] = ['', '']
   for (let si = 0; si < stalks.length; si++) {
@@ -1133,7 +1149,7 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, b
         const c = step >= 80 + 25 * t + 4 * rYel ? choose(rYel, ['#c9b24a', '#b99a3e']) : choose(rCol, GREENS)
         const len = (W - 6) * (0.34 - 0.22 * t)
         const wid = (W - 6) * (0.23 - 0.15 * t)
-        leaves += hangLeaf(W, 'heart', len, wid, xAt(yLeaf), yLeaf, side > 0 ? -25 - rAng * 25 : -155 + rAng * 25, c, pal.note, lr, 3, clamp01((yLeaf - top - 8 * s) / (30 * s)), perches)
+        leaves += hangLeaf(W, 'lobed', len, wid, xAt(yLeaf), yLeaf, side > 0 ? -25 - rAng * 25 : -155 + rAng * 25, c, pal.note, lr, 3, clamp01((yLeaf - top - 8 * s) / (30 * s)), perches)
       }
       yLeaf -= fullH * (0.1 + 0.04 * rGap)
     }
@@ -1141,29 +1157,36 @@ function hollyhock(W: number, H: number, step: number, seed: string, pal: Pal, b
     let flowers = ''
     const start = base - fullH * 0.3
     const span = Math.max(1, start - fullTop)
-    for (let k = 0; ; k++) {
-      const y = start - k * R * 1.12
-      if (y <= top + R * 0.3 || y <= fullTop + R * 0.3) break
+    let y = start
+    let side = 1
+    for (let k = 0; y > Math.max(top, fullTop) + R * 0.3; k++) {
       const fr = rng(hashStr(`${seed}:hollyhock:fl:${si}:${k}`))
       const rCol = fr()
       const rRot = fr()
       const u = clamp01((start - y) / span)
       const at = open0 + openSpan * u + (fr() - 0.5) * 4
+      const size = 0.82 + 0.23 * fr()
+      const turned = fr() < 0.35 ? 0.62 : 1
+      if (fr() < 0.75) side = -side
       const tipSc = clamp01((y - top) / (R * 1.4))
-      const x = clamp(xAt(y) + (k % 2 ? 1 : -1) * R * 0.3, 4 + 1.02 * R, W - 2 - 1.02 * R)
+      const x = clamp(xAt(y) + side * R * (0.12 + 0.4 * fr()), 4 + 1.02 * R, W - 2 - 1.02 * R)
       const fade = (0.7 + 0.3 * (1 - u)) * tipSc
       // A flower lasts sixteen steps, fades over eight and sets seed, so the spike blooms in a band that climbs it.
       const wilt = clamp01((step - at - 16) / 8)
       if (step >= at + 24) {
-        flowers += seedWheel(x, y, R * tipSc)
+        flowers += seedWheel(x, y, R * size * tipSc)
       } else if (step >= at) {
         blooms.push({ x, y })
         const c = rCol < 0.8 ? pal.note : pal.light
-        flowers += hollyFlower(x, y, R * fade * (0.5 + 0.5 * clamp01((step - at) / 4)), mixHex('#c9b48a', 0.6 * wilt, c), rRot * 72)
+        flowers += hollyFlower(x, y, R * size * fade * (0.5 + 0.5 * clamp01((step - at) / 4)), mixHex('#c9b48a', 0.6 * wilt, c), rRot * 72, side * turned)
       } else {
         flowers += hollyBud(x, y, R * (1.1 - 0.45 * u) * tipSc, clamp01((step - 25 - 35 * u) / 4), pal.note)
       }
+      y -= R * (0.8 + 0.6 * fr())
     }
+    const crown = clamp01((step - birth - 6) / 10)
+    for (const [dx, dy, size] of [[-0.42, 0.75, 0.75], [0.42, 0.6, 0.7], [-0.25, 0.2, 0.65], [0.25, 0.05, 0.6], [0, -0.2, 0.7]])
+      flowers += scaledAt(xAt(top), top, crown, hollyBud(xAt(top) + dx * R, top + dy * R, R * size, 0, pal.note))
     stalkSvg[si] = line(stem, '#5f9a3a', 1.6 * s) + leaves + flowers
   }
   if (!perches.length) perches.push(leafSpot(cx, base - s, 7 * s, -30, young))

@@ -869,8 +869,8 @@ test("the note header's sketched fill grows to match its height when a vine appe
     .toBe(expected)
 })
 
-test('every plant grows a little each step, with no step changing under a quarter or over three times the pixels of a usual one', async ({ page }) => {
-  for (const species of SPECIES) {
+for (const species of SPECIES) {
+  test(`the ${species} grows a little each step, with no step changing under a quarter or over three times the pixels of a usual one`, async ({ page }) => {
     const [w, h] = VINES.has(species) ? [312, 72] : [45, 700]
     const lives = ['a:0', 'b:3', 'n4:1'].map((seed) =>
       Array.from({ length: 100 }, (_, step) =>
@@ -907,5 +907,5 @@ test('every plant grows a little each step, with no step changing under a quarte
     expect(Math.max(...changed), species).toBeLessThan(3 * median)
     // A seedling a few pixels across can't change a quarter of a grown plant's usual step, so the floor starts at step 5.
     expect(Math.min(...changed.slice(4)), species).toBeGreaterThanOrEqual(Math.max(40, median / 4))
-  }
-})
+  })
+}
