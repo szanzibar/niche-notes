@@ -11,7 +11,7 @@ const GREENS = ['#4f9a3a', '#5fae45', '#3f8a3a', '#72b84f']
 const BAMBOO = ['#6fbf4a', '#5fae45', '#82c85a', '#4f9a3a']
 
 type Pal = { note: string; light: string; deep: string }
-type LeafKind = 'oval' | 'heart' | 'maple' | 'round'
+type LeafKind = 'oval' | 'heart' | 'maple' | 'lobed' | 'round'
 type Leaf = { d: string; len: number; wid: number }
 
 const f2 = (v: number) => Math.round(v * 100) / 100
@@ -66,6 +66,16 @@ function leafShape(kind: LeafKind, len: number, wid: number, r: Rng): Leaf {
     const l2 = wid * c2 * (1 + 0.14 * (r() * 2 - 1))
     return { d: `M0 0C${x1} ${fx1(-u1)} ${x2} ${fx1(-u2)} ${fx1(len)} 0C${x2} ${fx1(l2)} ${x1} ${fx1(l1)} 0 0Z`, len, wid }
   }
+  if (kind === 'lobed') {
+    // Five shallow lobes around a notch where the stalk joins.
+    const pts: Point[] = [{ x: 0, y: 0 }]
+    for (let k = -9; k <= 9; k++) {
+      const a = (k * 18 * Math.PI) / 180
+      const rad = (1 + 0.1 * Math.cos(5 * a)) * (1 + 0.04 * (r() * 2 - 1))
+      pts.push({ x: len * (0.45 + 0.5 * rad * Math.cos(a)), y: wid * rad * Math.sin(a) })
+    }
+    return { d: spline(pts, true), len, wid }
+  }
   const nU = loopNoise(r, 5)
   const nL = loopNoise(r, 5)
   const up: Point[] = []
@@ -106,13 +116,25 @@ const line = (pts: Point[], c: string, w: number) => {
   return `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${f2(w + 1.3)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${f2(w)}" stroke-linecap="round" stroke-linejoin="round"/>`
 }
 
-const tendril = (x: number, y: number, dir: number, s = 1, c = '#5f9e3f') => {
+const tendril = (x: number, y: number, dir: number, s: number) => {
   const pts: Point[] = []
   for (let i = 0; i <= 10; i++) {
     const t = i / 10
     const a = t * Math.PI * 3.4
     const rad = (3.2 * (1 - t) + 0.5) * s
     pts.push({ x: x + dir * (4 * s + Math.cos(a) * rad - rad), y: y - 2 * s - Math.sin(a) * rad })
+  }
+  return `<path d="${spline(pts, false)}" fill="none" stroke="#5f9e3f" stroke-width=".9" stroke-linecap="round"/>`
+}
+
+// A tendril `len` long that reaches out from its base and winds up by `turn` radians: 2 barely bends, 10 is a tight coil.
+const curl = (x: number, y: number, dir: number, len: number, turn: number, c: string) => {
+  const pts: Point[] = [{ x, y }]
+  for (let i = 1; i <= 16; i++) {
+    const a = 0.6 + turn * (i / 16) ** 2
+    x += (dir * Math.cos(a) * len) / 16
+    y -= (Math.sin(a) * len) / 16
+    pts.push({ x, y })
   }
   return `<path d="${spline(pts, false)}" fill="none" stroke="${c}" stroke-width=".9" stroke-linecap="round"/>`
 }
@@ -162,26 +184,69 @@ const star = (x: number, y: number, s: number, centerC: string) => {
 const pumpkinFruit = (x: number, y: number, s: number, c: string) =>
   `<g transform="translate(${fx1(x)} ${fx1(y)}) scale(${f2(s)})"><ellipse cx="-2.6" cy="0" rx="3.4" ry="3.9" fill="${c}" stroke="${INK}" stroke-width=".7"/><ellipse cx="2.6" cy="0" rx="3.4" ry="3.9" fill="${c}" stroke="${INK}" stroke-width=".7"/><ellipse cx="0" cy="0" rx="3.2" ry="4.1" fill="${c}" stroke="${INK}" stroke-width=".7"/><path d="M0 -4C0.2 -5.6 1.4 -6.4 2.4 -6.2" fill="none" stroke="#6b5a2a" stroke-width="1.4" stroke-linecap="round"/></g>`
 
+// A shoot leaf's green, turned to one of `aut` at its own step.
+const turning = (r: Rng, step: number, aut: string[]) => {
+  const col = r()
+  return mixHex(choose(col, aut), clamp01((step - autStep(r())) / 2), choose(col, GREENS))
+}
+
 // Grows a young part out of the point it hangs from.
 const scaledAt = (x: number, y: number, sc: number, body: string) =>
   sc >= 1 ? body : sc <= 0 ? '' : `<g transform="translate(${fx1(x)} ${fx1(y)}) scale(${f2(sc)}) translate(${fx1(-x)} ${fx1(-y)})">${body}</g>`
 
-const reachShoot = (x: number, y: number, top: number, dir: number, c: string) => {
-  const h = y - top
-  return (
-    line(
-      [
-        { x, y },
-        { x: x + dir * 2.2, y: y - h * 0.35 },
-        { x: x - dir * 1.2, y: y - h * 0.7 },
-        { x: x + dir * 0.6, y: top },
-      ],
-      c,
-      0.8,
-    ) + tendril(x + dir * 0.6, top + 0.5, dir, 0.75, c)
-  )
+// A sweet pea's side shoot: a leaning stem with a pair or two of leaflets, holding on by a forked tendril.
+const peaShoot = (x: number, y: number, r: Rng, c: string, note: string, leafCol: () => string) => {
+  const h = 9 + 14 * r()
+  const lean = (r() - 0.5) * h * 0.9
+  const bend = (r() - 0.5) * h * 0.5
+  const at = (t: number): Point => ({ x: x + lean * t + bend * Math.sin(Math.PI * t), y: y - h * t })
+  const tip = at(1)
+  const dir = lean < 0 ? -1 : 1
+  let out =
+    line([0, 0.25, 0.5, 0.75, 1].map(at), c, 0.8) +
+    curl(tip.x, tip.y, dir, 5 + 5 * r(), 3 + 6 * r(), c) +
+    curl(tip.x, tip.y, -dir, 3 + 4 * r(), 2 + 5 * r(), c)
+  for (const t of h > 15 ? [0.42, 0.78] : [0.6]) {
+    const p = at(t)
+    for (const deg of [-35, -145]) out += leaf('oval', 6.5 - 2 * t, 2.4 - 0.6 * t, p.x, p.y, deg + (r() - 0.5) * 40, leafCol(), note, r)
+  }
+  return out
 }
 
+// A morning glory's loose tip: it arcs out and nods, feeling for something to wind around, at times twisted with a second.
+const gloryShoot = (x: number, y: number, r: Rng, c: string, note: string, leafCol: () => string, bud: string, step: number) => {
+  const len = 21 + 13 * r()
+  const dir = r() < 0.5 ? 1 : -1
+  const a0 = (r() - 0.6) * 0.6
+  const nod = 1.6 + 1.2 * r()
+  const twisted = r() < 0.3
+  const pts: (Point & { a: number })[] = [{ x, y, a: a0 }]
+  for (let i = 1; i <= 16; i++) {
+    const a = a0 + nod * (i / 16) ** 2.2
+    const p = pts[i - 1]
+    pts.push({ x: p.x + (dir * Math.sin(a) * len) / 16, y: p.y - (Math.cos(a) * len) / 16, a })
+  }
+  const strand = (side: number) =>
+    line(
+      pts.map((p, i) => {
+        const off = side * 1.3 * Math.sin((i / 16) * Math.PI * 4)
+        return { x: p.x + dir * Math.cos(p.a) * off, y: p.y + Math.sin(p.a) * off }
+      }),
+      c,
+      0.8,
+    )
+  let out = twisted ? strand(-1) + strand(1) : strand(0)
+  for (const [k, i] of [8, 12].entries()) {
+    const p = pts[i]
+    const along = (Math.atan2(-Math.cos(p.a), dir * Math.sin(p.a)) * 180) / Math.PI
+    out += leaf('heart', 5.4 - 1.4 * k, 2.6 - 0.6 * k, p.x, p.y, along + (k % 2 ? 1 : -1) * (50 + 25 * r()), leafCol(), note, r)
+  }
+  const tip = pts[16]
+  if (r() < 0.45 && step < autStep(r())) out += gloryBud(tip.x, tip.y, (Math.atan2(-Math.cos(tip.a), dir * Math.sin(tip.a)) * 180) / Math.PI, bud)
+  return out
+}
+
+// Shoots that climb from the vine into the title, sparse and clustered.
 function reachers(
   seed: string,
   species: Species,
@@ -189,7 +254,7 @@ function reachers(
   end: number,
   reach: [number, number],
   yAt: (x: number) => number,
-  c: string,
+  shoot: (x: number, y: number, r: Rng) => string,
   density: number,
 ) {
   const lo = reach[0]
@@ -201,11 +266,8 @@ function reachers(
   for (let i = 0; i <= maxIdx; i++) {
     const sr = rng(hashStr(`${seed}:${species}:reach:${i}`))
     const rx = (i + 0.18 + 0.64 * sr()) * slot
-    const rProb = sr()
-    const rTop = sr()
-    const rDir = sr()
-    if (rx >= lo && rx <= hi && rProb < rWave(rx) * rWave(rx) * density)
-      out += scaledAt(rx, yAt(rx), clamp01((end - 8 - rx) / 12), reachShoot(rx, yAt(rx), -5.5 - rTop * 3, rDir < 0.5 ? 1 : -1, c))
+    if (rx >= lo && rx <= hi && sr() < rWave(rx) * rWave(rx) * density)
+      out += scaledAt(rx, yAt(rx), clamp01((end - 8 - rx) / 12), shoot(rx, yAt(rx), sr))
   }
   return out
 }
@@ -271,9 +333,10 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
   const tip = st[st.length - 1]
   const end = tip.x
   const bloomEnd = 14 + (L - 28) * (0.06 + 0.94 * (60 / 70))
-  out += reachers(seed, 'pea', rWave, end, reach, yAt, stemC, 1.0) + line(st, stemC, 1.4)
-
   const autCols = ['#d9c458', '#c8b04a', '#bfa257', '#a98a4a']
+  const shoot = (x: number, y: number, r: Rng) => peaShoot(x, y, r, stemC, pal.note, () => turning(r, step, autCols))
+  out += reachers(seed, 'pea', rWave, end, reach, yAt, shoot, 1.0) + line(st, stemC, 1.4)
+
   const young = Math.sqrt(0.1 + 0.9 * clamp01(step / 8))
   const sr = rng(hashStr(`${seed}:pea:sprout`))
   out +=
@@ -316,7 +379,10 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
       out += leaf('oval', 7.5, 2.7, x, y, deg2, mixHex(choose(rCol2, autCols), f2a, choose(rCol2, GREENS)), pal.note, lr, sc)
       if (sc >= 0.45) leaves.push(leafSpot(x, y, 7.5, deg2, sc))
     }
-    if (f1 < 1 && rTend < 0.4) out += tendril(x + 1, y - 1.5, rTendDir < 0.5 ? 1 : -1, (0.55 + 0.35 * rTendSc) * grow)
+    if (f1 < 1 && rTend < 0.4) {
+      const cr = rng(hashStr(`${seed}:pea:curl:${i}`))
+      out += curl(x, y, rTendDir < 0.5 ? 1 : -1, (6 + 7 * rTendSc) * grow, 2 + 8 * cr(), '#5f9e3f')
+    }
 
     const b = bloom(x)
     if (rFl < b * b && x < Math.min(end, bloomEnd) - 8) {
@@ -447,7 +513,7 @@ function sweetPea(L: number, step: number, reach: [number, number], seed: string
   const tipDeg = (Math.atan2(tip.y - prev.y, tip.x - prev.x) * 90) / Math.PI - 30
   fl +=
     leaf('oval', 5, 2, end, tip.y, tipDeg, mixHex('#c8b04a', clamp01((step - 84) / 4), '#72b84f'), pal.note, rng(hashStr(`${seed}:pea:tip`)), 0.9 * young) +
-    (step > 4 ? tendril(end, tip.y - 1, 1, 0.7 * clamp01((step - 4) / 10)) : '')
+    (step > 4 ? curl(end, tip.y, 1, 10 * clamp01((step - 4) / 10), 7, '#5f9e3f') : '')
   if (!leaves.length) leaves.push(leafSpot(9.7, 26, 6.5, -35, young))
   return out + fl
 }
@@ -482,9 +548,10 @@ function morningGlory(L: number, step: number, reach: [number, number], seed: st
   const bloomEnd = 12 + (L - 22) * (0.06 + 0.94 * (60 / 70))
 
   const autCols = ['#f2c94c', '#e9b83a', '#d9a53a', '#b9873a']
+  const shoot = (x: number, y: number, r: Rng) => gloryShoot(x, y, r, stemC, pal.note, () => turning(r, step, autCols), pal.light, step)
   const sr = rng(hashStr(`${seed}:glory:sprout`))
   let out =
-    reachers(seed, 'glory', rWave, end, reach, () => cy - 1, stemC, 1.1) +
+    reachers(seed, 'glory', rWave, end, reach, () => cy - 1, shoot, 1.1) +
     line(pts, stemC, 1.3) +
     leaf('heart', 7.5, 3.8, 8, 25.5, -150, mixHex(autCols[0], autFade(step, 0, sr()), GREENS[1]), pal.note, sr, Math.sqrt(0.1 + 0.9 * clamp01(step / 14))) +
     cane
@@ -597,13 +664,13 @@ function morningGlory(L: number, step: number, reach: [number, number], seed: st
   return out + fl
 }
 
-function pumpkin(L: number, step: number, reach: [number, number], seed: string, pal: Pal, blooms: Point[], stem: Point[], leaves: Perch[]) {
+function pumpkin(L: number, step: number, seed: string, pal: Pal, blooms: Point[], stem: Point[], leaves: Perch[]) {
   const r = rng(hashStr(`${seed}:pumpkin:fields`))
   const gap = wave(r, 70)
   const bloom = wave(r, 90)
   const tall = wave(r, 40)
   const size = wave(r, 120)
-  const rWave = wave(r, 125)
+  const winding = wave(r, 125)
   const startOff = r() * 3
 
   const yt = (x: number) => 25.6 + Math.sin(x / 7) * 0.6 + Math.sin(x / 3.1) * 0.3
@@ -627,7 +694,7 @@ function pumpkin(L: number, step: number, reach: [number, number], seed: string,
   stem.push(...vine)
   const end = vine[vine.length - 1].x
   const bloomEnd = 12 + (L - 22) * (0.06 + 0.94 * (60 / 70))
-  out += reachers(seed, 'pumpkin', rWave, end, reach, vy, stemC, 0.78) + line(vine, stemC, 2)
+  out += line(vine, stemC, 2)
 
   const young = Math.sqrt(0.1 + 0.9 * clamp01(step / 8))
   const sy = yt(9) - 1 - 4 * young
@@ -665,7 +732,7 @@ function pumpkin(L: number, step: number, reach: [number, number], seed: string,
     const ty = 13 + 6 * (1 - tall(x)) + rTy * 2 + (1 - sc) * 4
     const tx = x + (rTx - 0.5) * 5
     const fa = autFade(step, i, rAut)
-    const tilt = 25 + rTilt * 40 + fa * (25 + rTilt * 10)
+    const tilt = 25 + rTilt * 40 + fa * (12 + rTilt * 10)
     const g = clamp01((end - x - 2) / 8)
     const deg = (rSide < 0.5 ? -1 : 1) * tilt - 90
     out += scaledAt(
@@ -673,8 +740,8 @@ function pumpkin(L: number, step: number, reach: [number, number], seed: string,
       y,
       g,
       `<path d="M${fx1(x)} ${fx1(y)}Q${fx1(x + 1)} ${fx1((y + ty) / 2)} ${fx1(tx)} ${fx1(ty)}" fill="none" stroke="${INK}" stroke-width="2.2"/><path d="M${fx1(x)} ${fx1(y)}Q${fx1(x + 1)} ${fx1((y + ty) / 2)} ${fx1(tx)} ${fx1(ty)}" fill="none" stroke="${stemC}" stroke-width="1.1"/>` +
-        leaf('heart', 12.5, 7, tx, ty + 1, deg, mixHex(choose(rCol, autCols), fa, choose(rCol, GREENS)), pal.note, lr, sc) +
-        (fa < 1 && rTend < 0.4 ? tendril(x + 3, y - 1, rTendDir < 0.5 ? 1 : -1, 0.65 + 0.3 * rTendSc) : ''),
+        leaf('lobed', 12.5, 7, tx, ty + 1, deg, mixHex(choose(rCol, autCols), fa, choose(rCol, GREENS)), pal.note, lr, sc) +
+        (fa < 1 && rTend < 0.4 ? curl(x + 3, y, rTendDir < 0.5 ? 1 : -1, 8 + 7 * rTendSc, 2 + 8 * winding(x), '#5f9e3f') : ''),
     )
     if (g >= 0.7) {
       const p = leafSpot(tx, ty + 1, 12.5, deg, sc)
@@ -1125,7 +1192,7 @@ export function vineSvg(species: Species, step: number, width: number, reach: [n
     species === 'glory'
       ? morningGlory(L, st, r, seed, pal, blooms, stem, leaves)
       : species === 'pumpkin'
-        ? pumpkin(L, st, r, seed, pal, blooms, stem, leaves)
+        ? pumpkin(L, st, seed, pal, blooms, stem, leaves)
         : sweetPea(L, st, r, seed, pal, blooms, stem, leaves)
   const toShare = (p: Point): Point => ({ x: (p.x * s) / width, y: (60 + (p.y - 30.5) * s) / 72 })
   // 12px under the soil line, so hanging leaves can poke over the editor's top.
