@@ -34,7 +34,7 @@ export const display = (name: string) => name[0].toUpperCase() + name.slice(1).t
 export async function signIn(browser: Browser, name: string) {
   const page = await (await browser.newContext()).newPage()
   // A test's links never make the server read the real web. A test that wants a page routes its own.
-  await page.context().route('**/api/page?**', (route) => route.fulfill({ status: 422 }))
+  await page.context().route('**/api/page?**', (route) => route.abort())
   await page.goto(`/auth/login?as=${name}`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByPlaceholder('Search notes')).toBeVisible()
   return page

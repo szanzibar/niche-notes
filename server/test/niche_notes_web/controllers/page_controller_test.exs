@@ -32,8 +32,6 @@ defmodule NicheNotesWeb.PageControllerTest do
         conn |> Plug.Conn.put_resp_header("location", "/kimchi") |> Plug.Conn.send_resp(301, "")
 
       conn ->
-        assert [agent] = Plug.Conn.get_req_header(conn, "user-agent")
-        assert agent =~ "facebookexternalhit/1.1 Facebot Twitterbot/1.0"
         html(conn, ["<head><title>Kimchi</title></he", "ad><body>the rest", "more"])
     end)
 
@@ -91,6 +89,41 @@ defmodule NicheNotesWeb.PageControllerTest do
     assert response(read(conn, @page), 422)
     assert_received {:asked, "93.184.216.34"}
     refute_received {:asked, "192.168.1.1"}
+  end
+
+  test "a site that turns one name away is asked under the next", %{conn: conn} do
+    stub(fn conn ->
+      case {conn.request_path, Plug.Conn.get_req_header(conn, "user-agent")} do
+        {"/kimchi", ["WhatsApp" <> _]} -> html(conn, ["<title>Are you human?</title></head>"])
+        {"/kimchi", ["Mozilla" <> _]} -> html(conn, [~s(<meta property="og:title"></head>)])
+        {"/plain", ["Slackbot" <> _]} -> html(conn, ["<title>Plain</title></head>"])
+        _ -> Plug.Conn.send_resp(conn, 403, "no")
+      end
+    end)
+
+    assert response(read(conn, @page <> "kimchi"), 200) == ~s(<meta property="og:title"></head>)
+    assert response(read(conn, @page <> "plain"), 200) == "<title>Plain</title></head>"
+  end
+
+  test "the address that was checked is the one asked, and never the server's own", %{conn: conn} do
+    lookup = :inet_db.res_option(:lookup)
+    :inet_db.set_lookup([:file])
+    :inet_db.add_host({93, 184, 216, 34}, [~c"kimchi.test"])
+    # The server's own name in tests.
+    :inet_db.add_host({93, 184, 216, 35}, [~c"localhost"])
+
+    on_exit(fn ->
+      :inet_db.del_host({93, 184, 216, 34})
+      :inet_db.del_host({93, 184, 216, 35})
+      :inet_db.set_lookup(lookup)
+    end)
+
+    stub(fn conn -> html(conn, [conn.host, "</head>"]) end)
+
+    conn = read(conn, "http://kimchi.test/")
+    assert response(conn, 200) == "93.184.216.34</head>"
+    assert get_resp_header(conn, "x-page-url") == ["http://kimchi.test/"]
+    assert response(read(recycle(conn), "http://93.184.216.35/"), 422)
   end
 
   test "a guest reads no page", %{conn: conn} do

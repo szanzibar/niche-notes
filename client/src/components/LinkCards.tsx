@@ -6,7 +6,10 @@ import { sameAddress } from '../lib/links'
 import { IconButton } from './Button'
 import { CloseIcon } from './icons'
 import { linkCards, previewsOf } from './links'
-import { photoUrl } from './photos'
+import { type Photo, photoUrl } from './photos'
+
+// A site's icon, which would blur when stretched over the card.
+const small = ({ width, height }: Photo) => Math.max(width, height) < 200
 
 // Each card sits in the note's scroller, on the room its line makes for it.
 export function LinkCards({ editor, locked }: { editor: Editor | null; locked: boolean }) {
@@ -26,7 +29,8 @@ export function LinkCards({ editor, locked }: { editor: Editor | null; locked: b
     cards.map(({ anchor, href, text, preview, faded }) => {
       const { title, about, site, image } = preview
       // A line that already reads as the title shows what the page is about instead.
-      const second = about && (text === title || sameAddress(text, title)) ? about : null
+      const second = text === title || sameAddress(text, title) ? about : null
+      const first = text === title && !about ? site : title
       return (
         <div
           key={anchor}
@@ -43,10 +47,10 @@ export function LinkCards({ editor, locked }: { editor: Editor | null; locked: b
             onMouseDown={(e) => e.preventDefault()}
             className="flex min-w-0 flex-1 text-ink"
           >
-            {image && <img src={photoUrl(image)} alt="" className="aspect-square h-full shrink-0 object-cover" />}
+            {image && <img src={photoUrl(image)} alt="" className={`aspect-square h-full shrink-0 ${small(image) ? 'object-scale-down p-3' : 'object-cover'}`} />}
             <span className="flex min-w-0 flex-1 flex-col justify-center px-2 leading-snug">
-              <span className={`line-clamp-2 break-words ${second ? '' : 'font-bold'}`}>{second ?? title}</span>
-              <span className="truncate text-sm text-ink-muted">{site}</span>
+              <span className={`line-clamp-2 break-words ${second ? '' : 'font-bold'}`}>{second ?? first}</span>
+              {first !== site && <span className="truncate text-sm text-ink-muted">{site}</span>}
             </span>
           </a>
           {!locked && (

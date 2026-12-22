@@ -34,9 +34,10 @@ export const api = {
   createLink: (docId: string, token: string, readOnly: boolean) =>
     request<void>(`/docs/${docId}/links`, { method: 'POST', body: JSON.stringify({ token, read_only: readOnly }) }),
   deleteLink: (docId: string, token: string) => request<void>(`/docs/${docId}/links/${token}`, { method: 'DELETE' }),
-  // Another site's page or picture, which only the server can read for us.
+  // Another site's page or picture, which only the server can read for us, or null when the site turns it away.
   page: async (url: string) => {
     const res = await fetch(`/api/page?url=${encodeURIComponent(new URL(url).href)}`)
+    if (res.status === 422) return null
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return { bytes: await res.arrayBuffer(), type: res.headers.get('x-page-type')!, url: res.headers.get('x-page-url')! }
   },

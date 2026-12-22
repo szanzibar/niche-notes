@@ -6,13 +6,18 @@ A preview sits in the note's own Y.Doc, in the `previews` map keyed by the link'
 
 The card is drawn outside the text, over padding the line makes for it, because nothing that isn't text goes inside a line (ADR 012). The schema doesn't change, so an older app keeps the link and shows no card.
 
-The server fetches the page, since a browser can't read another site. It reaches only public addresses on the default ports, checked again on each redirect.
+The server fetches the page, since a browser can't read another site. A page's address can come from anyone, so:
+
+- Only a member can ask, and only our own pages.
+- It reaches only public addresses on the default ports, checked on each redirect, and connects to the very address it checked. Our own public address is refused, since our proxy shows some sites to the home network alone.
+- One name gets six seconds and 10 MB, redirects included.
+- The server never parses the page. The device does, without running it, and draws its picture anew.
+
+A site lets in the preview readers it knows, so the server asks as WhatsApp, then iMessage, then Slack, until the page describes itself. A site that turns all three away gets a card with its name, its icon and the words in its address.
 
 Known and accepted:
 
-- We read pages under the name iMessage uses, which claims to be Facebook's and Twitter's crawlers, because Galaxus, Amazon and Reddit refuse a name they don't know.
-- A site that refuses that name too, like Etsy, gets no card.
+- Those names aren't ours. Galaxus, Booking and Reddit refuse a name they don't know.
 - A line shows one card.
 - ✕ removes the preview of that address from the whole note, and two copies of a link share one.
-- A host could change its address between the server's check and its request.
 - A browser without CSS anchor positioning shows no cards, and neither does print.

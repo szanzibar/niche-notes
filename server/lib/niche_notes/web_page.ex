@@ -8,24 +8,58 @@ defmodule NicheNotes.WebPage do
 
   @max_bytes 10_000_000
   @redirects 5
-  @timeout 8_000
-  # The name iMessage reads pages under, since shops like Galaxus and Amazon refuse one they don't know.
-  @user_agent "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) " <>
-                "Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0"
+  # For one name, redirects included, so a site that trickles its answer can't hold us.
+  @timeout 6_000
 
-  @doc "The page or picture at `url` as `{:ok, %{body, type, url}}`, after redirects, or `:error`."
-  def fetch(url, redirects \\ @redirects) do
+  # Sites let in the preview readers they know, and each knows others: WhatsApp's, iMessage's, then Slack's.
+  @user_agents [
+    "WhatsApp/2.23.20.0 A",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) " <>
+      "Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0",
+    "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)"
+  ]
+
+  @doc """
+  The page or picture at `url` as `{:ok, %{body, type, url}}`, after redirects, or `:error`.
+
+  A page that doesn't describe itself is most likely a bot check, so it counts only when no name gets a better one.
+  """
+  def fetch(url) do
+    Enum.reduce_while(@user_agents, :error, fn user_agent, best ->
+      task = Task.async(fn -> read(url, user_agent, @redirects) end)
+
+      case Task.yield(task, @timeout) || Task.shutdown(task, :brutal_kill) do
+        {:ok, {:ok, page}} ->
+          cond do
+            not html?(page.type) or String.contains?(page.body, "og:title") ->
+              {:halt, {:ok, page}}
+
+            best == :error ->
+              {:cont, {:ok, page}}
+
+            true ->
+              {:cont, best}
+          end
+
+        _ ->
+          {:cont, best}
+      end
+    end)
+  end
+
+  defp read(url, user_agent, redirects) do
     with {:ok, %URI{scheme: scheme, host: host, port: port} = uri}
          when scheme in ["http", "https"] <-
            URI.new(url),
          true <- port == URI.default_port(scheme),
-         true <- public?(host),
-         {:ok, response} <- get(uri) do
+         {:ok, address} <- public_address(host),
+         {:ok, response} <- get(uri, address, user_agent) do
       case response do
         %{status: status} when status in [301, 302, 303, 307, 308] and redirects > 0 ->
           with [to | _] <- Req.Response.get_header(response, "location") do
             # Some sites redirect to a path with raw non-ASCII letters.
-            fetch(to_string(URI.merge(uri, URI.encode(to, &(&1 < 128)))), redirects - 1)
+            to = URI.merge(uri, URI.encode(to, &(&1 < 128)))
+            read(to_string(to), user_agent, redirects - 1)
           else
             [] -> :error
           end
@@ -45,15 +79,24 @@ defmodule NicheNotes.WebPage do
     end
   end
 
-  # Known and accepted: a host that changes its address between this check and the request.
-  defp public?(host) do
-    case :inet.getaddrs(String.to_charlist(host || ""), :inet) do
-      {:ok, addresses} -> Enum.all?(addresses, &public_address?/1)
-      {:error, _} -> false
+  defp public_address(host) do
+    addresses = addresses(host || "")
+    # The server's own address leads to whatever its proxy shows only to the home network.
+    own = addresses(NicheNotesWeb.Endpoint.host())
+
+    if addresses != [] and Enum.all?(addresses, &(public?(&1) and &1 not in own)),
+      do: {:ok, hd(addresses)},
+      else: :error
+  end
+
+  defp addresses(host) do
+    case :inet.getaddrs(String.to_charlist(host), :inet) do
+      {:ok, addresses} -> addresses
+      {:error, _} -> []
     end
   end
 
-  defp public_address?({a, b, c, _}) do
+  defp public?({a, b, c, _}) do
     not (a in [0, 10, 127] or a >= 224 or
            (a == 100 and b in 64..127) or
            (a == 172 and b in 16..31) or
@@ -62,26 +105,24 @@ defmodule NicheNotes.WebPage do
            {a, b, c} == {192, 0, 0})
   end
 
-  defp get(uri) do
+  # Connects to the address that was checked, since a second lookup of the name could answer with a private one.
+  # Known and accepted: Req keeps a small idle pool for each site until the server restarts.
+  defp get(uri, address, user_agent) do
     options = [
-      url: uri,
-      headers: [user_agent: user_agent(uri.host)],
+      url: %{uri | host: to_string(:inet.ntoa(address))},
+      headers: [user_agent: user_agent],
       redirect: false,
       retry: false,
       decode_body: false,
-      connect_options: [timeout: @timeout],
+      finch: [
+        conn_opts: [hostname: uri.host, transport_opts: [timeout: @timeout]],
+        pool_max_idle_time: 60_000
+      ],
       receive_timeout: @timeout,
       into: &collect/2
     ]
 
     Req.get(options ++ Application.get_env(:niche_notes, :web_page_req, []))
-  end
-
-  # YouTube gives iMessage the channel's name as the title of a video.
-  defp user_agent(host) do
-    if String.ends_with?(host, "youtube.com"),
-      do: "Mozilla/5.0 (compatible; NicheNotes/1.0; link preview)",
-      else: @user_agent
   end
 
   # A page's title and picture are named in its head, so reading stops there.

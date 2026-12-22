@@ -143,25 +143,57 @@ function decode(bytes: ArrayBuffer, type: string) {
   }
 }
 
-async function readPage(href: string): Promise<Preview | null> {
+// The words in an address, like "Napa kimchi" in /recipes/123-napa-kimchi.html, or nothing when it has too few.
+function wordsIn({ pathname }: URL) {
+  const parts = pathname.split('/').map((part) => {
+    try {
+      return decodeURIComponent(part).replace(/\.\w+$/, '').split(/[-_+\s]+/)
+    } catch {
+      return []
+    }
+  })
+  const words = parts.map((part) => part.filter((word) => /^\p{L}+$/u.test(word))).filter((part) => part.length > 1).at(-1)
+  const text = words?.join(' ').slice(0, 120)
+  return text && text[0].toUpperCase() + text.slice(1)
+}
+
+// What the page at `href` shows in its card. A site that turns us away still gets its name, its icon and what the
+// address says.
+async function readPage(href: string): Promise<Preview> {
   const page = await api.page(href)
-  if (!/^text\/html/i.test(page.type)) return null
-  const html = new DOMParser().parseFromString(decode(page.bytes, page.type), 'text/html')
+  const url = new URL(page?.url ?? href)
+  const html = new DOMParser().parseFromString(
+    page && /^text\/html/i.test(page.type) ? decode(page.bytes, page.type) : '',
+    'text/html',
+  )
   const meta = (name: string) => html.querySelector<HTMLMetaElement>(`meta[property="${name}"], meta[name="${name}"]`)?.content
+  const icon = (rel: string) => html.querySelector(`link[rel~="${rel}"]`)?.getAttribute('href')
   const clean = (text = '') => text.replace(/\s+/g, ' ').trim()
-  const site = new URL(page.url).hostname.replace(/^www\./, '')
-  const title = clean(meta('og:title') || html.title).slice(0, 120).trim()
+  const site = url.hostname.replace(/^www\./, '')
+  const named = clean(meta('og:title') || html.title).slice(0, 120).trim()
   // A site that answers us as a bot often calls its page by its own name.
   const labels = site.split('.')
-  if (!title || [site, labels[0], labels.at(-2), labels.slice(-2).join('.')].includes(title.toLowerCase())) return null
+  const bot = !named || [site, labels[0], labels.at(-2), labels.slice(-2).join('.')].includes(named.toLowerCase())
+  const title = bot ? wordsIn(new URL(href)) || site : named
   const about = clean(meta('og:description') || meta('description')).slice(0, 200)
-  const src = meta('og:image') || meta('twitter:image')
-  const image = src
-    ? await api
-        .page(new URL(src, page.url).href)
-        .then(({ bytes }) => shrink(new Blob([bytes]), 320))
-        .catch(() => undefined)
-    : undefined
+
+  let image = page && /^image\//i.test(page.type) ? await shrink(new Blob([page.bytes]), 320).catch(() => undefined) : undefined
+  const pictures = [
+    meta('og:image'),
+    meta('twitter:image'),
+    icon('apple-touch-icon'),
+    icon('icon'),
+    '/apple-touch-icon.png',
+    '/favicon.ico',
+  ]
+  for (const src of new Set(pictures)) {
+    if (image) break
+    if (!src || !URL.canParse(src, url)) continue
+    image = await api
+      .page(new URL(src, url).href)
+      .then((picture) => (picture ? shrink(new Blob([picture.bytes]), 320) : undefined))
+      .catch(() => undefined)
+  }
   return { title, site, ...(about && { about }), ...(image && { image }) }
 }
 
@@ -201,12 +233,13 @@ export async function addPreview(editor: Editor, href: string) {
   const previews = previewsIn(editor.state)
   let preview = previews.get(href)
   if (!preview) {
-    // Offline, or a page we can't read, leaves the link as it is.
+    // Offline, the link stays as it is.
     const read = await readPage(href).catch(() => null)
     if (!read) return false
     previews.set(href, (preview = read))
   }
-  nameLinks(editor, href, preview.title)
+  // The site's name says less than the address does.
+  if (preview.title !== preview.site) nameLinks(editor, href, preview.title)
   return true
 }
 

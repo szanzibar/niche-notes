@@ -270,18 +270,42 @@ test('Copy link copies the address and Edit link opens the form', async ({ brows
   await expect(address(page)).toHaveValue('https://tiptap.dev')
 })
 
-test('a site that only gives its own name, or nothing, leaves the link as pasted', async ({ browser }) => {
+test('a site that turns us away gets a card with its name, its icon and the words in the address', async ({ browser }) => {
   const page = await start(browser, 'Bots')
-  await web(page, { 'https://www.amazon.de/dp/1': html('<title>Amazon.de</title>') })
-  const read = page.waitForResponse('**/api/page?**')
+  await web(page, {
+    'https://www.amazon.de/dp/1': html('<title>Amazon.de</title>'),
+    'https://www.etsy.com/favicon.ico': PNG,
+  })
+  await paste(page, 'https://www.etsy.com/listing/123/blue-kimchi-jar?ref=1')
+  await expect(links(page)).toHaveText('Blue kimchi jar')
+  await expect(links(page)).toHaveAttribute('href', 'https://www.etsy.com/listing/123/blue-kimchi-jar?ref=1')
+  // The line already says the words.
+  await expect(card(page)).toHaveText('etsy.com')
+  await expect(card(page).locator('img')).toBeVisible()
+
+  // An address without words stays as pasted.
+  await step(page, lineEnd)
+  await page.keyboard.press('Enter')
   await paste(page, 'https://www.amazon.de/dp/1')
-  await read
+  await expect(card(page)).toHaveCount(2)
+  await expect(card(page).last()).toHaveText('amazon.de')
+  await expect(links(page).last()).toHaveText('https://www.amazon.de/dp/1')
+})
+
+test('offline, a link stays as pasted and can get its card later', async ({ browser }) => {
+  const page = await start(browser, 'Offline')
+  await page.route('**/api/page?**', (route) => route.abort())
+  const tried = page.waitForRequest('**/api/page?**')
+  await paste(page, RECIPE)
+  await tried
   await links(page).click()
-  await expect(open(page)).toBeVisible()
   await tool(page, 'Show preview').click()
   await expect(page.getByText('No preview.')).toBeVisible()
-  await expect(links(page)).toHaveText('https://www.amazon.de/dp/1')
-  await expect(card(page)).toHaveCount(0)
+  await expect(links(page)).toHaveText(RECIPE)
+  await page.unroute('**/api/page?**')
+  await web(page)
+  await tool(page, 'Show preview').click()
+  await expect(card(page)).toHaveCount(1)
 })
 
 for (const list of [true, false]) {
