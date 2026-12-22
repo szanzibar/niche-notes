@@ -241,14 +241,16 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
     if (!typed) return
     const url = withScheme(typed)
     if (!linked && !selection.empty) return chain().extendMarkRange('link').setLink({ href: url }).run()
-    const name = form.text.trim() || typed
-    const link = editor.schema.marks.link.create({ ...linked?.attrs, href: url })
+    // A link that read as its address still does.
+    const readdressed = linked != null && form.text === form.was && sameAddress(form.was, link!) && !sameAddress(url, link!)
+    const name = readdressed ? typed : form.text.trim() || typed
+    const mark = editor.schema.marks.link.create({ ...linked?.attrs, href: url })
     if (linked) {
       return chain()
         .command(({ tr }) => {
           // A text nobody edited keeps every mark it has.
-          if (form.text === form.was) tr.addMark(linked.from, linked.to, link)
-          else tr.replaceWith(linked.from, linked.to, editor.schema.text(name, link.addToSet(linked.marks)))
+          if (form.text === form.was && !readdressed) tr.addMark(linked.from, linked.to, mark)
+          else tr.replaceWith(linked.from, linked.to, editor.schema.text(name, mark.addToSet(linked.marks)))
           tr.setMeta('preventAutolink', true)
           return true
         })
@@ -257,7 +259,6 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
     chain()
       .insertContent({ type: 'text', text: name, marks: [{ type: 'link', attrs: { href: url } }] })
       .run()
-    if (sameAddress(name, url) && !editor.isActive('table') && previewable(url)) void addPreview(editor, url)
   }
 
   return (

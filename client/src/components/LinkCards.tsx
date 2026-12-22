@@ -52,7 +52,7 @@ export function LinkCards({ editor, locked }: { editor: Editor | null; locked: b
           {!locked && (
             <IconButton
               label="Remove preview"
-              className="self-center"
+              className="self-center text-ink-muted"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => previewsOf(ySyncPluginKey.getState(editor.state)!.doc).delete(href)}
             >

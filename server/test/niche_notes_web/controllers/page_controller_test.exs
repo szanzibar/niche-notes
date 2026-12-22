@@ -45,12 +45,12 @@ defmodule NicheNotesWeb.PageControllerTest do
     assert get_resp_header(conn, "x-page-url") == [@page <> "kimchi"]
   end
 
-  test "a picture over 3 MB and a site's refusal are no page", %{conn: conn} do
+  test "a picture over 10 MB and a site's refusal are no page", %{conn: conn} do
     stub(fn
       %{request_path: "/big"} = conn ->
         conn
         |> Plug.Conn.put_resp_content_type("image/jpeg")
-        |> Plug.Conn.send_resp(200, :binary.copy("x", 3_000_001))
+        |> Plug.Conn.send_resp(200, :binary.copy("x", 10_000_001))
 
       conn ->
         Plug.Conn.send_resp(conn, 503, "no")

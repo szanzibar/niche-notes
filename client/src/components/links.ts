@@ -1,6 +1,6 @@
 import type { Node, ResolvedPos } from '@tiptap/pm/model'
-import { type EditorState, Plugin, PluginKey } from '@tiptap/pm/state'
-import { Mapping } from '@tiptap/pm/transform'
+import { type EditorState, Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
+import { Mapping, ReplaceStep } from '@tiptap/pm/transform'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import { type Editor, Extension } from '@tiptap/react'
 import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap'
@@ -211,7 +211,7 @@ export async function addPreview(editor: Editor, href: string) {
 }
 
 // A link to one of our notes takes its title, and one to another site gets a card.
-function pastedLinks(editor: Editor, before: Node) {
+function arrivedLinks(editor: Editor, before: Node) {
   if (editor.isDestroyed) return
   const old = unnamed(before).map((run) => run.href)
   for (const { href, inTable } of unnamed(editor.state.doc)) {
@@ -228,15 +228,40 @@ function pastedLinks(editor: Editor, before: Node) {
   }
 }
 
-const pasted = new PluginKey<number>('pastedLinks')
-const pastePlugin = (editor: Editor) =>
+// The address a step puts into a line as one whole text. A keyboard's paste button does that without a paste event,
+// and so does the link form.
+function insertedAddress(tr: Transaction) {
+  const [step] = tr.steps
+  if (tr.getMeta(ySyncPluginKey) || tr.steps.length !== 1 || !(step instanceof ReplaceStep)) return null
+  const node = step.slice.content.firstChild
+  if (step.slice.content.childCount !== 1 || !node?.isText) return null
+  const href = asAddress(node.text!)
+  const linked = node.marks.some((m) => m.type.name === 'link')
+  // A bare host like example.com counts only once it is a link.
+  if (!href || !(linked || /^https?:/i.test(node.text!))) return null
+  return { from: step.from, to: step.from + node.nodeSize, href, linked }
+}
+
+const arrived = new PluginKey<number>('arrivedLinks')
+// Gives an address that arrives at once, pasted or inserted, its link, and then its name or card.
+const arrivalPlugin = (editor: Editor) =>
   new Plugin<number>({
-    key: pasted,
-    state: { init: () => 0, apply: (tr, count) => (tr.getMeta('uiEvent') === 'paste' ? count + 1 : count) },
+    key: arrived,
+    state: {
+      init: () => 0,
+      apply: (tr, count) => (tr.getMeta('uiEvent') === 'paste' || insertedAddress(tr) ? count + 1 : count),
+    },
+    appendTransaction: (trs, _old, state) => {
+      const i = trs.findIndex(insertedAddress)
+      const at = i < 0 ? null : insertedAddress(trs[i])!
+      if (!at || at.linked) return null
+      const later = new Mapping(trs.slice(i + 1).flatMap((tr) => tr.mapping.maps))
+      return state.tr.addMark(later.map(at.from), later.map(at.to), state.schema.marks.link.create({ href: at.href }))
+    },
     view: () => ({
-      // Runs once for the paste and everything appended to it.
+      // Runs once for the insertion and everything appended to it.
       update: (view, prev) => {
-        if (pasted.getState(view.state) !== pasted.getState(prev)) queueMicrotask(() => pastedLinks(editor, prev.doc))
+        if (arrived.getState(view.state) !== arrived.getState(prev)) queueMicrotask(() => arrivedLinks(editor, prev.doc))
       },
     }),
   })
@@ -292,7 +317,8 @@ const cardPlugin = (doc: Y.Doc) => {
 // Whether the line at the cursor shows a card.
 export function hasCard(state: EditorState) {
   const { $from } = state.selection
-  return cards.getState(state)!.some((card) => card.pos === $from.before())
+  // Select all and a selected block sit in no line.
+  return $from.depth > 0 && cards.getState(state)!.some((card) => card.pos === $from.before())
 }
 
 // The cards whose lines are in the page, with what each shows.
@@ -311,6 +337,6 @@ export const Links = (doc: Y.Doc) =>
   Extension.create({
     name: 'links',
     addProseMirrorPlugins() {
-      return [followPlugin(), pastePlugin(this.editor), cardPlugin(doc)]
+      return [followPlugin(), arrivalPlugin(this.editor), cardPlugin(doc)]
     },
   })

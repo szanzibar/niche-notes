@@ -6,7 +6,7 @@ defmodule NicheNotes.WebPage do
   what sits beside the server.
   """
 
-  @max_bytes 3_000_000
+  @max_bytes 10_000_000
   @redirects 5
   @timeout 8_000
   @user_agent "Mozilla/5.0 (compatible; NicheNotes/1.0; link preview)"

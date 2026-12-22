@@ -307,6 +307,65 @@ for (const list of [true, false]) {
   })
 }
 
+// A keyboard's paste button, like Gboard's, puts the whole address in as one insertion, with no paste event.
+for (const list of [true, false]) {
+  test(`an address the keyboard inserts whole is a link with a card at once, in a ${list ? 'task' : 'paragraph'}`, async ({
+    browser,
+  }) => {
+    const page = await start(browser, 'Chip')
+    let answer = () => {}
+    await web(page, pages(), new Promise<void>((resolve) => (answer = resolve)))
+    if (list) await tool(page, 'Task list').click()
+    await page.keyboard.insertText(RECIPE)
+    await expect(links(page)).toHaveAttribute('href', RECIPE)
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('rice')
+    answer()
+    await expect(card(page)).toHaveCount(1)
+    await expect(links(page)).toHaveText(TITLE)
+    await page.keyboard.type(' and nori')
+    await expect(body(page).locator('p').filter({ hasText: /./ })).toHaveText([TITLE, 'rice and nori'])
+
+    // A space typed right after one stays out of the link.
+    await page.keyboard.press('Enter')
+    await page.keyboard.insertText('https://a.example/one')
+    await page.keyboard.type(' more')
+    await expect(links(page).last()).toHaveText('https://a.example/one')
+    await tool(page, 'Undo').click()
+  })
+}
+
+test('changing only the address of a link that reads as it changes the text too', async ({ browser }) => {
+  const page = await start(browser, 'Readdress')
+  await page.keyboard.type('https://a.example/one ')
+  await step(page, 'ArrowLeft', 2)
+  await tool(page, 'Link').click()
+  await address(page).fill(RECIPE)
+  await page.keyboard.press('Enter')
+  await expect(links(page)).toHaveText(TITLE)
+  await expect(links(page)).toHaveAttribute('href', RECIPE)
+  await expect(card(page)).toHaveCount(1)
+
+  // A link with its own text keeps it.
+  await tool(page, 'Link').click()
+  await address(page).fill('tiptap.dev')
+  await page.keyboard.press('Enter')
+  await expect(links(page)).toHaveText(TITLE)
+  await expect(links(page)).toHaveAttribute('href', 'https://tiptap.dev')
+})
+
+test('selecting all of a note that is only a carded link raises no error', async ({ browser }) => {
+  const page = await start(browser, 'All')
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await paste(page, RECIPE)
+  await expect(card(page)).toHaveCount(1)
+  await page.keyboard.press('ControlOrMeta+a')
+  await expect(tool(page, 'Link')).toHaveClass(/bg-accent/)
+  await settle(page)
+  expect(errors).toEqual([])
+})
+
 test('others with the note see the card, and a read-only guest can’t remove it', async ({ browser }) => {
   const name = `alice-${uid()}`
   const alice = await signIn(browser, name)
