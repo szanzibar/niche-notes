@@ -1273,7 +1273,7 @@ export function tickSvg(species: Species, season: Season, color: string): string
       g = line([{ x: 11, y: 20 }, { x: 11.5, y: 14 }, { x: 13, y: 10 }], '#4f8f3a', 1.5) + leaf('maple', 9, 4.8, 13, 10.5, -60, '#5fae45', pal.note, r0()) + tendril(11.5, 15, -1, 0.6)
     else if (season === 'grow') g = leaf('maple', 15, 8, 5, 18, -48, '#4f9a3a', pal.note, r0())
     else if (season === 'bloom') g = star(12, 12, 1.6, pal.note)
-    else g = pumpkinFruit(12, 13.5, 1.15, pal.note)
+    else g = pumpkinFruit(12, 13.5, 1.15, '#f08a2c', pal.note)
   } else if (species === 'redwood') {
     if (season === 'sprout') {
       g = line([{ x: 12, y: 21 }, { x: 12.5, y: 15 }, { x: 12, y: 9 }], '#7a5a3a', 1.2)
