@@ -363,6 +363,42 @@ test('a blooming plant has bees by day and fireflies by night, all inside its ma
   await expect(flies.nth(1)).not.toHaveClass(/darting/)
 })
 
+test('on a wide desktop vine, bees forage across many flowers under their max speed with flapping wings', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await page.setViewportSize({ width: 1920, height: 900 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await chooseTheme(page, 'Organic')
+  await taskNote(page, 'Groceries', ['Oat milk'])
+  await setSteps(page, 60)
+
+  const bees = page.locator('.plant-bee')
+  await expect(bees).toHaveCount(2)
+  const stats = await bees.evaluateAll((els) =>
+    els.map((el) => {
+      const box = el.getBoundingClientRect()
+      const s = getComputedStyle(el)
+      const pct = (name: string) => parseFloat(s.getPropertyValue(name)) / 100
+      const dist = Math.hypot((pct('--bx') - pct('--ax')) * box.width, (pct('--by') - pct('--ay')) * box.height)
+      const t = parseFloat(s.getPropertyValue('--t'))
+      const names = (node: Element) => node.getAnimations().map((anim) => (anim as CSSAnimation).animationName)
+      return {
+        width: box.width,
+        stops: Number(el.getAttribute('data-stops')),
+        speed: dist / (0.64 * t),
+        svgAnims: names(el.querySelector('svg')!),
+        wingAnims: names(el.querySelector('.wing')!),
+      }
+    }),
+  )
+  for (const b of stats) {
+    expect(b.width).toBeGreaterThan(1200)
+    expect(b.stops).toBeGreaterThanOrEqual(6)
+    expect(b.speed).toBeLessThanOrEqual(46)
+    expect(b.svgAnims.some((n) => n === 'plant-bee-drink' || n === 'plant-bee-check')).toBe(true)
+    expect(b.wingAnims).toContain('plant-bee-wing')
+  }
+})
+
 test("a vine's fireflies stay below the title, so a tap there still edits it", async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await page.emulateMedia({ colorScheme: 'dark' })

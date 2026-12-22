@@ -11,7 +11,6 @@ import {
   type DragEndEvent,
   type DragMoveEvent,
   type DragStartEvent,
-  type Modifier,
 } from '@dnd-kit/core'
 import { Activity, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -108,10 +107,6 @@ function markOf(ids: string[], { parent, index }: Spot): Mark {
   while (shownChildren(last).length > 0) last = shownChildren(last).at(-1)!
   return { into: parent, line: { row: last, edge: 'bottom', depth } }
 }
-
-// On a touch screen the dragged title rides a row above the finger, so the row it would land on stays in sight.
-const aboveFinger: Modifier = ({ transform, activatorEvent }) =>
-  activatorEvent && 'touches' in activatorEvent ? { ...transform, y: transform.y - 48 } : transform
 
 // A note opens over the list, never over another note, so back always returns to the list. With a line, it opens
 // with the cursor at the end of that line.
@@ -720,7 +715,7 @@ export function Tree({ open }: { open?: string }) {
         </div>
       </footer>
       {createPortal(
-        <DragOverlay dropAnimation={null} modifiers={[aboveFinger]}>
+        <DragOverlay dropAnimation={null}>
           {dragging && (
             <div
               data-ghost

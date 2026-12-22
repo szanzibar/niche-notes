@@ -109,17 +109,23 @@ test('on a touch screen a finger drags a row once it holds it anywhere, with no 
   const touch = (type: string, y = 0) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: from.x + from.width / 2, y }] })
   const [y0, y1] = [from.y + from.height / 2, to.y + to.height * 0.9]
-  const drag = async (hold: number) => {
+  const drag = async (hold: number, check?: () => Promise<void>) => {
     await touch('touchStart', y0)
     await page.waitForTimeout(hold)
     for (let step = 1; step <= 8; step++) await touch('touchMove', y0 + ((y1 - y0) * step) / 8)
+    await check?.()
     await touch('touchEnd')
   }
   // A finger that moves at once or after a short pause is scrolling.
   await drag(0)
   await drag(300)
   expect(await rowTitles(page)).toEqual(['Banana', 'Apple'])
-  await drag(600)
+  // The dragged preview rides at the drop spot rather than a row above the finger.
+  await drag(600, async () => {
+    const ghost = (await page.locator('[data-ghost]').boundingBox())!
+    expect(ghost.y).toBeLessThan(y1)
+    expect(ghost.y + ghost.height).toBeGreaterThan(y1)
+  })
   expect(await rowTitles(page)).toEqual(['Apple', 'Banana'])
 })
 

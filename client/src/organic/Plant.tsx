@@ -12,13 +12,112 @@ import { moonPhase, seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg, type Pe
 const dataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`
 const share = (n: number) => `${(n * 100).toFixed(1)}%`
 
-// Which open flowers each bee flies between, as shares of the list, and how long its round trip takes.
-const BEES = [[0.15, 0.55, '13s'], [0.9, 0.4, '17s']] as const
+// Where each bee starts foraging and which way it heads first.
+const BEES = [[0.15, 1], [0.85, -1]] as const
+// A bee flies no faster than this on a hop (64% of the hop), and usually hops between blooms within BEE_STEP px.
+const BEE_SPEED = 45
+const BEE_STEP = 180
 // Where each firefly roams, as a share of the picture, and how long it takes to cross.
 const FLIES = [[0.1, 0.55, '3.1s'], [0.9, 0.7, '4.2s'], [0.35, 0.85, '3.6s'], [0.65, 0.95, '4.8s']] as const
 
+interface BeeStop {
+  to: Point
+  t: number
+  check: boolean
+  lift: number
+}
+
+// Builds ~1 minute of foraging: mostly moving along the plant, occasionally turning back to a skipped bloom,
+// mixing short neighbor hops with wider leaps and varying arc height and visit style.
+function beeRoute(startShare: number, initDir: number, blooms: Point[], w: number, h: number, seed: string) {
+  const r = rng(hashStr(`${seed}:bee:${startShare}`))
+  const dist = (p: Point, q: Point) => Math.hypot((q.x - p.x) * w, (q.y - p.y) * h)
+  const axis = (p: Point, q: Point) => (w >= h ? q.x - p.x : q.y - p.y)
+  const start = blooms[Math.floor(startShare * blooms.length)]
+  const stops: BeeStop[] = []
+  const visited = new Set<Point>([start])
+  let cur = start
+  let dir = initDir
+  let elapsed = 0
+  while (stops.length < 15 && (elapsed < 56 || stops.length < 4)) {
+    const fresh = blooms.filter((p) => !visited.has(p))
+    const others = fresh.length ? fresh : blooms.filter((p) => p !== cur)
+    if (!others.length) break
+    // Turn around on roughly a quarter of hops (or at an end) so bees don't march in one straight pass.
+    if (stops.length > 0 && r() < 0.28) dir = -dir
+    let ahead = others.filter((p) => axis(cur, p) * dir > 0)
+    if (!ahead.length) {
+      dir = -dir
+      ahead = others.filter((p) => axis(cur, p) * dir > 0)
+    }
+    const pool = ahead.length ? ahead : others
+    const near = pool.filter((p) => dist(cur, p) <= BEE_STEP)
+    const ranked = (near.length ? near : pool).sort((p, q) => dist(cur, p) - dist(cur, q))
+    const choices = ranked.slice(0, Math.min(4, ranked.length))
+    const next = choices[Math.floor(r() * choices.length)]
+    const d = dist(cur, next)
+    const minFlight = d / (0.64 * BEE_SPEED)
+    const t = Math.max(3.6, minFlight, (minFlight + 1.4) * (0.88 + 0.28 * r()))
+    stops.push({ to: next, t, check: r() < 0.32, lift: Math.round(7 + r() * 6) })
+    cur = next
+    visited.add(next)
+    if (visited.size === blooms.length) {
+      visited.clear()
+      visited.add(next)
+    }
+    elapsed += t
+  }
+  return { start, stops }
+}
+
+function Bee({ startShare, dir, blooms, w, h, seed }: { startShare: number; dir: number; blooms: Point[]; w: number; h: number; seed: string }) {
+  const { start, stops } = useMemo(() => beeRoute(startShare, dir, blooms, w, h, seed), [startShare, dir, blooms, w, h, seed])
+  const [hop, setHop] = useState(0)
+  const [gone, setGone] = useState(false)
+  if (gone) return null
+
+  const leaving = hop >= Math.max(1, stops.length)
+  const a = hop === 0 ? start : (stops[Math.min(hop, stops.length) - 1]?.to ?? start)
+  const stop = stops[hop]
+  const b = leaving ? a : (stop?.to ?? start)
+  const prev = hop >= 2 ? stops[Math.min(hop, stops.length) - 2].to : start
+  const dx = (leaving ? a.x - prev.x : b.x - a.x) * w
+  const face = Math.abs(dx) < 1 ? dir : dx < 0 ? -1 : 1
+  const at = {
+    '--ax': share(a.x),
+    '--ay': share(a.y),
+    '--bx': share(b.x),
+    '--by': share(b.y),
+    '--face': face,
+    '--lift': `${stop?.lift ?? 10}px`,
+    '--t': `${(stop?.t ?? 5).toFixed(2)}s`,
+  }
+  return (
+    <span
+      key={leaving ? 'leave' : hop}
+      className={`plant-bee${leaving ? ' leaving' : stop?.check ? ' check' : ''}`}
+      data-stops={stops.length}
+      style={at as CSSProperties}
+      onAnimationEnd={(e) => {
+        if (e.target !== e.currentTarget) return
+        if (e.animationName === 'plant-bee') setHop((n) => n + 1)
+        else if (e.animationName === 'plant-bee-leave') setGone(true)
+      }}
+    >
+      <svg viewBox="0 0 30 24">
+        <ellipse className="wing" cx="11" cy="7" rx="5" ry="4.2" />
+        <ellipse className="wing" cx="17" cy="6.5" rx="5" ry="4.2" />
+        <ellipse className="body" cx="14" cy="15" rx="10" ry="7" stroke="none" />
+        <path d="M11.5 8.6v12.8M16.5 8.6v12.8" strokeWidth="2.6" />
+        <ellipse cx="14" cy="15" rx="10" ry="7" fill="none" />
+        <circle cx="24.5" cy="14.5" r="3.6" fill="currentColor" />
+      </svg>
+    </span>
+  )
+}
+
 // The layer sits exactly over the plant's picture, so a flower's share of the picture is where its bee goes.
-function Bugs({ blooms, leafy, style }: { blooms: Point[]; leafy: boolean; style?: CSSProperties }) {
+function Bugs({ blooms, leafy, w, h, seed, style }: { blooms: Point[]; leafy: boolean; w: number; h: number; seed: string; style?: CSSProperties }) {
   const [darted, setDarted] = useState<string[]>([])
   const [reply, setReply] = useState(false)
   return (
@@ -28,23 +127,9 @@ function Bugs({ blooms, leafy, style }: { blooms: Point[]; leafy: boolean; style
       style={style}
       onAnimationEnd={(e) => e.animationName === 'plant-reply' && setReply(false)}
     >
-      {BEES.slice(0, Math.min(2, blooms.length)).map(([from, to, t]) => {
-        const a = blooms[Math.floor(from * blooms.length)]
-        const b = blooms[Math.floor(to * blooms.length)]
-        const at = { '--ax': share(a.x), '--ay': share(a.y), '--bx': share(b.x), '--by': share(b.y), '--face': b.x < a.x ? -1 : 1, '--t': t }
-        return (
-          <span key={t} className="plant-bee" style={at as CSSProperties}>
-            <svg viewBox="0 0 30 24">
-              <ellipse className="wing" cx="11" cy="7" rx="5" ry="4.2" />
-              <ellipse className="wing" cx="17" cy="6.5" rx="5" ry="4.2" />
-              <ellipse className="body" cx="14" cy="15" rx="10" ry="7" stroke="none" />
-              <path d="M11.5 8.6v12.8M16.5 8.6v12.8" strokeWidth="2.6" />
-              <ellipse cx="14" cy="15" rx="10" ry="7" fill="none" />
-              <circle cx="24.5" cy="14.5" r="3.6" fill="currentColor" />
-            </svg>
-          </span>
-        )
-      })}
+      {BEES.slice(0, Math.min(2, blooms.length)).map(([from, dir]) => (
+        <Bee key={from} startShare={from} dir={dir} blooms={blooms} w={w} h={h} seed={seed} />
+      ))}
       {/* A tapped firefly flashes and darts off past the near edge, and the others blink back. */}
       {leafy &&
         FLIES.map(([x, y, t]) => (
@@ -368,7 +453,7 @@ export function VineBand(props: Props) {
         onAnimationEnd={glow.onAnimationEnd}
       />
       {drawn && season !== 'sprout' && <Snail stem={drawn.stem} w={drawn.w} h={drawn.h} seed={seed} />}
-      {drawn && <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} />}
+      {drawn && <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} w={drawn.w} h={drawn.h} seed={seed} />}
       {drawn && <Ladybug leaves={drawn.leaves} seed={seed} allDone={props.allDone} />}
       <Water growth={growth} />
     </>
@@ -439,7 +524,7 @@ export function Planted({ id, hadTasks, allDone, children }: Props & { children:
                 onAnimationEnd={glow.onAnimationEnd}
               />
               {season !== 'sprout' && <Snail stem={drawn.stem} w={size.w} h={size.h} seed={seed} style={{ width: size.w, height: size.h }} />}
-              <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} style={{ width: size.w, height: size.h }} />
+              <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} w={size.w} h={size.h} seed={seed} style={{ width: size.w, height: size.h }} />
               <Ladybug leaves={drawn.leaves} seed={seed} allDone={allDone} style={{ width: size.w, height: size.h }} />
               {drawn.owl && <Owl owl={drawn.owl} style={{ width: size.w, height: size.h }} />}
             </>
