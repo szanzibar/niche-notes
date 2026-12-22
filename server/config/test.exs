@@ -19,6 +19,7 @@ config :niche_notes, :android, app_id: "app.nichenotes.test", cert_sha256: "AA:B
 # they leave.
 config :niche_notes, :reminders, false
 config :niche_notes, :push_req, plug: {Req.Test, NicheNotes.Push}
+config :niche_notes, :web_page_req, plug: {Req.Test, NicheNotes.WebPage}
 
 config :niche_notes, :google,
   client_id: "client",

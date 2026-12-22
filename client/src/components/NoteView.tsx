@@ -56,6 +56,7 @@ import {
 import { contentExtensions, markdownPaste } from './content'
 import { find, FindInNote } from './find'
 import { History } from './History'
+import { LinkCards } from './LinkCards'
 import { Links } from './links'
 import { OfflineIcon } from './OfflineIcon'
 import { PhotoViewer } from './PhotoViewer'
@@ -233,7 +234,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         HideChecked(hidingChecked),
         Assignees(() => people(id)),
         Suggestions,
-        Links,
+        Links(doc),
         FindInNote(hidingChecked),
         // After FindInNote, which reads its folds, since TipTap applies the later of two extensions first.
         FoldLines(id),
@@ -477,7 +478,8 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
           )}
         </header>
         {/* Sunken and muted: readable, clearly not for writing. */}
-        <EditorContent editor={editor} data-body data-readonly className="flex-1 overflow-y-auto bg-sunken text-ink-muted" />
+        <EditorContent editor={editor} data-body data-readonly className="relative flex-1 overflow-y-auto bg-sunken text-ink-muted" />
+        <LinkCards editor={editor} locked />
         <PhotoViewer id={id} editor={editor} />
       </>
     )
@@ -665,6 +667,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         </DragHandle>
       )}
       {!reading && <Toolbar editor={editor} people={people(id)} />}
+      <LinkCards editor={editor} locked={locked} />
       <PhotoViewer id={id} editor={editor} />
     </>
   )

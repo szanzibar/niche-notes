@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from '@playwright/test'
-import { lineEnd, lineStart, newNote, row, settle, signIn, test, uid } from './helpers'
+import { lineEnd, lineStart, newNote, row, settle, signIn, test, typeAtEnd, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const body = (page: Page) => page.locator('.editor-body')
@@ -7,10 +7,56 @@ const links = (page: Page) => body(page).locator('a')
 const open = (page: Page) => page.getByTitle('Open link')
 const address = (page: Page) => page.getByLabel('Link address')
 const linkText = (page: Page) => page.getByLabel('Link text')
+const card = (page: Page) => page.locator('[data-link-card]')
+
+const RECIPE = 'https://kimchi.example/recipe'
+const html = (head: string) => `<!doctype html><html><head>${head}</head><body></body></html>`
+const PICTURE = `${RECIPE}.png`
+// A small teal square.
+let PNG: Buffer
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage()
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 200
+    const paper = canvas.getContext('2d')!
+    paper.fillStyle = 'teal'
+    paper.fillRect(0, 0, 200, 200)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  PNG = Buffer.from(base64, 'base64')
+  await page.close()
+})
+const pages = (): Record<string, string | Buffer> => ({
+  [RECIPE]: html(
+    `<title>ignored</title><meta property="og:title" content="Napa   kimchi for Monday"><meta property="og:description" content="Salt, wait, rinse."><meta property="og:image" content="/recipe.png">`,
+  ),
+  [PICTURE]: PNG,
+})
+const TITLE = 'Napa kimchi for Monday'
+
+// Stands in for the server's page reader. `gate` holds every answer back until it resolves.
+async function web(page: Page, served = pages(), gate?: Promise<void>) {
+  await page.route('**/api/page?**', async (route) => {
+    const url = new URL(route.request().url()).searchParams.get('url')!
+    await gate
+    const found = served[url]
+    if (found === undefined) return route.fulfill({ status: 422 })
+    await route.fulfill({
+      body: found,
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-page-type': typeof found === 'string' ? 'text/html; charset=utf-8' : 'image/png',
+        'x-page-url': url,
+      },
+    })
+  })
+}
 
 async function start(browser: Browser, title: string, text = '') {
   const name = `alice-${uid()}`
   const page = await signIn(browser, name)
+  await web(page)
   await newNote(page, title, text)
   if (!text) await page.keyboard.press('Enter')
   await expect(body(page)).toBeFocused()
@@ -68,6 +114,16 @@ test('the Link form has a text and an address, and keeps a text’s other marks'
   await tool(page, 'Link').click()
   await expect(address(page)).toBeVisible()
   await expect(linkText(page)).toHaveCount(0)
+})
+
+test('an address the form inserts alone is its own text and gets a card', async ({ browser }) => {
+  const page = await start(browser, 'Bare')
+  await tool(page, 'Link').click()
+  await address(page).fill(RECIPE)
+  await page.keyboard.press('Enter')
+  await expect(links(page)).toHaveText(TITLE)
+  await expect(links(page)).toHaveAttribute('href', RECIPE)
+  await expect(card(page)).toHaveCount(1)
 })
 
 test('a link that reads as its address follows the text once the cursor leaves, and the box is never behind', async ({
@@ -135,15 +191,13 @@ test('a note closed with the cursor still in an edited address keeps the new one
 test('a link’s text never becomes a task’s date', async ({ browser }) => {
   const page = await start(browser, 'Dates')
   await tool(page, 'Task list').click()
-  await tool(page, 'Link').click()
-  await linkText(page).fill('Monday')
-  await address(page).fill('tiptap.dev')
-  await page.keyboard.press('Enter')
+  await paste(page, RECIPE)
+  await expect(links(page)).toHaveText(TITLE)
   await page.keyboard.press('Enter')
   await page.keyboard.type('https://a.example/2026-12-31 ')
   await page.keyboard.press('Enter')
   await expect(body(page).locator('.due-chip')).toHaveCount(0)
-  await expect(links(page).first()).toHaveText('Monday')
+  await expect(links(page).first()).toHaveText(TITLE)
 })
 
 test('a pasted link to one of our notes takes its title', async ({ browser }) => {
@@ -154,6 +208,49 @@ test('a pasted link to one of our notes takes its title', async ({ browser }) =>
   await paste(page, target)
   await expect(links(page)).toHaveText('Target')
   await expect(links(page)).toHaveAttribute('href', target)
+  await expect(card(page)).toHaveCount(0)
+})
+
+test('a pasted address gets a card and the page’s name, and Undo brings the address back', async ({ browser }) => {
+  const page = await start(browser, 'Paste')
+  await paste(page, RECIPE)
+  await expect(links(page)).toHaveText(TITLE)
+  await expect(card(page)).toContainText('kimchi.example')
+  // The line reads as the title, so the card says what the page is about.
+  await expect(card(page).locator('a')).toContainText('Salt, wait, rinse.')
+  await expect(card(page)).not.toContainText('Napa')
+  await expect(card(page).locator('img')).toBeVisible()
+  await expect(card(page).locator('a')).toHaveAttribute('href', RECIPE)
+
+  const [line, box] = [(await links(page).boundingBox())!, (await card(page).boundingBox())!]
+  expect(box.y).toBeGreaterThanOrEqual(line.y + line.height - 2)
+
+  await tool(page, 'Undo').click()
+  await expect(links(page)).toHaveText(RECIPE)
+  await expect(card(page).locator('a')).toContainText(TITLE)
+
+  // The box covers none of the card: below it on the first line, above the link anywhere else.
+  const clear = () =>
+    expect
+      .poll(async () => {
+        const [box, below] = [(await open(page).boundingBox())!, (await card(page).boundingBox())!]
+        return box.y >= below.y + below.height || box.y + box.height <= below.y
+      })
+      .toBe(true)
+  await links(page).click()
+  await expect(open(page)).toBeVisible()
+  await clear()
+  await step(page, lineStart)
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Enter')
+  await links(page).click()
+  await clear()
+  await expect.poll(async () => (await open(page).boundingBox())!.y).toBeLessThan((await links(page).boundingBox())!.y)
+
+  await tool(page, 'Remove preview').click()
+  await expect(card(page)).toHaveCount(0)
+  await links(page).click()
+  await tool(page, 'Show preview').click()
+  await expect(card(page)).toHaveCount(1)
 })
 
 test('Copy link copies the address and Edit link opens the form', async ({ browser }) => {
@@ -171,4 +268,151 @@ test('Copy link copies the address and Edit link opens the form', async ({ brows
   await expect(open(page)).toBeHidden()
   await expect(linkText(page)).toHaveValue('docs')
   await expect(address(page)).toHaveValue('https://tiptap.dev')
+})
+
+test('a site that only gives its own name, or nothing, leaves the link as pasted', async ({ browser }) => {
+  const page = await start(browser, 'Bots')
+  await web(page, { 'https://www.amazon.de/dp/1': html('<title>Amazon.de</title>') })
+  const read = page.waitForResponse('**/api/page?**')
+  await paste(page, 'https://www.amazon.de/dp/1')
+  await read
+  await links(page).click()
+  await expect(open(page)).toBeVisible()
+  await tool(page, 'Show preview').click()
+  await expect(page.getByText('No preview.')).toBeVisible()
+  await expect(links(page)).toHaveText('https://www.amazon.de/dp/1')
+  await expect(card(page)).toHaveCount(0)
+})
+
+for (const list of [true, false]) {
+  test(`paste, Enter at once, and typing goes on as the card arrives, in a ${list ? 'task' : 'paragraph'}`, async ({
+    browser,
+  }) => {
+    const page = await start(browser, 'Race')
+    let answer = () => {}
+    await web(page, pages(), new Promise<void>((resolve) => (answer = resolve)))
+    if (list) await tool(page, 'Task list').click()
+    await paste(page, RECIPE)
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('rice')
+    answer()
+    await expect(card(page)).toHaveCount(1)
+    await expect(links(page)).toHaveText(TITLE)
+    await page.keyboard.type(' and nori')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('tofu')
+    const lines = body(page).locator('p').filter({ hasText: /./ })
+    await expect(lines).toHaveText([TITLE, 'rice and nori', 'tofu'])
+    await expect(links(page)).toHaveAttribute('href', RECIPE)
+  })
+}
+
+test('others with the note see the card, and a read-only guest can’t remove it', async ({ browser }) => {
+  const name = `alice-${uid()}`
+  const alice = await signIn(browser, name)
+  await web(alice)
+  await newNote(alice, 'Shared')
+  await alice.keyboard.press('Enter')
+  await paste(alice, RECIPE)
+  await expect(card(alice)).toHaveCount(1)
+
+  const second = await signIn(browser, name)
+  await row(second, 'Shared').click()
+  await expect(card(second)).toContainText('kimchi.example')
+  await expect(card(second).locator('img')).toBeVisible()
+
+  const note = alice.url().split('/n/')[1]
+  await alice.getByRole('button', { name: 'Share', exact: true }).click()
+  await alice.getByRole('button', { name: 'New read link' }).click()
+  await expect.poll(async () => (await (await alice.request.get(`/api/docs/${note}/links`)).json()).links.length).toBe(1)
+  const { links: shared } = await (await alice.request.get(`/api/docs/${note}/links`)).json()
+  const guest = await (await browser.newContext()).newPage()
+  await guest.goto(`/s/${shared[0].token}`)
+  await expect(card(guest)).toContainText('kimchi.example')
+  await expect(tool(guest, 'Remove preview')).toHaveCount(0)
+})
+
+test('folded and hidden lines leave no card behind, and a task’s photo sits above its card', async ({ browser }) => {
+  const page = await start(browser, 'Lists')
+  await tool(page, 'Task list').click()
+  await page.keyboard.insertText('Dinner')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await paste(page, RECIPE)
+  await expect(card(page)).toHaveCount(1)
+
+  const chooser = page.waitForEvent('filechooser')
+  await tool(page, 'Photo').click()
+  if (await page.getByRole('button', { name: 'Choose photo' }).isVisible()) await tool(page, 'Choose photo').click()
+  await (await chooser).setFiles({ name: 'a.png', mimeType: 'image/png', buffer: PNG })
+  const photo = body(page).locator('.task-photo')
+  await expect(photo).toBeVisible()
+  await expect
+    .poll(async () => {
+      const [picture, below] = [(await photo.boundingBox())!, (await card(page).boundingBox())!]
+      return below.y - (picture.y + picture.height)
+    })
+    .toBeGreaterThanOrEqual(0)
+  const text = (await links(page).boundingBox())!
+  expect((await photo.boundingBox())!.y).toBeGreaterThanOrEqual(text.y + text.height - 2)
+
+  const chevron = body(page).locator('li', { hasText: 'Dinner' }).first().locator('.line-fold').first()
+  await chevron.click()
+  await expect(card(page)).toHaveCount(0)
+  await chevron.click()
+  await expect(card(page)).toHaveCount(1)
+
+  await body(page).getByRole('checkbox').nth(1).click()
+  await expect(card(page)).toHaveClass(/opacity-50/)
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
+  await page.keyboard.press('Escape')
+  await expect(card(page)).toHaveCount(0, { timeout: 10_000 })
+})
+
+test('a trashed note still shows its cards, with nothing to remove them', async ({ browser }) => {
+  const page = await start(browser, 'Trashed')
+  await paste(page, RECIPE)
+  await expect(card(page)).toHaveCount(1)
+  const url = page.url()
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'Delete note' }).click()
+  await page.goto(url)
+  await expect(page.getByRole('button', { name: 'Restore' }).first()).toBeVisible()
+  await expect(card(page)).toContainText('kimchi.example')
+  await expect(tool(page, 'Remove preview')).toHaveCount(0)
+  await typeAtEnd(page, 'x')
+  await expect(links(page)).toHaveText(TITLE)
+})
+
+test('leaving a note with cards and coming back draws them again, without an error', async ({ browser }) => {
+  const page = await start(browser, 'Leaving')
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await paste(page, RECIPE)
+  await expect(card(page)).toHaveCount(1)
+  await newNote(page, 'Elsewhere')
+  await expect(card(page)).toHaveCount(0)
+  await row(page, 'Leaving').click()
+  await expect(card(page)).toHaveCount(1)
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'History' }).click()
+  await expect(card(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(card(page)).toHaveCount(1)
+  expect(errors).toEqual([])
+})
+
+test('the box covers no card under a first line that wraps', async ({ browser }) => {
+  const page = await start(browser, 'Wrapped')
+  await page.setViewportSize({ width: 390, height: 844 })
+  const long = 'A very long title about salting, waiting, rinsing and packing a whole winter of napa cabbage'
+  await web(page, { [RECIPE]: html(`<title>${long}</title>`) })
+  await paste(page, RECIPE)
+  await expect(card(page)).toHaveCount(1)
+  await links(page).click({ position: { x: 20, y: 8 } })
+  await expect(open(page)).toBeVisible()
+  await expect
+    .poll(async () => (await open(page).boundingBox())!.y - (await card(page).boundingBox())!.y - (await card(page).boundingBox())!.height)
+    .toBeGreaterThanOrEqual(0)
 })

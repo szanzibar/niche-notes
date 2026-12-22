@@ -1,10 +1,11 @@
 import type { Editor } from '@tiptap/react'
 import { BubbleMenu, type BubbleMenuProps } from '@tiptap/react/menus'
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { ySyncPluginKey } from '@tiptap/y-tiptap'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { enableAlerts } from '../lib/alerts'
 import { ALT, MOD, SHIFT } from '../lib/keys'
-import { notePath, withScheme } from '../lib/links'
+import { notePath, sameAddress, withScheme } from '../lib/links'
 import type { User } from '../lib/types'
 import { settings } from '../sync/tree'
 import { addPhoto } from './add-photo'
@@ -46,8 +47,9 @@ import {
   TrashIcon,
   UndoIcon,
   UnlinkIcon,
+  ViewIcon,
 } from './icons'
-import { linkAt, linkShown } from './links'
+import { addPreview, hasCard, linkAt, linkShown, previewable, previewsOf } from './links'
 import { assign, indentListItem, listPosition, outdentListItem, pickSuggestion, suggestions, toggleList, typedPerson } from './lists'
 import { Popover } from './Popover'
 import { ScrollRow } from './ScrollRow'
@@ -76,8 +78,19 @@ const UNSET = 'peer min-w-0 flex-1 bg-transparent outline-none focus:opacity-100
 // A cross keeps focus where it was, so the field it empties lets go to show its name again.
 const leaveField = () => document.activeElement instanceof HTMLInputElement && document.activeElement.blur()
 // Each change to these sends the menu a transaction, and the bar redraws on every transaction, so they are made once.
-// The box sits under the link, or over it when the keyboard leaves no room below.
+// The box sits under the link, or over it when the keyboard leaves no room below, or its line's card would be covered.
 const LINK_BOX = { placement: 'bottom-start', offset: 6, shift: { padding: 8 } } as const
+// With no room above, as on a note's first line, it goes below the line, whose box ends under the card.
+const LINK_BOX_ABOVE: BubbleMenuProps['options'] = {
+  ...LINK_BOX,
+  placement: 'top-start',
+  offset: ({ placement, elements }) => {
+    const at = getSelection()?.anchorNode
+    const line = (at instanceof Element ? at : at?.parentElement)?.closest('p')
+    if (placement !== 'bottom-start' || !line) return 6
+    return line.getBoundingClientRect().bottom - elements.reference.getBoundingClientRect().bottom + 6
+  },
+}
 const inLink: BubbleMenuProps['shouldShow'] = ({ editor, view }) => view.hasFocus() && editor.isActive('link')
 const typingPerson: BubbleMenuProps['shouldShow'] = ({ view, state }) => view.hasFocus() && Boolean(typedPerson.getState(state)?.at)
 const suggesting: BubbleMenuProps['shouldShow'] = ({ view, state }) =>
@@ -93,6 +106,8 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   const [form, setForm] = useState({ href: '', text: '', was: '' })
   const linkTool = useRef<HTMLButtonElement>(null)
   const [copied, setCopied] = useState(false)
+  // The address whose preview was asked for here, and whether nothing came back.
+  const [asked, setAsked] = useState<{ href: string; none: boolean } | null>(null)
   // Daily is Weekly on all seven days, so the date box remembers which was tapped until it closes.
   const [weekly, setWeekly] = useState(false)
   useEffect(() => setWeekly(false), [row])
@@ -133,10 +148,26 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   const marked = editor?.getAttributes('link').href as string | undefined
   // The address it is about to get, so a tap before the cursor leaves the link already opens that one.
   const link = editor && marked ? (linkShown(editor.state) ?? marked) : marked
+  const carded = Boolean(editor && marked && hasCard(editor.state))
+  useEffect(() => setAsked(null), [link])
+  const none = asked?.href === link && asked?.none
+  const offerPreview =
+    editor != null &&
+    link != null &&
+    editor.isEditable &&
+    previewable(link) &&
+    // Only a paragraph outside tables shows a card.
+    editor.state.selection.$from.parent.type.name === 'paragraph' &&
+    !editor.isActive('table') &&
+    !previewsOf(ySyncPluginKey.getState(editor.state)!.doc).has(link)
   // The box places itself before its address is drawn in it, so it measures again once it is.
-  useLayoutEffect(() => {
-    if (link) editor!.view.dispatch(editor!.state.tr.setMeta('linkBox', 'updatePosition'))
-  }, [editor, link])
+  useEffect(() => {
+    if (!link) return
+    // BubbleMenu drops the first change to its `options` prop, so they go to its plugin from here.
+    const options = carded ? LINK_BOX_ABOVE : LINK_BOX
+    editor!.view.dispatch(editor!.state.tr.setMeta('linkBox', { type: 'updateOptions', options: { options } }))
+    editor!.view.dispatch(editor!.state.tr.setMeta('linkBox', 'updatePosition'))
+  }, [editor, link, carded, offerPreview, none])
   if (!editor) return null
   // The link the cursor or selection is in, which the form edits.
   const { selection } = editor.state
@@ -226,6 +257,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
     chain()
       .insertContent({ type: 'text', text: name, marks: [{ type: 'link', attrs: { href: url } }] })
       .run()
+    if (sameAddress(name, url) && !editor.isActive('table') && previewable(url)) void addPreview(editor, url)
   }
 
   return (
@@ -273,6 +305,19 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
           >
             <EditIcon className={ICON} />
           </Tool>
+          {offerPreview && (
+            <Tool
+              label="Show preview"
+              disabled={asked?.href === link && !asked?.none}
+              onClick={async () => {
+                setAsked({ href: link, none: false })
+                if (!(await addPreview(editor, link))) setAsked({ href: link, none: true })
+              }}
+            >
+              <ViewIcon className={ICON} />
+            </Tool>
+          )}
+          {none && <span className="shrink-0 px-2 text-sm font-bold">No preview.</span>}
         </div>
       </BubbleMenu>
       <BubbleMenu editor={editor} pluginKey="personBox" shouldShow={typingPerson} options={LINK_BOX} className="z-10 w-max">

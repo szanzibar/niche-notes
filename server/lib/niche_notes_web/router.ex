@@ -45,6 +45,7 @@ defmodule NicheNotesWeb.Router do
     get "/docs/:doc_id/links", LinkController, :index
     post "/docs/:doc_id/links", LinkController, :create
     delete "/docs/:doc_id/links/:token", LinkController, :delete
+    get "/page", PageController, :show
     get "/push_key", PushController, :key
     put "/push_subscriptions", PushController, :subscribe
     get "/google_calendar", GoogleCalendarController, :show

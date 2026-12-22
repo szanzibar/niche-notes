@@ -701,3 +701,6 @@ html[data-look="organic"] input[type="checkbox"]:checked::before {
 @layer base {
   html[data-look="organic"] * { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--note) 55%, var(--paper)) transparent; }
 }
+
+/* A link card's picture stays inside its pen line. */
+html[data-look="organic"] .link-card img { margin: 5px; height: calc(100% - 10px); border-radius: 8px; }

@@ -176,6 +176,19 @@ html:not([data-look]) input[type="checkbox"]:checked::before { content: ""; disp
   .editor-body ul[data-type="taskList"] > li > .task-photo { left: calc(var(--box-size, 1.15rem) + 0.6rem); bottom: 0.35rem; max-width: calc(100% - var(--box-size, 1.15rem) - 0.6rem); }
 }
 .editor-body li[data-checked="true"] > .task-photo > .photo { opacity: 0.5; }
+/* A link's card sits under its line, outside the text, in room its paragraph makes for it. Where CSS can't anchor,
+   and on paper, there is neither. */
+.link-card { display: none; }
+@media screen {
+  @supports (anchor-name: --a) {
+    :root { --card-h: 4.75rem; }
+    .editor-body p[data-card] { anchor-name: var(--card-anchor); padding-bottom: calc(var(--card-h) + 0.5rem); }
+    .link-card { display: flex; position: absolute; left: anchor(left); top: calc(anchor(bottom) - var(--card-h) - 0.25rem); width: min(26rem, anchor-size(width)); height: var(--card-h); }
+    /* A task's photo comes first, with the card under it. */
+    .editor-body ul[data-type="taskList"] > li:has(> .task-photo) > div > p:first-of-type[data-card] { anchor-name: var(--photo-anchor), var(--card-anchor); padding-bottom: calc(var(--photo-h, 0px) + var(--card-h) + 1rem); }
+    .editor-body ul[data-type="taskList"] > li:has(> div > p:first-of-type[data-card]) > .task-photo { top: calc(anchor(bottom) - var(--photo-h, 0px) - var(--card-h) - 0.7rem); }
+  }
+}
 .editor-body .photo-resize { position: absolute; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; background: var(--handle-bg, var(--surface)); color: var(--ink); border: var(--handle-border, 2px solid var(--border)); border-radius: var(--handle-radius, 0); box-shadow: var(--handle-shadow, none); cursor: nwse-resize; touch-action: none; user-select: none; opacity: 0; }
 .editor-body .photo-resize svg { width: 1rem; height: 1rem; }
 @media (hover: hover) {

@@ -34,6 +34,12 @@ export const api = {
   createLink: (docId: string, token: string, readOnly: boolean) =>
     request<void>(`/docs/${docId}/links`, { method: 'POST', body: JSON.stringify({ token, read_only: readOnly }) }),
   deleteLink: (docId: string, token: string) => request<void>(`/docs/${docId}/links/${token}`, { method: 'DELETE' }),
+  // Another site's page or picture, which only the server can read for us.
+  page: async (url: string) => {
+    const res = await fetch(`/api/page?url=${encodeURIComponent(new URL(url).href)}`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return { bytes: await res.arrayBuffer(), type: res.headers.get('x-page-type')!, url: res.headers.get('x-page-url')! }
+  },
   pushKey: () => request<{ key: string }>('/push_key'),
   subscribe: (subscription: PushSubscriptionJSON, timeZone: string) =>
     request<void>('/push_subscriptions', {

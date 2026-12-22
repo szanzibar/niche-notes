@@ -9,9 +9,9 @@ import { type Photo, photosIn, photosOf } from './photos'
 // it was taken.
 const LONGEST_SIDE = 1600
 
-async function shrink(file: Blob): Promise<Photo> {
+export async function shrink(file: Blob, longest = LONGEST_SIDE): Promise<Photo> {
   const picture = await createImageBitmap(file)
-  const scale = Math.min(1, LONGEST_SIDE / Math.max(picture.width, picture.height))
+  const scale = Math.min(1, longest / Math.max(picture.width, picture.height))
   const canvas = document.createElement('canvas')
   const width = (canvas.width = Math.round(picture.width * scale))
   const height = (canvas.height = Math.round(picture.height * scale))

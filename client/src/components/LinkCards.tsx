@@ -1,0 +1,67 @@
+import { type Editor, useEditorState } from '@tiptap/react'
+import { ySyncPluginKey } from '@tiptap/y-tiptap'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { sameAddress } from '../lib/links'
+import { IconButton } from './Button'
+import { CloseIcon } from './icons'
+import { linkCards, previewsOf } from './links'
+import { photoUrl } from './photos'
+
+// Each card sits in the note's scroller, on the room its line makes for it.
+export function LinkCards({ editor, locked }: { editor: Editor | null; locked: boolean }) {
+  const cards = useEditorState({
+    editor,
+    selector: ({ editor }) => (editor && !editor.isDestroyed ? linkCards(editor.view) : []),
+  })
+  // A box of our own in the note's scroller, since TipTap moves all the scroller holds when the text leaves the page.
+  const [box] = useState(() => document.createElement('div'))
+  useEffect(() => {
+    const body = editor && !editor.isDestroyed ? editor.view.dom.closest('[data-body]') : null
+    if (body && box.parentElement !== body) body.append(box)
+  })
+  useEffect(() => () => box.remove(), [box])
+  if (!editor || !cards) return null
+  return createPortal(
+    cards.map(({ anchor, href, text, preview, faded }) => {
+      const { title, about, site, image } = preview
+      // A line that already reads as the title shows what the page is about instead.
+      const second = about && (text === title || sameAddress(text, title)) ? about : null
+      return (
+        <div
+          key={anchor}
+          data-box
+          data-link-card
+          className={`link-card border-2 border-border bg-surface ${faded ? 'opacity-50' : ''}`}
+          style={{ positionAnchor: anchor } as React.CSSProperties}
+        >
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            // The cursor and the keyboard stay where they are.
+            onMouseDown={(e) => e.preventDefault()}
+            className="flex min-w-0 flex-1 text-ink"
+          >
+            {image && <img src={photoUrl(image)} alt="" className="aspect-square h-full shrink-0 object-cover" />}
+            <span className="flex min-w-0 flex-1 flex-col justify-center px-2 leading-snug">
+              <span className={`line-clamp-2 break-words ${second ? '' : 'font-bold'}`}>{second ?? title}</span>
+              <span className="truncate text-sm text-ink-muted">{site}</span>
+            </span>
+          </a>
+          {!locked && (
+            <IconButton
+              label="Remove preview"
+              className="self-center"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => previewsOf(ySyncPluginKey.getState(editor.state)!.doc).delete(href)}
+            >
+              <CloseIcon />
+            </IconButton>
+          )}
+        </div>
+      )
+    }),
+    box,
+  )
+}
