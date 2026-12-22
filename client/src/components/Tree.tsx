@@ -719,11 +719,13 @@ export function Tree({ open }: { open?: string }) {
           {dragging && (
             <div
               data-ghost
-              className="truncate border-2 border-border bg-surface px-3 py-2 font-medium"
+              className="inline-flex max-w-[75%] items-center gap-2 border-2 border-border bg-surface px-3 py-2 font-medium"
               style={{ '--note': noteTheme(dragging).color, '--note-text': noteTheme(dragging).text } as React.CSSProperties}
             >
               {look === 'retro' && <NoteBitmap id={dragging} />}
-              {moving(dragging).length > 1 ? `${moving(dragging).length} notes` : titleOf(dragging)}
+              <span className="truncate">
+                {moving(dragging).length > 1 ? `${moving(dragging).length} notes` : titleOf(dragging)}
+              </span>
             </div>
           )}
         </DragOverlay>,

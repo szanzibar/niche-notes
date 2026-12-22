@@ -545,9 +545,10 @@ const held = new PluginKey<number | null>('heldLine')
 // spot; a pointer's is the browser's, which takes a picture of the box.
 function showGhost(e: DragEvent, row: DOMRect, text: string) {
   const ghost = document.createElement('div')
-  ghost.className = 'line-ghost pointer-events-none fixed z-50 truncate border-2 border-border bg-surface px-3 py-2 font-medium'
+  ghost.dataset.ghost = ''
+  ghost.className = 'line-ghost pointer-events-none fixed z-50 min-w-16 truncate border-2 border-border bg-surface px-3 py-1 font-medium'
   ghost.textContent = text
-  ghost.style.width = `${row.width}px`
+  ghost.style.maxWidth = `${Math.round(row.width * 0.72)}px`
   document.body.append(ghost)
   const x = e.clientX - row.left
   const y = e.clientY - row.top
