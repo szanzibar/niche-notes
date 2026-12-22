@@ -17,7 +17,7 @@ export const contentExtensions = [
   StarterKit.configure({
     undoRedo: false,
     dropcursor: { color: 'var(--accent-ink)', width: 3 },
-    link: { openOnClick: false },
+    link: { openOnClick: false, defaultProtocol: 'https' },
     orderedList: false,
     document: false,
   }),

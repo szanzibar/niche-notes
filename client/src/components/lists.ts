@@ -746,8 +746,13 @@ function typedOn(tr: Transaction, $from: ResolvedPos) {
 // The dates typed into `$pos`'s line, when it is a checkbox line's own text.
 function typedIn($pos: ResolvedPos): TypedWords[] {
   if ($pos.depth < 2 || $pos.node(-1).type.name !== 'taskItem' || $pos.index(-1) !== 0) return []
-  // Each thing that isn't text counts as one letter, so the words sit where the note has them.
-  const text = $pos.parent.textBetween(0, $pos.parent.content.size, undefined, '\ufffc')
+  // Each thing that isn't text counts as one letter, so the words sit where the note has them, and so does each
+  // letter of a link, since a page's title or an address is never a date.
+  let text = ''
+  $pos.parent.forEach((node) => {
+    const words = node.isText && !node.marks.some((mark) => mark.type.name === 'link')
+    text += words ? node.text : '\ufffc'.repeat(node.nodeSize)
+  })
   return typedDates(text).map((typed) => ({
     ...typed,
     from: $pos.start() + typed.from,

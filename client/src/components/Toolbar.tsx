@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { enableAlerts } from '../lib/alerts'
 import { ALT, MOD, SHIFT } from '../lib/keys'
-import { notePath } from '../lib/links'
+import { notePath, withScheme } from '../lib/links'
 import type { User } from '../lib/types'
 import { settings } from '../sync/tree'
 import { addPhoto } from './add-photo'
@@ -20,12 +20,14 @@ import {
   CheckIcon,
   CloseIcon,
   CodeBlockIcon,
+  CopyIcon,
   ChecklistIcon,
   CodeIcon,
   DeleteColumnIcon,
   DeleteRowIcon,
   DeleteTableIcon,
   DividerIcon,
+  EditIcon,
   HeadingIcon,
   HighlightIcon,
   IndentIcon,
@@ -45,6 +47,7 @@ import {
   UndoIcon,
   UnlinkIcon,
 } from './icons'
+import { linkAt, linkShown } from './links'
 import { assign, indentListItem, listPosition, outdentListItem, pickSuggestion, suggestions, toggleList, typedPerson } from './lists'
 import { Popover } from './Popover'
 import { ScrollRow } from './ScrollRow'
@@ -86,7 +89,10 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   // One box opens above the bar at a time: text styles, the address of a link, a checkbox line's date or its person, or
   // where a photo comes from.
   const [row, setRow] = useState<'styles' | 'link' | 'due' | 'person' | 'photo' | 'photo-refused' | null>(null)
-  const [href, setHref] = useState('')
+  // The link form's fields, and the text it opened with.
+  const [form, setForm] = useState({ href: '', text: '', was: '' })
+  const linkTool = useRef<HTMLButtonElement>(null)
+  const [copied, setCopied] = useState(false)
   // Daily is Weekly on all seven days, so the date box remembers which was tapped until it closes.
   const [weekly, setWeekly] = useState(false)
   useEffect(() => setWeekly(false), [row])
@@ -124,12 +130,17 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   useEffect(() => {
     if (inTable) tableTools.current?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
   }, [inTable])
-  const link = editor?.getAttributes('link').href as string | undefined
+  const marked = editor?.getAttributes('link').href as string | undefined
+  // The address it is about to get, so a tap before the cursor leaves the link already opens that one.
+  const link = editor && marked ? (linkShown(editor.state) ?? marked) : marked
   // The box places itself before its address is drawn in it, so it measures again once it is.
   useLayoutEffect(() => {
     if (link) editor!.view.dispatch(editor!.state.tr.setMeta('linkBox', 'updatePosition'))
   }, [editor, link])
   if (!editor) return null
+  // The link the cursor or selection is in, which the form edits.
+  const { selection } = editor.state
+  const linked = editor.isActive('link') ? linkAt(selection.$from, selection.to) : null
 
   const { item, list, depth } = listPosition(editor)
   const chain = () => editor.chain().focus()
@@ -145,7 +156,8 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   }
   const openLink = (open: boolean) => {
     if (!open) return close()
-    setHref(link ?? '')
+    const text = linked?.text ?? ''
+    setForm({ href: link ?? '', text, was: text })
     setRow('link')
   }
   // Dates belong to checkbox lines. Each change applies at once and the box stays open, so a time or a repeat
@@ -194,41 +206,74 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
 
   const applyLink = () => {
     close()
-    const typed = href.trim()
+    const typed = form.href.trim()
     if (!typed) return
-    // A bare address like example.com would otherwise link to a page on this site.
-    const url = /^[a-z][a-z\d+.-]*:/i.test(typed) ? typed : `https://${typed}`
-    if (!editor.state.selection.empty || editor.isActive('link')) {
-      return chain().extendMarkRange('link').setLink({ href: url }).run()
+    const url = withScheme(typed)
+    if (!linked && !selection.empty) return chain().extendMarkRange('link').setLink({ href: url }).run()
+    const name = form.text.trim() || typed
+    const link = editor.schema.marks.link.create({ ...linked?.attrs, href: url })
+    if (linked) {
+      return chain()
+        .command(({ tr }) => {
+          // A text nobody edited keeps every mark it has.
+          if (form.text === form.was) tr.addMark(linked.from, linked.to, link)
+          else tr.replaceWith(linked.from, linked.to, editor.schema.text(name, link.addToSet(linked.marks)))
+          tr.setMeta('preventAutolink', true)
+          return true
+        })
+        .run()
     }
     chain()
-      .insertContent({ type: 'text', text: typed, marks: [{ type: 'link', attrs: { href: url } }] })
+      .insertContent({ type: 'text', text: name, marks: [{ type: 'link', attrs: { href: url } }] })
       .run()
   }
 
   return (
     <div data-toolbar className="shrink-0 border-t-2 border-border bg-surface">
       <BubbleMenu editor={editor} pluginKey="linkBox" shouldShow={inLink} options={LINK_BOX} className="z-10 w-max">
-        <a
-          href={link}
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Open link"
-          // The box shows only while the editor has focus.
-          onMouseDown={(e) => e.preventDefault()}
-          // A link to one of our notes opens it in place, over the list like any note.
-          onClick={(e) => {
-            const note = notePath(link!)
-            if (!note) return
-            e.preventDefault()
-            navigate(note, { replace: true })
-          }}
-          data-box
-          className="flex h-9 max-w-[min(24rem,calc(100vw-2rem))] items-center gap-2 border-2 border-border bg-surface px-2 font-bold"
-        >
-          <OpenLinkIcon className={`${ICON} shrink-0`} />
-          <span className="truncate">{link?.replace(/^https?:\/\//, '')}</span>
-        </a>
+        <div data-box className="flex max-w-[min(28rem,calc(100vw-1rem))] items-center border-2 border-border bg-surface">
+          <a
+            href={link}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open link"
+            // The box shows only while the editor has focus.
+            onMouseDown={(e) => e.preventDefault()}
+            // A link to one of our notes opens it in place, over the list like any note.
+            onClick={(e) => {
+              const note = notePath(link!)
+              if (!note) return
+              e.preventDefault()
+              navigate(note, { replace: true })
+            }}
+            className="flex h-9 min-w-0 items-center gap-2 px-2 font-bold"
+          >
+            <OpenLinkIcon className={`${ICON} shrink-0`} />
+            <span className="truncate">{link?.replace(/^https?:\/\//, '')}</span>
+          </a>
+          <Tool
+            label="Copy link"
+            onClick={() =>
+              void navigator.clipboard.writeText(link!).then(() => {
+                setCopied(true)
+                setTimeout(() => setCopied(false), 1500)
+              })
+            }
+          >
+            {copied ? <CheckIcon className={ICON} /> : <CopyIcon className={ICON} />}
+          </Tool>
+          <Tool
+            label="Edit link"
+            onClick={() => {
+              // A press in the box keeps it up through the blur the form brings.
+              editor.view.dispatch(editor.state.tr.setMeta('linkBox', 'hide'))
+              linkTool.current?.scrollIntoView({ inline: 'center', block: 'nearest' })
+              openLink(true)
+            }}
+          >
+            <EditIcon className={ICON} />
+          </Tool>
+        </div>
       </BubbleMenu>
       <BubbleMenu editor={editor} pluginKey="personBox" shouldShow={typingPerson} options={LINK_BOX} className="z-10 w-max">
         <div data-box className="flex flex-col border-2 border-border bg-surface p-1 [&>button]:justify-start">
@@ -684,7 +729,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
               onOpenChange={openLink}
               className="w-[min(calc(100vw-1rem),28rem)]"
               trigger={
-                <Tool label="Link" active={row === 'link' || editor.isActive('link')}>
+                <Tool ref={linkTool} label="Link" active={row === 'link' || editor.isActive('link')}>
                   <LinkIcon className={ICON} />
                 </Tool>
               }
@@ -696,17 +741,32 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                   applyLink()
                 }}
               >
-                <input
-                  aria-label="Link address"
-                  inputMode="url"
-                  placeholder="Paste or type a link"
-                  autoFocus
-                  value={href}
-                  onChange={(e) => setHref(e.target.value)}
-                  data-field
-                  className="h-9 min-w-0 flex-1 border-2 border-border bg-bg px-2 outline-none focus:border-accent-ink"
-                />
-                <Tool label="Apply link" onClick={applyLink}>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  {(linked || selection.empty) && (
+                    <label data-field className={`${FIELD} flex focus-within:border-accent-ink`}>
+                      <input
+                        aria-label="Link text"
+                        placeholder="Link text"
+                        value={form.text}
+                        onChange={(e) => setForm({ ...form, text: e.target.value })}
+                        className="min-w-0 flex-1 bg-transparent outline-none"
+                      />
+                    </label>
+                  )}
+                  <label data-field className={`${FIELD} flex focus-within:border-accent-ink`}>
+                    <input
+                      aria-label="Link address"
+                      inputMode="url"
+                      placeholder="Paste or type a link"
+                      autoFocus
+                      value={form.href}
+                      onChange={(e) => setForm({ ...form, href: e.target.value })}
+                      className="min-w-0 flex-1 bg-transparent outline-none"
+                    />
+                  </label>
+                </div>
+                {/* A form with two fields takes Enter only when it has a submit button. */}
+                <Tool label="Apply link" type="submit">
                   <CheckIcon className={ICON} />
                 </Tool>
                 {editor.isActive('link') && (

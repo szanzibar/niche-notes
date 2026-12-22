@@ -56,6 +56,7 @@ import {
 import { contentExtensions, markdownPaste } from './content'
 import { find, FindInNote } from './find'
 import { History } from './History'
+import { Links } from './links'
 import { OfflineIcon } from './OfflineIcon'
 import { PhotoViewer } from './PhotoViewer'
 import { NoteBitmap, TitleStripes } from './pixels'
@@ -232,6 +233,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         HideChecked(hidingChecked),
         Assignees(() => people(id)),
         Suggestions,
+        Links,
         FindInNote(hidingChecked),
         // After FindInNote, which reads its folds, since TipTap applies the later of two extensions first.
         FoldLines(id),
