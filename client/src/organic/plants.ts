@@ -182,7 +182,7 @@ const star = (x: number, y: number, s: number, centerC: string) => {
 }
 
 const pumpkinFruit = (x: number, y: number, s: number, c: string, note: string) =>
-  `<g transform="translate(${fx1(x)} ${fx1(y)}) scale(${f2(s)})"><ellipse cx="-2.6" cy="0" rx="3.4" ry="3.9" fill="${c}" stroke="${INK}" stroke-width=".7"/><ellipse cx="2.6" cy="0" rx="3.4" ry="3.9" fill="${c}" stroke="${INK}" stroke-width=".7"/><ellipse cx="0" cy="0" rx="3.2" ry="4.1" fill="${c}" stroke="${INK}" stroke-width=".7"/><g fill="${mixHex(note, 0.58, c)}"><ellipse cx="0" cy=".2" rx="1.7" ry="2.8"/><ellipse cx="-4.1" cy="0" rx=".9" ry="2.1"/><ellipse cx="4.1" cy="0" rx=".9" ry="2.1"/></g><path d="M0 -4C0.2 -5.6 1.4 -6.4 2.4 -6.2" fill="none" stroke="#6b5a2a" stroke-width="1.4" stroke-linecap="round"/></g>`
+  `<g transform="translate(${fx1(x)} ${fx1(y)}) scale(${f2(s)})"><ellipse cx="-2.6" cy="0" rx="3.4" ry="3.9" fill="${c}" stroke="${INK}" stroke-width=".7"/><ellipse cx="2.6" cy="0" rx="3.4" ry="3.9" fill="${c}" stroke="${INK}" stroke-width=".7"/><ellipse cx="0" cy="0" rx="3.2" ry="4.1" fill="${c}" stroke="${INK}" stroke-width=".7"/><path d="M-1.5 -1.9Q-2 -.4 -1.6 1" fill="none" stroke="${mixHex(note, 0.4, '#ffffff')}" stroke-width=".9" stroke-linecap="round"/><path d="M0 -4C0.2 -5.6 1.4 -6.4 2.4 -6.2" fill="none" stroke="#6b5a2a" stroke-width="1.4" stroke-linecap="round"/></g>`
 
 // A shoot leaf's green, turned to one of `aut` at its own step.
 const turning = (r: Rng, step: number, aut: string[]) => {
