@@ -239,12 +239,13 @@ test('on a touch screen a finger moves a line by its hidden grip, down one or un
   await checklist(page, 'A', 'B', 'C')
   await expect(grip(page, 'A')).toHaveCSS('opacity', '0')
 
-  // The line rides as a box with its text, a row above the finger.
+  // The line rides as a box with its text at the drop spot, like a note dragged in the tree.
   const ghost = page.locator('.line-ghost')
   await touchDrag(page, 'A', 'B', 0.85, async (finger) => {
     await expect(ghost).toHaveText('A')
     const box = (await ghost.boundingBox())!
-    expect(box.y + box.height).toBeLessThan(finger)
+    expect(box.y).toBeLessThan(finger)
+    expect(box.y + box.height).toBeGreaterThan(finger)
   })
   await expect(ghost).toBeHidden()
   await expect.poll(() => shape(page)).toEqual(['B', 'A', 'C'])
@@ -291,7 +292,8 @@ test('on a touch screen holding a chevron drags its list line or heading without
   await holdDrag(groceriesFold, hardware.y + hardware.height * 0.85, async (finger) => {
     await expect(ghost).toHaveText('Groceries')
     const box = (await ghost.boundingBox())!
-    expect(box.y + box.height).toBeLessThan(finger)
+    expect(box.y).toBeLessThan(finger)
+    expect(box.y + box.height).toBeGreaterThan(finger)
   })
   await expect(ghost).toBeHidden()
   await expect.poll(() => shape(page)).toEqual(['Hardware', 'Groceries', '  Milk'])
@@ -309,7 +311,8 @@ test('on a touch screen holding a chevron drags its list line or heading without
   await holdDrag((await fruitFold.boundingBox())!, kale.y + kale.height + 4, async (finger) => {
     await expect(ghost).toHaveText('Fruit')
     const box = (await ghost.boundingBox())!
-    expect(box.y + box.height).toBeLessThan(finger)
+    expect(box.y).toBeLessThan(finger)
+    expect(box.y + box.height).toBeGreaterThan(finger)
   })
   await expect(ghost).toBeHidden()
   const blocks = body(page).locator('> :is(h1, p):not(:has(br.ProseMirror-trailingBreak:only-child))')

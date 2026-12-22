@@ -541,8 +541,8 @@ function dropLine(view: EditorView, from: number, { pos, zone }: Pick<Drop, 'pos
 
 const held = new PluginKey<number | null>('heldLine')
 
-// The same floating box as a note dragged in the tree. A finger's drag is ours, so the box follows it a row above
-// the finger, keeping the landing place in sight. A pointer's is the browser's, which takes a picture of the box.
+// The same floating box as a note dragged in the tree. A finger's drag is ours, so the box follows it at the drop
+// spot; a pointer's is the browser's, which takes a picture of the box.
 function showGhost(e: DragEvent, row: DOMRect, text: string) {
   const ghost = document.createElement('div')
   ghost.className = 'line-ghost pointer-events-none fixed z-50 truncate border-2 border-border bg-surface px-3 py-2 font-medium'
@@ -550,7 +550,7 @@ function showGhost(e: DragEvent, row: DOMRect, text: string) {
   ghost.style.width = `${row.width}px`
   document.body.append(ghost)
   const x = e.clientX - row.left
-  const y = e.clientY - row.top + (e.isTrusted ? 0 : 48)
+  const y = e.clientY - row.top
   const follow = (move: DragEvent) => {
     ghost.style.left = `${move.clientX - x}px`
     ghost.style.top = `${move.clientY - y}px`
