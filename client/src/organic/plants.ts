@@ -181,8 +181,8 @@ const star = (x: number, y: number, s: number, centerC: string) => {
   return `<g transform="translate(${fx1(x)} ${fx1(y)}) scale(${f2(s)})"><path d="M${pts.join('L')}Z" fill="#ffb627" stroke="${INK}" stroke-width=".8" stroke-linejoin="round"/><circle r="1.5" fill="${centerC}" stroke="${INK}" stroke-width=".4"/></g>`
 }
 
-const pumpkinFruit = (x: number, y: number, s: number, c: string) =>
-  `<g transform="translate(${fx1(x)} ${fx1(y)}) scale(${f2(s)})"><ellipse cx="-2.6" cy="0" rx="3.4" ry="3.9" fill="${c}" stroke="${INK}" stroke-width=".7"/><ellipse cx="2.6" cy="0" rx="3.4" ry="3.9" fill="${c}" stroke="${INK}" stroke-width=".7"/><ellipse cx="0" cy="0" rx="3.2" ry="4.1" fill="${c}" stroke="${INK}" stroke-width=".7"/><path d="M0 -4C0.2 -5.6 1.4 -6.4 2.4 -6.2" fill="none" stroke="#6b5a2a" stroke-width="1.4" stroke-linecap="round"/></g>`
+const pumpkinFruit = (x: number, y: number, s: number, c: string, note: string) =>
+  `<g transform="translate(${fx1(x)} ${fx1(y)}) scale(${f2(s)})"><ellipse cx="-2.6" cy="0" rx="3.4" ry="3.9" fill="${c}" stroke="${INK}" stroke-width=".7"/><ellipse cx="2.6" cy="0" rx="3.4" ry="3.9" fill="${c}" stroke="${INK}" stroke-width=".7"/><ellipse cx="0" cy="0" rx="3.2" ry="4.1" fill="${c}" stroke="${INK}" stroke-width=".7"/><g fill="${mixHex(note, 0.58, c)}"><ellipse cx="0" cy=".2" rx="1.7" ry="2.8"/><ellipse cx="-4.1" cy="0" rx=".9" ry="2.1"/><ellipse cx="4.1" cy="0" rx=".9" ry="2.1"/></g><path d="M0 -4C0.2 -5.6 1.4 -6.4 2.4 -6.2" fill="none" stroke="#6b5a2a" stroke-width="1.4" stroke-linecap="round"/></g>`
 
 // A shoot leaf's green, turned to one of `aut` at its own step.
 const turning = (r: Rng, step: number, aut: string[]) => {
@@ -756,7 +756,7 @@ function pumpkin(L: number, step: number, seed: string, pal: Pal, blooms: Point[
       const fy = y - 6 - rFy * 3
       if (step >= setAt) {
         const ps = 1.35 * (0.55 + 0.5 * size(x + 70) + rPsc * 0.15) * ((0.55 + 0.1 * rYsc) * clamp01((step - setAt) / 9) + (0.35 - 0.1 * rYsc) * clamp01((step - ripeAt + 6) / 6))
-        front += pumpkinFruit(x + 5, yt(x + 5) - 4.1 * ps + 0.6, ps, step < ripeAt ? '#7fae4a' : '#f08a2c')
+        front += pumpkinFruit(x + 5, yt(x + 5) - 4.1 * ps + 0.6, ps, step < ripeAt ? '#7fae4a' : '#f08a2c', pal.note)
       }
       if (step < ripeAt && step >= at) blooms.push({ x: x + 5, y: fy })
       if (step < ripeAt)
