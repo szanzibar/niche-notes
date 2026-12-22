@@ -9,7 +9,9 @@ defmodule NicheNotes.WebPage do
   @max_bytes 10_000_000
   @redirects 5
   @timeout 8_000
-  @user_agent "Mozilla/5.0 (compatible; NicheNotes/1.0; link preview)"
+  # The name iMessage reads pages under, since shops like Galaxus and Amazon refuse one they don't know.
+  @user_agent "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) " <>
+                "Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0"
 
   @doc "The page or picture at `url` as `{:ok, %{body, type, url}}`, after redirects, or `:error`."
   def fetch(url, redirects \\ @redirects) do
@@ -63,7 +65,7 @@ defmodule NicheNotes.WebPage do
   defp get(uri) do
     options = [
       url: uri,
-      headers: [user_agent: @user_agent],
+      headers: [user_agent: user_agent(uri.host)],
       redirect: false,
       retry: false,
       decode_body: false,
@@ -73,6 +75,13 @@ defmodule NicheNotes.WebPage do
     ]
 
     Req.get(options ++ Application.get_env(:niche_notes, :web_page_req, []))
+  end
+
+  # YouTube gives iMessage the channel's name as the title of a video.
+  defp user_agent(host) do
+    if String.ends_with?(host, "youtube.com"),
+      do: "Mozilla/5.0 (compatible; NicheNotes/1.0; link preview)",
+      else: @user_agent
   end
 
   # A page's title and picture are named in its head, so reading stops there.

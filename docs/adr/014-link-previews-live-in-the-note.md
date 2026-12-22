@@ -10,7 +10,8 @@ The server fetches the page, since a browser can't read another site. It reaches
 
 Known and accepted:
 
-- A site that refuses us, like Amazon's product pages, gets no card. We don't pose as another crawler.
+- We read pages under the name iMessage uses, which claims to be Facebook's and Twitter's crawlers, because Galaxus, Amazon and Reddit refuse a name they don't know.
+- A site that refuses that name too, like Etsy, gets no card.
 - A line shows one card.
 - ✕ removes the preview of that address from the whole note, and two copies of a link share one.
 - A host could change its address between the server's check and its request.

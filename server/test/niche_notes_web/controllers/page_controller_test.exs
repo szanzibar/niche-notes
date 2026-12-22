@@ -33,7 +33,7 @@ defmodule NicheNotesWeb.PageControllerTest do
 
       conn ->
         assert [agent] = Plug.Conn.get_req_header(conn, "user-agent")
-        assert agent =~ "NicheNotes"
+        assert agent =~ "facebookexternalhit/1.1 Facebot Twitterbot/1.0"
         html(conn, ["<head><title>Kimchi</title></he", "ad><body>the rest", "more"])
     end)
 
