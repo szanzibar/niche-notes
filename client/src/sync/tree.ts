@@ -11,6 +11,8 @@ export interface Node {
   color?: string
   // When we put someone else's note in our trash. Their note is untouched.
   leftAt?: number
+  // When one of our devices first saw our own note in the trash with this `deletedAt`.
+  binned?: { deletedAt: number; seen: number }
 }
 
 const TRASH_DAYS = 30
@@ -305,11 +307,15 @@ export async function purgeNote(id: string) {
   }
 }
 
+// The days count by our own tree, which nobody else can write, since anyone who can edit a note can put it in the
+// trash with an old date.
 export async function purgeExpired() {
   const cutoff = Date.now() - TRASH_DAYS * 24 * 60 * 60 * 1000
   for (const id of trashed()) {
-    // A note's cached meta can say deleted before its date arrives, which is no proof it is old.
-    const at = trashedAt(id)
-    if (at && at < cutoff) await purgeNote(id).catch(() => {})
+    const node = nodes().get(id)!
+    const deletedAt = trashedAt(id)
+    const since = node.leftAt ?? (node.binned?.deletedAt === deletedAt ? node.binned.seen : null)
+    if (since == null) nodes().set(id, { ...node, binned: { deletedAt, seen: Date.now() } })
+    else if (since < cutoff) await purgeNote(id).catch(() => {})
   }
 }

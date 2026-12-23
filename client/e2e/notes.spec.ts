@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import type { Editor } from '@tiptap/react'
 import { lineEnd, localRows, newNote, row, rowTitles, settle, signIn, test, uid } from './helpers'
 
 test('a new note starts in the title, Enter moves to the body, and it survives a reload', async ({ browser }) => {
@@ -407,4 +408,35 @@ test('under Retro, an open trashed note’s Restore button keeps its padding and
   const restore = page.locator('main').getByRole('button', { name: 'Restore' })
   expect(await restore.evaluate((el) => getComputedStyle(el).paddingLeft)).not.toBe('0px')
   expect((await restore.boundingBox())!.height).toBeLessThanOrEqual(32)
+})
+
+test('an old date on a note in the trash deletes nothing, and thirty days there do', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Keep')
+  await newNote(page, 'Trip', 'passports')
+  // As anyone who can edit the note can, past the app.
+  await page.locator('.editor-body').evaluate((el) => {
+    const { extensions } = (el as HTMLElement & { editor: Editor }).editor.extensionManager
+    const meta = extensions.find((e) => e.name === 'collaboration')!.options.document.getMap('meta')
+    meta.set('deletedAt', Date.now() - 400 * 86_400_000)
+    meta.set('deleted', true)
+  })
+  const trash = page.getByRole('button', { name: 'Trash (1)' })
+  await expect(trash).toBeVisible()
+  const deleted: string[] = []
+  page.on('request', (request) => request.method() === 'DELETE' && deleted.push(request.url()))
+  // The first launch notes the day, and the next ones count from it.
+  for (const days of [0, 0, 29]) {
+    await page.clock.setSystemTime(Date.now() + days * 86_400_000)
+    await page.goto('/')
+    await expect(trash).toBeVisible()
+    await page.waitForTimeout(700)
+    await expect(trash).toBeVisible()
+  }
+  expect(deleted).toEqual([])
+  await page.clock.setSystemTime(Date.now() + 31 * 86_400_000)
+  await page.goto('/')
+  await expect.poll(() => deleted.length).toBe(1)
+  await expect(trash).toHaveCount(0)
+  await expect(row(page, 'Keep')).toBeVisible()
 })
