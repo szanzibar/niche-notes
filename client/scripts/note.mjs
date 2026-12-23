@@ -13,7 +13,7 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import { MarkdownManager } from '@tiptap/markdown'
 import StarterKit from '@tiptap/starter-kit'
 import { prosemirrorJSONToYXmlFragment, yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Socket } from 'phoenix'
@@ -129,12 +129,15 @@ const askForCards = (note, node) => {
   node.content?.forEach((kid) => askForCards(note, kid))
 }
 
-// Each photo as a file an agent can open, at the end of its task's line or as a block of its own.
+// Each photo as a file an agent can open, at the end of its task's line or as a block of its own. Their folder is
+// this user's alone.
+let folder
 const withPhotos = (note, node) => {
   const content = node.content?.map((kid) => withPhotos(note, kid))
   const photo = node.attrs?.photo && note.doc.getMap('photos').get(node.attrs.photo)
   if (!photo) return { ...node, content }
-  const file = join(tmpdir(), `niche-note-${encodeURIComponent(node.attrs.photo)}.jpg`)
+  folder ??= mkdtempSync(join(tmpdir(), 'niche-note-'))
+  const file = join(folder, `${encodeURIComponent(node.attrs.photo)}.jpg`)
   writeFileSync(file, photo.jpeg)
   const picture = { type: 'photo', attrs: { file } }
   if (node.type === 'photo') return picture
@@ -200,13 +203,9 @@ if (command === 'list') {
     for (const el of items) el.setAttribute('checked', typeof el.getAttribute('checked') === 'string' ? 'true' : true)
     for (const line of lines) {
       const index = content.toArray().indexOf(line)
-      const paragraph = new Y.XmlElement('paragraph')
-      const words = new Y.XmlText()
-      words.insert(0, text(line))
-      paragraph.insert(0, [words])
       const item = new Y.XmlElement('taskItem')
       item.setAttribute('checked', true)
-      item.insert(0, [paragraph])
+      item.insert(0, [line.clone()])
       const above = content.get(index - 1)
       content.delete(index, 1)
       if (above && above.nodeName === 'taskList') above.insert(above.length, [item])

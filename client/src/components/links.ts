@@ -244,8 +244,11 @@ export async function addPreview(editor: Editor, href: string) {
   return true
 }
 
-// Reads the previews asked for in an open note, one at a time, and returns what stops it. One that fails is read
-// again the next time the note opens.
+// Anyone who can edit the note can ask, a guest too, so an open note reads only so many of their addresses.
+const MOST_ASKED = 20
+
+// Reads the previews asked for in an open note, one at a time, and returns what stops it. One that fails or is
+// over the limit is read the next time the note opens.
 // Known and accepted: two devices with the note open both read them, and the last one's stay.
 export function readAsked(doc: Y.Doc) {
   const previews = previewsOf(doc)
@@ -254,7 +257,7 @@ export function readAsked(doc: Y.Doc) {
   let stopped = false
   const read = () =>
     previews.forEach((preview, href) => {
-      if (preview || seen.has(href) || !previewable(href)) return
+      if (preview || seen.has(href) || seen.size === MOST_ASKED || !previewable(href)) return
       seen.add(href)
       reading = reading.then(async () => {
         const found = stopped ? null : await readPage(href).catch(() => null)
@@ -333,6 +336,16 @@ interface CardLine {
 }
 const cards = new PluginKey<CardLine[]>('linkCards')
 
+// The preview a card can draw. Anyone who can edit the note can write anything there, and a card that fails to draw
+// takes the whole app down.
+function drawable(previews: Y.Map<Preview | null>, href: string) {
+  const preview = previews.get(href)
+  if (!preview) return null
+  const { title, about = '', site, image } = preview
+  const whole = [title, about, site].every((text) => typeof text === 'string') && (!image || image.jpeg instanceof Uint8Array)
+  return whole ? preview : null
+}
+
 // A paragraph outside tables has a card for each address it links to that has a preview.
 function cardsIn(doc: Node, previews: Y.Map<Preview | null>) {
   const found: CardLine[] = []
@@ -340,7 +353,7 @@ function cardsIn(doc: Node, previews: Y.Map<Preview | null>) {
     if (node.type.name === 'table') return false
     if (node.type.name !== 'paragraph') return
     const links = linksIn(node, pos + 1).filter(
-      ({ href }, i, all) => previews.get(href) && all.findIndex((other) => other.href === href) === i,
+      ({ href }, i, all) => drawable(previews, href) && all.findIndex((other) => other.href === href) === i,
     )
     if (links.length) found.push({ pos, task: parent?.type.name === 'taskItem' && index === 0 ? pos - 1 : null, links })
     return false
@@ -398,7 +411,7 @@ export function linkCards(view: EditorView) {
     if (!(line instanceof HTMLElement) || line.closest('[hidden]')) return []
     const faded = line.closest('li')?.dataset.checked === 'true'
     const shown = links.flatMap(({ href, text }) => {
-      const preview = previews.get(href)
+      const preview = drawable(previews, href)
       return preview ? [{ href, text, preview }] : []
     })
     return [{ anchor: `--card-${i}`, faded, links: shown }]

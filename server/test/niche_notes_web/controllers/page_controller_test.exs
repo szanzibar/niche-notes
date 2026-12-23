@@ -126,6 +126,14 @@ defmodule NicheNotesWeb.PageControllerTest do
     assert response(read(recycle(conn), "http://93.184.216.35/"), 422)
   end
 
+  test "reading a page leaves no connection pool behind", %{conn: conn} do
+    stub(fn conn -> html(conn, ["<title>Kimchi</title></head>"]) end)
+    assert response(read(conn, @page), 200)
+    # They end just after the task they belong to.
+    Process.sleep(100)
+    assert Registry.count(NicheNotes.WebPage) == 0
+  end
+
   test "a guest reads no page", %{conn: conn} do
     {:ok, guest} = NicheNotes.Accounts.create_guest()
     stub(fn _ -> raise "asked" end)

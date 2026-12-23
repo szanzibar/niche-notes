@@ -9,6 +9,7 @@ defmodule NicheNotes.Application do
       NicheNotes.Generation,
       {Phoenix.PubSub, name: NicheNotes.PubSub},
       {Registry, keys: :duplicate, name: NicheNotes.Push},
+      {Finch, name: NicheNotes.WebPage},
       NicheNotesWeb.Endpoint
     ]
 

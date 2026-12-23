@@ -8,7 +8,7 @@ The card is drawn outside the text, over padding the line makes for it, because 
 
 The server fetches the page, since a browser can't read another site. A page's address can come from anyone, so:
 
-- Only a member can ask, and only our own pages.
+- Only a member's app can ask, and only our own pages. A guest who can edit can leave an empty preview for it, so it reads at most 20 of those each time the note opens.
 - It reaches only public addresses on the default ports, checked on each redirect, and connects to the very address it checked. Our own public address is refused, since our proxy shows some sites to the home network alone.
 - One name gets six seconds and 10 MB, redirects included.
 - The server never parses the page. The device does, without running it, and draws its picture anew.
@@ -17,6 +17,8 @@ A site lets in the preview readers it knows, so the server asks as WhatsApp, the
 
 Known and accepted:
 
+- A guest who can edit can have our server visit a public address of their choice and see its title and picture in the note, which a pasted link shows them too.
+- Anyone who can edit can write a card that names another site, as they can with a link's text. The link's box shows where it really goes.
 - Those names aren't ours. Galaxus, Booking and Reddit refuse a name they don't know.
 - ✕ removes the preview of that address from the whole note, and two copies of a link share one.
 - A browser without CSS anchor positioning shows no cards, and neither does print.

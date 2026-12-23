@@ -28,7 +28,7 @@ defmodule NicheNotes.WebPage do
     Enum.reduce_while(@user_agents, :error, fn user_agent, best ->
       task = Task.async(fn -> read(url, user_agent, @redirects) end)
 
-      case Task.yield(task, @timeout) || Task.shutdown(task, :brutal_kill) do
+      case Task.yield(task, @timeout) || Task.shutdown(task) do
         {:ok, {:ok, page}} ->
           cond do
             not html?(page.type) or String.contains?(page.body, "og:title") ->
@@ -106,18 +106,28 @@ defmodule NicheNotes.WebPage do
   end
 
   # Connects to the address that was checked, since a second lookup of the name could answer with a private one.
-  # Known and accepted: Req keeps a small idle pool for each site until the server restarts.
+  # The connection's pool belongs to the task that reads the page and ends with it, since one left behind for every
+  # site fills the server's memory.
   defp get(uri, address, user_agent) do
+    url = %{uri | host: to_string(:inet.ntoa(address))}
+    tag = make_ref()
+
+    pool =
+      {Finch.Pool,
+       finch: __MODULE__,
+       pool: Finch.Pool.new("#{url.scheme}://#{url.host}", tag: tag),
+       size: 1,
+       conn_opts: [hostname: uri.host, transport_opts: [timeout: @timeout]]}
+
+    {:ok, _} = Supervisor.start_link([pool], strategy: :one_for_one)
+
     options = [
-      url: %{uri | host: to_string(:inet.ntoa(address))},
+      url: url,
       headers: [user_agent: user_agent],
       redirect: false,
       retry: false,
       decode_body: false,
-      finch: [
-        conn_opts: [hostname: uri.host, transport_opts: [timeout: @timeout]],
-        pool_max_idle_time: 60_000
-      ],
+      finch: [name: __MODULE__, pool_tag: tag],
       receive_timeout: @timeout,
       into: &collect/2
     ]

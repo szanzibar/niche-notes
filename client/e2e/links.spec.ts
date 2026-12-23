@@ -1,4 +1,5 @@
 import { expect, type Browser, type Page } from '@playwright/test'
+import type { Editor } from '@tiptap/react'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -593,6 +594,10 @@ test('links an AI agent adds get their cards once someone has the note open, and
   await expect(body(page).locator('li a')).toHaveAttribute('href', RECIPE)
   await expect(card(page).first()).toContainText(TITLE)
 
+  // Ticking a plain line keeps its links.
+  agent('check', 'Kimchi')
+  await expect(body(page).locator('li[data-checked=true] a')).toHaveText(['Kimchi', 'https://b.example/'])
+
   await tool(page, 'Remove preview').first().click()
   await expect(card(page)).toHaveCount(1)
   await row(page, 'Elsewhere').click()
@@ -600,4 +605,37 @@ test('links an AI agent adds get their cards once someone has the note open, and
   await expect(card(page)).toHaveCount(1)
   await settle(page)
   await expect(card(page)).toContainText('Bakery')
+})
+
+// Writes straight into the note's `previews`, as another editor's own program can.
+const writePreviews = (page: Page, previews: Record<string, unknown>) =>
+  body(page).evaluate((el, previews) => {
+    const { extensions } = (el as HTMLElement & { editor: Editor }).editor.extensionManager
+    const note = extensions.find((e) => e.name === 'collaboration')!.options.document
+    note.transact(() => Object.entries(previews).forEach(([href, preview]) => note.getMap('previews').set(href, preview)))
+  }, previews)
+
+test('an open note reads only so many of the addresses its editors ask for', async ({ browser }) => {
+  const page = await start(browser, 'Flood')
+  let asked = 0
+  await page.route('**/api/page?**', (route) => {
+    const url = new URL(new URL(route.request().url()).searchParams.get('url')!)
+    if (url.pathname === '/') asked++
+    return route.fulfill({ status: 422 })
+  })
+  await writePreviews(page, Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`https://s${i}.example/`, null])))
+  await expect.poll(() => asked).toBe(20)
+  await page.waitForTimeout(500)
+  expect(asked).toBe(20)
+})
+
+test('a preview that makes no sense draws no card, and the note stays', async ({ browser }) => {
+  const page = await start(browser, 'Nonsense')
+  await paste(page, RECIPE)
+  await expect(card(page)).toHaveCount(1)
+  for (const nonsense of [{ title: { a: 1 }, site: 'a' }, { title: 'T', site: 'a', image: 5 }, 5]) {
+    await writePreviews(page, { [RECIPE]: nonsense })
+    await expect(card(page)).toHaveCount(0)
+    await expect(links(page)).toHaveText(TITLE)
+  }
 })
