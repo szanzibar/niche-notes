@@ -34,7 +34,10 @@ test('a link in a note opens in the default browser from the box under it, and a
     await expect
       .poll(() => driver('POST', `${session}/execute/sync`, { script: 'return document.activeElement.isContentEditable', args: [] }))
       .toBe(true)
-    await click('[aria-label="Link"]')
+    // At the size the app opens with, the toolbar's arrow covers Link until the row has scrolled.
+    const script = `document.querySelector('[aria-label="Link"]').scrollIntoView({ inline: 'center' })`
+    await driver('POST', `${session}/execute/sync`, { script, args: [] })
+    await expect(() => click('[aria-label="Link"]')).toPass()
     await type('[aria-label="Link address"]', 'https://example.com/turkey\uE007')
 
     await click('.editor-body a')
