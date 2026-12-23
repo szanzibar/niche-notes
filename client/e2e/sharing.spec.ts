@@ -1,4 +1,5 @@
 import { expect, type Locator } from '@playwright/test'
+import type { Editor } from '@tiptap/react'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -242,4 +243,37 @@ test('someone a note is shared with sees who else is on it and sends its private
   await dialog.getByRole('button', { name: 'Share private link' }).click()
   await alice.goto(await bob.evaluate(() => (window as unknown as { sent: string }).sent))
   await expect(alice.locator('.editor-body')).toContainText('milk')
+})
+
+test('nonsense written into a note leaves the app, the note and the note’s list working', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Keep', 'bread')
+  await newNote(page, 'Target', '[] one\ntwo\nthree\nfour')
+  const body = page.locator('.editor-body')
+  await expect(body.getByRole('checkbox')).toHaveCount(4)
+  // As someone with a stolen edit link can, past the app.
+  await body.evaluate((el) => {
+    const { extensions } = (el as HTMLElement & { editor: Editor }).editor.extensionManager
+    const doc = extensions.find((e) => e.name === 'collaboration')!.options.document
+    const task = (i: number) => doc.getXmlFragment('content').get(0).get(i)
+    doc.transact(() => {
+      doc.getMap('meta').set('title', { a: 1 })
+      doc.getMap('photos').set('p', 5)
+      task(1).setAttribute('photo', 'p')
+      task(2).setAttribute('due', '2026-12-31')
+      task(2).setAttribute('repeat', { a: 1 })
+      task(3).setAttribute('due', 5)
+    })
+  })
+  await expect(row(page, 'Untitled')).toBeVisible()
+  await page.reload()
+  await expect(row(page, 'Untitled')).toBeVisible()
+  await expect(body.locator('li').first()).toHaveText('one')
+  await expect(body.locator('.due-chip')).toHaveCount(1)
+  await typeAtEnd(page, '!')
+  await expect(body).toContainText('!')
+  await page.getByPlaceholder('Title').fill('Mended')
+  await expect(row(page, 'Mended')).toBeVisible()
+  await row(page, 'Keep').click()
+  await expect(body).toHaveText('bread')
 })

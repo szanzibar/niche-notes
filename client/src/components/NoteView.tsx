@@ -16,7 +16,7 @@ import type { Awareness } from 'y-protocols/awareness'
 import * as Y from 'yjs'
 import { Planted, VineBand } from '../organic/Plant'
 import { useDoc, useStore, useY } from '../sync/hooks'
-import { getAwareness, getDoc } from '../sync/store'
+import { getAwareness, getDoc, titleIn } from '../sync/store'
 import {
   children,
   hasLeft,
@@ -625,7 +625,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
               ref={titleRef}
               className="min-w-0 flex-1 truncate bg-transparent text-lg font-bold outline-none placeholder:text-ink-muted"
               placeholder="Title"
-              value={(meta.get('title') as string | undefined) ?? ''}
+              value={titleIn(doc)}
               onChange={(e) => meta.set('title', e.target.value)}
               onKeyDown={toBody}
             />

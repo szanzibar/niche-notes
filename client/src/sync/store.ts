@@ -106,6 +106,18 @@ export interface Dated {
 // Search leaves out checked lines unless asked, so their text sits apart. The lines nested under one stay in.
 export type Text = { text: string; checked: string; dated: Dated[] }
 
+// Anyone who can edit a note, a guest with its link too, can write anything into it. A title that isn't text would
+// take the whole app down.
+export function titleIn(doc: Y.Doc) {
+  const title = doc.getMap('meta').get('title')
+  return typeof title === 'string' ? title : ''
+}
+function metaIn(doc: Y.Doc) {
+  const meta = doc.getMap('meta').toJSON()
+  if ('title' in meta) meta.title = titleIn(doc)
+  return meta
+}
+
 const itemOf = (line: { _item: Y.Item | null }) => `${line._item!.id.client}:${line._item!.id.clock}`
 
 function plain(content: Y.XmlFragment): Text {
@@ -122,7 +134,7 @@ function plain(content: Y.XmlFragment): Text {
   walk(content, text)
   const dated = content.querySelectorAll('taskItem').flatMap((item) => {
     const due = item instanceof Y.XmlElement && !item.getAttribute('checked') && item.getAttribute('due')
-    if (!due) return []
+    if (typeof due !== 'string' || !due) return []
     const words: string[] = []
     walk(item.get(0), words)
     return [
@@ -392,7 +404,7 @@ async function pullBatch(ids: string[]) {
     const local = await db.updates.where('doc').equals(id).toArray()
     for (const row of local) Y.applyUpdate(doc, row.update)
     for (const [, update] of updates) Y.applyUpdate(doc, fromBase64(update))
-    const meta = doc.getMap('meta').toJSON()
+    const meta = metaIn(doc)
     const copy = plain(doc.getXmlFragment('content'))
     await db.transaction('rw', db.updates, db.docs, async () => {
       if (opening.has(id)) return
@@ -453,7 +465,7 @@ async function load(id: string): Promise<Y.Doc> {
   // A reload before the write lands shows the old title until the launch catches up.
   const meta = doc.getMap('meta')
   const copyMeta = () => {
-    const value = meta.toJSON()
+    const value = metaIn(doc)
     if (JSON.stringify(value) === JSON.stringify(store.meta.get(id))) return
     store.meta.set(id, value)
     void db.docs.upsert(id, { meta: value })

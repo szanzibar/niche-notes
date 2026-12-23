@@ -564,7 +564,10 @@ defmodule NicheNotes.Docs do
   defp load(doc_id) do
     with {doc, meta} <- read(doc_id),
          false <- Map.get(meta, "deleted", false) do
-      title = if meta["title"] in [nil, ""], do: "Untitled", else: meta["title"]
+      # Any editor can write something that isn't text, which would crash the workers that read every note.
+      title =
+        if meta["title"] != "" and is_binary(meta["title"]), do: meta["title"], else: "Untitled"
+
       {doc, title, meta, doc |> Yex.Doc.get_xml_fragment("content") |> Yex.XmlFragment.children()}
     else
       _ -> nil

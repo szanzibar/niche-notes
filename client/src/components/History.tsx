@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as Y from 'yjs'
 import { api } from '../lib/api'
 import { useStore } from '../sync/hooks'
+import { titleIn } from '../sync/store'
 import { titleOf } from '../sync/tree'
 import { Button } from './Button'
 import { contentExtensions } from './content'
@@ -65,7 +66,7 @@ export function History({
     rows.forEach((row, i) => {
       Y.applyUpdate(seen, row.update)
       if (last.get(row.at?.slice(0, 16) ?? '') !== i) return
-      const state = JSON.stringify([seen.getMap('meta').get('title') ?? '', seen.getXmlFragment('content').toString().replace(/ (?:id|assignedBy)="[^"]*"/g, '')])
+      const state = JSON.stringify([titleIn(seen), seen.getXmlFragment('content').toString().replace(/ (?:id|assignedBy)="[^"]*"/g, '')])
       if (state === previous) return
       previous = state
       kept.push(row)
@@ -119,7 +120,7 @@ export function History({
 
   const restore = () => {
     doc.transact(() => {
-      doc.getMap('meta').set('title', version.getMap('meta').get('title') ?? '')
+      doc.getMap('meta').set('title', titleIn(version))
       const content = doc.getXmlFragment('content')
       content.delete(0, content.length)
       content.insert(
@@ -141,7 +142,7 @@ export function History({
         {children}
         <TitleStripes icon={<NoteBitmap id={id} />}>
           <span data-title className="min-w-0 flex-1 truncate text-lg font-bold">
-            {rows ? (version.getMap('meta').get('title') as string | undefined) || 'Untitled' : titleOf(id)}
+            {rows ? titleIn(version) || 'Untitled' : titleOf(id)}
           </span>
         </TitleStripes>
         <div data-actions className="contents">

@@ -3,7 +3,7 @@ import { type Editor, Extension } from '@tiptap/react'
 import { yUndoPluginKey } from '@tiptap/y-tiptap'
 import { openDocs } from '../sync/store'
 import { listPosition } from './lists'
-import { type Photo, photosIn, photosOf } from './photos'
+import { isPhoto, type Photo, photosIn, photosOf } from './photos'
 
 // The note holds its photos, and every device the note, so a photo stays near 300 KB. Drawing it anew also drops where
 // it was taken.
@@ -89,7 +89,7 @@ export const PhotoPaste = Extension.create({
             for (const el of body.querySelectorAll<HTMLElement>('[data-photo]')) {
               const id = el.dataset.photo!
               if (here.has(id)) continue
-              const photo = [...openDocs()].map((doc) => photosOf(doc).get(id)).find(Boolean)
+              const photo = [...openDocs()].map((doc) => photosOf(doc).get(id)).find(isPhoto)
               if (photo) here.set(id, photo)
               else if (el.matches('li')) {
                 el.removeAttribute('data-photo')

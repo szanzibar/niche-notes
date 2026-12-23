@@ -248,4 +248,27 @@ defmodule NicheNotes.GoogleCalendarTest do
     GoogleCalendar.sync(%{})
     refute Repo.get(Connection, me.id)
   end
+
+  test "a title that isn't text stops neither alerts nor calendars", %{me: me} do
+    note = Ecto.UUID.generate()
+    {:ok, _} = Docs.open(note, me.id)
+
+    edit!(note, fn doc ->
+      Yex.Map.set(Yex.Doc.get_map(doc, "meta"), "title", %{"a" => 1})
+      paragraph = Yex.XmlElementPrelim.new("paragraph", [Yex.XmlTextPrelim.from("Pay rent")])
+      attrs = %{"checked" => false, "due" => "2026-11-14"}
+
+      Yex.XmlFragment.push(
+        Yex.Doc.get_xml_fragment(doc, "content"),
+        Yex.XmlElementPrelim.new("taskList", [
+          Yex.XmlElementPrelim.new("taskItem", [paragraph], attrs)
+        ])
+      )
+    end)
+
+    google([])
+    GoogleCalendar.sync(%{})
+    assert_received {"POST", @events, body}
+    assert %{"summary" => "Pay rent", "description" => "Untitled" <> _} = Jason.decode!(body)
+  end
 end

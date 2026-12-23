@@ -782,6 +782,8 @@ export const TaskItem = TipTapTaskItem.extend({
       ...this.parent?.(),
       due: {
         default: null,
+        // A line whose date is no text leaves the note, since nothing can draw it.
+        validate: 'string|null',
         keepOnSplit: false,
         parseHTML: (el) => el.getAttribute('data-due'),
         renderHTML: ({ due }) => (due ? { 'data-due': due } : {}),

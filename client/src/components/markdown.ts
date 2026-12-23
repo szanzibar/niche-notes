@@ -4,7 +4,7 @@ import { strToU8, zipSync, type Zippable } from 'fflate'
 import { readDoc } from '../sync/store'
 import { children, people, titleOf } from '../sync/tree'
 import { markdown } from './content'
-import { photoData, photosOf } from './photos'
+import { isPhoto, photoData, photosOf } from './photos'
 
 // A note ends in an empty line the editor keeps for the cursor. Tasks assigned to someone no longer on the note
 // export as unassigned, matching how the app shows them. A photo goes into the Markdown whole, so a note stays one file.
@@ -15,7 +15,7 @@ const markdownOf = async (id: string) => {
     const attrs = { ...node.attrs }
     if (!on.has(attrs.assignee)) attrs.assignee = null
     const photo = photosOf(doc).get(attrs.photo)
-    attrs.photo = photo && photoData(photo)
+    attrs.photo = isPhoto(photo) ? photoData(photo) : undefined
     return { ...node, attrs, content: node.content?.map(clean) }
   }
   return markdown.serialize(clean(yDocToProsemirrorJSON(doc, 'content'))).trimEnd()

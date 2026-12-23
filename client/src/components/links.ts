@@ -9,7 +9,7 @@ import { api } from '../lib/api'
 import { asAddress, notePath, sameAddress } from '../lib/links'
 import { store } from '../sync/store'
 import { shrink } from './add-photo'
-import type { Photo } from './photos'
+import { isPhoto, type Photo } from './photos'
 
 // A stretch of one line's text that links to one address.
 export interface LinkRun {
@@ -342,7 +342,7 @@ function drawable(previews: Y.Map<Preview | null>, href: string) {
   const preview = previews.get(href)
   if (!preview) return null
   const { title, about = '', site, image } = preview
-  const whole = [title, about, site].every((text) => typeof text === 'string') && (!image || image.jpeg instanceof Uint8Array)
+  const whole = [title, about, site].every((text) => typeof text === 'string') && (!image || isPhoto(image))
   return whole ? preview : null
 }
 

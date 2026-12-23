@@ -19,7 +19,7 @@ export interface Rule {
 }
 
 export function parseRule(text: string | null | undefined): Rule | null {
-  const parts = Object.fromEntries((text ?? '').split(';').map((part) => part.split('=')))
+  const parts = Object.fromEntries((typeof text === 'string' ? text : '').split(';').map((part) => part.split('=')))
   if (!['WEEKLY', 'MONTHLY', 'YEARLY'].includes(parts.FREQ)) return null
   const byDay: string[] = parts.BYDAY?.split(',') ?? []
   const rawUntil = parts.UNTIL && /^\d{8}$/.test(parts.UNTIL)

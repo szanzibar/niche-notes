@@ -16,6 +16,9 @@ export interface Photo {
 export const photosOf = (doc: Y.Doc) => doc.getMap<Photo>('photos')
 export const photosIn = (state: EditorState) => photosOf(ySyncPluginKey.getState(state)!.doc)
 
+// Whether what the map holds is a photo, since anyone who can edit the note can write anything there.
+export const isPhoto = (photo: unknown): photo is Photo => (photo as Photo | null | undefined)?.jpeg instanceof Uint8Array
+
 // One link per photo until the page closes, since a drag draws its preview from a copy of the picture.
 const urls = new WeakMap<Photo, string>()
 export function photoUrl(photo: Photo) {
@@ -34,7 +37,7 @@ export interface Tapped {
 // The picture in the text. A tap opens it, and leaves the cursor and the keyboard where they were.
 export function drawPhoto(editor: Editor, id: string, getPos: () => number | undefined) {
   const photo = photosIn(editor.state).get(id)
-  if (!photo) return null
+  if (!isPhoto(photo)) return null
   const img = document.createElement('img')
   img.className = 'photo'
   img.alt = 'Open photo'
