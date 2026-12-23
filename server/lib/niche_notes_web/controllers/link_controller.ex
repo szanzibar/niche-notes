@@ -52,7 +52,7 @@ defmodule NicheNotesWeb.LinkController do
         curl -fsSO https://raw.githubusercontent.com/szanzibar/niche-notes/main/client/scripts/note.mjs
         node note.mjs #{current_url(conn)} show
         </pre>
-        <p>show prints the note as Markdown. add puts Markdown at the end of the note, from stdin as in <code>node note.mjs LINK add &lt;&lt;'EOF'</code>: headings, bold, italic, strikethrough, ==highlight==, code, links, lists, "- [ ]" tasks, tables, quotes, code blocks and rules. Its other commands are check "ITEM", bullet "HEADING" "TEXT" and rewrite "OLD" "NEW". Run it from that folder, since it keeps its sign-in there. A link that can only read refuses edits.</p>
+        <p>show prints the note as Markdown and saves its photos as the files it names. add puts Markdown at the end of the note, from stdin as in <code>node note.mjs LINK add &lt;&lt;'EOF'</code>: headings, bold, italic, strikethrough, ==highlight==, code, links, lists, "- [ ]" tasks, tables, quotes, code blocks and rules. Its other commands are check "ITEM", bullet "HEADING" "TEXT" and rewrite "OLD" "NEW". Run it from that folder, since it keeps its sign-in there. A link that can only read refuses edits.</p>
         </div>
         <script>
           fetch(location.pathname, {method: "POST"})

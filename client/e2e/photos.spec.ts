@@ -1,4 +1,7 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import type { Editor } from '@tiptap/react'
 import { newNote, phoneOnly, row, settle, shareWith, signIn, test, typeAtEnd, uid } from './helpers'
 
@@ -615,4 +618,31 @@ test('a task photo sits uncropped under its line, resizes from its corner, pushe
   await expect.poll(async () => (await photo(alice).boundingBox())!.width).toBeGreaterThan(220)
   await addPhoto(alice, 600, 900)
   await expect.poll(async () => Math.round((await photo(alice).boundingBox())?.width ?? 0)).toBe(85)
+})
+
+test('an AI agent gets the note’s photos as files', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Garden', 'tomatoes')
+  await addPhoto(page)
+  await drawn(block(page))
+  await page.keyboard.press('Control+End')
+  await page.keyboard.insertText('soil')
+  await tool(page, 'Task list').click()
+  await addPhoto(page)
+  await drawn(onTask(page, 'soil'))
+  const token = crypto.randomUUID()
+  const note = page.url().split('/n/')[1]
+  // The server knows the note once it has synced.
+  await expect.poll(async () => (await page.request.post(`/api/docs/${note}/links`, { data: { token, read_only: true } })).ok()).toBe(true)
+  const folder = test.info().outputPath()
+  mkdirSync(folder, { recursive: true })
+  const show = () =>
+    execFileSync('node', [resolve('scripts/note.mjs'), `${test.info().project.use.baseURL}/s/${token}`, 'show'], {
+      cwd: folder,
+      encoding: 'utf8',
+    })
+  await expect.poll(show).toMatch(/tomatoes\n+!\[\]\(\S+\.jpg\)[^]*- \[ \] soil !\[\]\(\S+\.jpg\)/)
+  for (const [, file] of show().matchAll(/!\[\]\((\S+)\)/g)) {
+    expect(readFileSync(file).subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]))
+  }
 })

@@ -2,7 +2,7 @@
 
 Accepted 2026-12-22.
 
-A preview sits in the note's own Y.Doc, in the `previews` map keyed by the link's address, because it then works offline, syncs and follows sharing like the rest of the note. Only the device that adds a link reads the page.
+A preview sits in the note's own Y.Doc, in the `previews` map keyed by the link's address, because it then works offline, syncs and follows sharing like the rest of the note. Only the device that adds a link reads the page. `note.mjs` can't, since it comes in as a guest, so it leaves an empty preview that the first member to open the note fills.
 
 The card is drawn outside the text, over padding the line makes for it, because nothing that isn't text goes inside a line (ADR 012). The schema doesn't change, so an older app keeps the link and shows no card.
 
@@ -18,6 +18,5 @@ A site lets in the preview readers it knows, so the server asks as WhatsApp, the
 Known and accepted:
 
 - Those names aren't ours. Galaxus, Booking and Reddit refuse a name they don't know.
-- A line shows one card.
 - ✕ removes the preview of that address from the whole note, and two copies of a link share one.
 - A browser without CSS anchor positioning shows no cards, and neither does print.

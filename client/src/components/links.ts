@@ -125,7 +125,8 @@ export interface Preview {
   site: string
   image?: Photo
 }
-export const previewsOf = (doc: Y.Doc) => doc.getMap<Preview>('previews')
+// Null asks for a preview nobody has read yet, since note.mjs can't read pages.
+export const previewsOf = (doc: Y.Doc) => doc.getMap<Preview | null>('previews')
 const previewsIn = (state: EditorState) => previewsOf(ySyncPluginKey.getState(state)!.doc)
 
 // Another site's page, for this person alone to ask for.
@@ -243,6 +244,31 @@ export async function addPreview(editor: Editor, href: string) {
   return true
 }
 
+// Reads the previews asked for in an open note, one at a time, and returns what stops it. One that fails is read
+// again the next time the note opens.
+// Known and accepted: two devices with the note open both read them, and the last one's stay.
+export function readAsked(doc: Y.Doc) {
+  const previews = previewsOf(doc)
+  const seen = new Set<string>()
+  let reading = Promise.resolve()
+  let stopped = false
+  const read = () =>
+    previews.forEach((preview, href) => {
+      if (preview || seen.has(href) || !previewable(href)) return
+      seen.add(href)
+      reading = reading.then(async () => {
+        const found = stopped ? null : await readPage(href).catch(() => null)
+        if (found && !stopped && previews.get(href) === null) previews.set(href, found)
+      })
+    })
+  read()
+  previews.observe(read)
+  return () => {
+    stopped = true
+    previews.unobserve(read)
+  }
+}
+
 // A link to one of our notes takes its title, and one to another site gets a card.
 function arrivedLinks(editor: Editor, before: Node) {
   if (editor.isDestroyed) return
@@ -299,31 +325,34 @@ const arrivalPlugin = (editor: Editor) =>
     }),
   })
 
-interface Card {
+// A line with cards, and the task it is the text of.
+interface CardLine {
   pos: number
-  href: string
-  text: string
+  task: number | null
+  links: LinkRun[]
 }
-const cards = new PluginKey<Card[]>('linkCards')
+const cards = new PluginKey<CardLine[]>('linkCards')
 
-// A paragraph outside tables has one card, for its first link with a preview.
-function cardsIn(doc: Node, previews: Y.Map<Preview>) {
-  const found: Card[] = []
-  doc.descendants((node, pos) => {
+// A paragraph outside tables has a card for each address it links to that has a preview.
+function cardsIn(doc: Node, previews: Y.Map<Preview | null>) {
+  const found: CardLine[] = []
+  doc.descendants((node, pos, parent, index) => {
     if (node.type.name === 'table') return false
     if (node.type.name !== 'paragraph') return
-    const run = linksIn(node, pos + 1).find((run) => previews.has(run.href))
-    if (run) found.push({ pos, href: run.href, text: run.text })
+    const links = linksIn(node, pos + 1).filter(
+      ({ href }, i, all) => previews.get(href) && all.findIndex((other) => other.href === href) === i,
+    )
+    if (links.length) found.push({ pos, task: parent?.type.name === 'taskItem' && index === 0 ? pos - 1 : null, links })
     return false
   })
   return found
 }
 
-// The paragraph makes room under its text and names itself as the card's anchor. The card is drawn outside the text,
-// since a block put above the caret's line leaves Chromium's caret stale.
+// The paragraph makes room under its text and names itself as its cards' anchor. The cards are drawn outside the text,
+// since a block put above the caret's line leaves Chromium's caret stale. A task counts them too, to place its photo.
 const cardPlugin = (doc: Y.Doc) => {
   const previews = previewsOf(doc)
-  return new Plugin<Card[]>({
+  return new Plugin<CardLine[]>({
     key: cards,
     state: {
       init: (_config, state) => cardsIn(state.doc, previews),
@@ -333,8 +362,15 @@ const cardPlugin = (doc: Y.Doc) => {
       decorations: (state) =>
         DecorationSet.create(
           state.doc,
-          cards.getState(state)!.map(({ pos }, i) =>
-            Decoration.node(pos, pos + state.doc.nodeAt(pos)!.nodeSize, { 'data-card': '', style: `--card-anchor: --card-${i}` }),
+          cards.getState(state)!.flatMap(({ pos, task, links }, i) =>
+            [pos, task].flatMap((at) =>
+              at == null
+                ? []
+                : Decoration.node(at, at + state.doc.nodeAt(at)!.nodeSize, {
+                    'data-cards': '',
+                    style: `--cards: ${links.length}; --card-anchor: --card-${i}`,
+                  }),
+            ),
           ),
         ),
     },
@@ -347,22 +383,25 @@ const cardPlugin = (doc: Y.Doc) => {
   })
 }
 
-// Whether the line at the cursor shows a card.
+// Whether the line at the cursor shows cards.
 export function hasCard(state: EditorState) {
   const { $from } = state.selection
   // Select all and a selected block sit in no line.
-  return $from.depth > 0 && cards.getState(state)!.some((card) => card.pos === $from.before())
+  return $from.depth > 0 && cards.getState(state)!.some((line) => line.pos === $from.before())
 }
 
-// The cards whose lines are in the page, with what each shows.
+// The lines with cards that are in the page, with what each card shows.
 export function linkCards(view: EditorView) {
   const previews = previewsIn(view.state)
-  return cards.getState(view.state)!.flatMap((card, i) => {
-    const line = view.nodeDOM(card.pos)
-    const preview = previews.get(card.href)
-    if (!(line instanceof HTMLElement) || line.closest('[hidden]') || !preview) return []
+  return cards.getState(view.state)!.flatMap(({ pos, links }, i) => {
+    const line = view.nodeDOM(pos)
+    if (!(line instanceof HTMLElement) || line.closest('[hidden]')) return []
     const faded = line.closest('li')?.dataset.checked === 'true'
-    return [{ ...card, anchor: `--card-${i}`, preview, faded }]
+    const shown = links.flatMap(({ href, text }) => {
+      const preview = previews.get(href)
+      return preview ? [{ href, text, preview }] : []
+    })
+    return [{ anchor: `--card-${i}`, faded, links: shown }]
   })
 }
 

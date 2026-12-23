@@ -1,4 +1,7 @@
 import { expect, type Browser, type Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { lineEnd, lineStart, newNote, row, settle, signIn, test, typeAtEnd, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -498,4 +501,103 @@ test('the box covers no card under a first line that wraps', async ({ browser })
   await expect
     .poll(async () => (await open(page).boundingBox())!.y - (await card(page).boundingBox())!.y - (await card(page).boundingBox())!.height)
     .toBeGreaterThanOrEqual(0)
+})
+
+test('links on one line get cards side by side, which wrap on a narrow note', async ({ browser }) => {
+  const page = await start(browser, 'Several')
+  await page.setViewportSize({ width: 1100, height: 800 })
+  const addresses = ['one', 'two', 'three'].map((name) => `https://${name}.example/`)
+  await web(page, Object.fromEntries(addresses.map((address, i) => [address, html(`<title>Shop number ${i + 1}</title>`)])))
+  await tool(page, 'Task list').click()
+  for (const address of [...addresses, addresses[0]]) {
+    await paste(page, address)
+    await page.keyboard.type(' ')
+  }
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('after')
+  // The same address twice on a line has one card.
+  await expect(card(page)).toHaveCount(3)
+  const boxes = () => Promise.all([0, 1, 2].map(async (i) => (await card(page).nth(i).boundingBox())!))
+  // Every card sits between the line's text and the next line.
+  const clear = async () => {
+    const all = await boxes()
+    const text = (await links(page).last().boundingBox())!
+    const after = (await body(page).locator('li', { hasText: 'after' }).boundingBox())!
+    expect(Math.min(...all.map((box) => box.y))).toBeGreaterThanOrEqual(text.y + text.height - 2)
+    expect(Math.max(...all.map((box) => box.y + box.height))).toBeLessThanOrEqual(after.y)
+    return all
+  }
+  let [a, b, c] = await clear()
+  expect(b.y).toBe(a.y)
+  expect(b.x).toBeGreaterThan(a.x + a.width)
+  expect(c.x).toBe(a.x)
+  expect(c.y).toBeGreaterThan(a.y + a.height)
+
+  // A task's photo sits between its text and its cards.
+  await links(page).first().click()
+  const chooser = page.waitForEvent('filechooser')
+  await tool(page, 'Photo').click()
+  await (await chooser).setFiles({ name: 'a.png', mimeType: 'image/png', buffer: PNG })
+  const photo = body(page).locator('.task-photo')
+  await expect(photo).toBeVisible()
+  ;[a] = await clear()
+  const picture = (await photo.boundingBox())!
+  const text = (await links(page).last().boundingBox())!
+  expect(picture.y).toBeGreaterThanOrEqual(text.y + text.height - 2)
+  expect(picture.y + picture.height).toBeLessThanOrEqual(a.y)
+
+  await page.setViewportSize({ width: 1700, height: 800 })
+  ;[a, b, c] = await clear()
+  expect([b.y, c.y]).toEqual([a.y, a.y])
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  ;[a, b, c] = await clear()
+  expect([b.x, c.x]).toEqual([a.x, a.x])
+  expect(c.y).toBeGreaterThan(b.y)
+  expect(b.y).toBeGreaterThan(a.y)
+
+  await tool(page, 'Remove preview').first().click()
+  await expect(card(page)).toHaveCount(2)
+  await expect(card(page).first()).toContainText('two.example')
+})
+
+test('links an AI agent adds get their cards once someone has the note open, and a removed one stays away', async ({
+  browser,
+}) => {
+  const page = await start(browser, 'Agent', '# Shops')
+  await web(page, { ...pages(), 'https://b.example/': html('<title>Bakery</title>'), 'https://c.example/': html('<title>Cafe</title>') })
+  const note = page.url().split('/n/')[1]
+  const token = crypto.randomUUID()
+  // The server knows the note once it has synced.
+  await expect.poll(async () => (await page.request.post(`/api/docs/${note}/links`, { data: { token, read_only: false } })).ok()).toBe(true)
+  const folder = test.info().outputPath()
+  mkdirSync(folder, { recursive: true })
+  const agent = (...args: string[]) =>
+    execFileSync('node', [resolve('scripts/note.mjs'), `${test.info().project.use.baseURL}/s/${token}`, ...args], {
+      cwd: folder,
+      encoding: 'utf8',
+    })
+
+  // Added while nobody has the note open.
+  await newNote(page, 'Elsewhere')
+  agent('add', `[Kimchi](${RECIPE}) and https://b.example/`)
+  await row(page, 'Agent').click()
+  await expect(card(page)).toHaveCount(2)
+  await expect(links(page)).toHaveText(['Kimchi', 'https://b.example/'])
+  await expect(card(page).first()).toContainText(TITLE)
+
+  // Added while it is open.
+  agent('bullet', 'Shops', 'Try https://c.example/')
+  await expect(card(page)).toHaveCount(3)
+  agent('rewrite', 'Try', `Try [this](${RECIPE})`)
+  await expect(body(page).locator('li a')).toHaveAttribute('href', RECIPE)
+  await expect(card(page).first()).toContainText(TITLE)
+
+  await tool(page, 'Remove preview').first().click()
+  await expect(card(page)).toHaveCount(1)
+  await row(page, 'Elsewhere').click()
+  await row(page, 'Agent').click()
+  await expect(card(page)).toHaveCount(1)
+  await settle(page)
+  await expect(card(page)).toContainText('Bakery')
 })

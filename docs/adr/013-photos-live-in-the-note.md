@@ -15,4 +15,3 @@ Known and accepted:
 - A removed photo stays in the map until the note is deleted forever, since Undo and History may bring it back.
 - 100 photos are about 30 MB in the database, and about 900 MB over 30 daily backups.
 - A new device pulls 100 notes at a time and waits 30 seconds for them. If those hold 100 photos, it needs about 11 Mbps.
-- `note.mjs show` leaves photos out.

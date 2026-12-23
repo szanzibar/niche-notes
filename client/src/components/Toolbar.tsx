@@ -159,7 +159,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
     // Only a paragraph outside tables shows a card.
     editor.state.selection.$from.parent.type.name === 'paragraph' &&
     !editor.isActive('table') &&
-    !previewsOf(ySyncPluginKey.getState(editor.state)!.doc).has(link)
+    !previewsOf(ySyncPluginKey.getState(editor.state)!.doc).get(link)
   // The box places itself before its address is drawn in it, so it measures again once it is.
   useEffect(() => {
     if (!link) return

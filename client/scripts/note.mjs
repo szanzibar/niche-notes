@@ -6,7 +6,7 @@
 //   ./client/scripts/note.mjs tasks ...   the same, on PUBLIC_DEV_TASK_LIST from .env
 //   ./client/scripts/note.mjs list | show "<title>" | check "<title>" "<item>" | ...   every note of a dev user
 // NOTES_URL (default http://localhost:4100) and NOTES_AS (dev login name, default dev).
-import { getSchema } from '@tiptap/core'
+import { getSchema, Node } from '@tiptap/core'
 import Highlight from '@tiptap/extension-highlight'
 import { OrderedList, TaskItem, TaskList } from '@tiptap/extension-list'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
@@ -14,6 +14,8 @@ import { MarkdownManager } from '@tiptap/markdown'
 import StarterKit from '@tiptap/starter-kit'
 import { prosemirrorJSONToYXmlFragment, yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Socket } from 'phoenix'
 import * as Y from 'yjs'
 
@@ -84,6 +86,7 @@ const extensions = [
   TableRow,
   TableHeader.extend({ content: 'paragraph+' }),
   TableCell.extend({ content: 'paragraph+' }),
+  Node.create({ name: 'photo', renderMarkdown: ({ attrs }) => `![](${attrs.file})` }),
 ]
 const markdown = new MarkdownManager({ extensions })
 
@@ -99,6 +102,44 @@ const byLine = (node) => {
     if (inline.text === undefined) lines.at(-1).push(inline)
   }
   return lines.map((content) => ({ type: 'paragraph', content }))
+}
+
+// The paragraph some Markdown is, or its plain text when it would be something else, like "1. May".
+const paragraph = (text) => {
+  const blocks = (markdown.parse(text).content ?? []).flatMap(byLine)
+  if (blocks.length === 1 && blocks[0].type === 'paragraph') return blocks[0]
+  return { type: 'paragraph', content: text ? [{ type: 'text', text }] : [] }
+}
+
+// Copies of the Y.js nodes for these ProseMirror ones, ready to go into a note.
+const toY = (content) => {
+  const parsed = new Y.Doc().getXmlFragment('content')
+  prosemirrorJSONToYXmlFragment(getSchema(extensions), { type: 'doc', content }, parsed)
+  return parsed.toArray().map((node) => node.clone())
+}
+
+// A guest can't read a page for its card, so the app does once someone with an account opens the note.
+const askForCards = (note, node) => {
+  if (node.type === 'table') return
+  const previews = note.doc.getMap('previews')
+  for (const { type, attrs } of node.marks ?? []) {
+    if (type !== 'link' || !/^https?:/i.test(attrs.href) || attrs.href.startsWith(`${BASE}/`)) continue
+    if (!previews.has(attrs.href)) previews.set(attrs.href, null)
+  }
+  node.content?.forEach((kid) => askForCards(note, kid))
+}
+
+// Each photo as a file an agent can open, at the end of its task's line or as a block of its own.
+const withPhotos = (note, node) => {
+  const content = node.content?.map((kid) => withPhotos(note, kid))
+  const photo = node.attrs?.photo && note.doc.getMap('photos').get(node.attrs.photo)
+  if (!photo) return { ...node, content }
+  const file = join(tmpdir(), `niche-note-${encodeURIComponent(node.attrs.photo)}.jpg`)
+  writeFileSync(file, photo.jpeg)
+  const picture = { type: 'photo', attrs: { file } }
+  if (node.type === 'photo') return picture
+  const [line, ...nested] = content
+  return { ...node, content: [{ ...line, content: [...(line.content ?? []), { type: 'text', text: ' ' }, picture] }, ...nested] }
 }
 
 // A link that can only read refuses the edit.
@@ -143,7 +184,7 @@ if (command === 'list') {
 } else if (command === 'show') {
   const note = pick()
   console.log(`# ${note.title}\n`)
-  console.log(markdown.serialize(yXmlFragmentToProsemirrorJSON(note.doc.getXmlFragment('content'))))
+  console.log(markdown.serialize(withPhotos(note, yXmlFragmentToProsemirrorJSON(note.doc.getXmlFragment('content')))))
 } else if (command === 'check') {
   const note = pick()
   const content = note.doc.getXmlFragment('content')
@@ -188,13 +229,11 @@ if (command === 'list') {
     console.error(`no heading containing ${JSON.stringify(itemArg)}`)
     process.exit(1)
   }
+  const line = paragraph(textArg)
   await save(note, () => {
-    const words = new Y.XmlText()
-    words.insert(0, textArg)
-    const paragraph = new Y.XmlElement('paragraph')
-    paragraph.insert(0, [words])
+    askForCards(note, line)
     const item = new Y.XmlElement('listItem')
-    item.insert(0, [paragraph])
+    item.insert(0, toY([line]))
     const list = blocks[at + 1]
     if (list?.nodeName === 'bulletList') list.insert(list.length, [item])
     else {
@@ -207,14 +246,15 @@ if (command === 'list') {
 } else if (command === 'add') {
   // Markdown, from the argument or else stdin, at the end of the note.
   const note = pick()
-  const doc = markdown.parse(itemArg ?? readFileSync(0, 'utf8'))
-  const parsed = new Y.Doc().getXmlFragment('content')
-  prosemirrorJSONToYXmlFragment(getSchema(extensions), { ...doc, content: doc.content?.flatMap(byLine) }, parsed)
+  const blocks = (markdown.parse(itemArg ?? readFileSync(0, 'utf8')).content ?? []).flatMap(byLine)
   const content = note.doc.getXmlFragment('content')
-  await save(note, () => content.insert(content.length, parsed.toArray().map((node) => node.clone())))
-  console.log(`added ${parsed.length} blocks`)
+  await save(note, () => {
+    askForCards(note, { content: blocks })
+    content.insert(content.length, toY(blocks))
+  })
+  console.log(`added ${blocks.length} blocks`)
 } else if (command === 'rewrite') {
-  // New text for the one list line that contains the old text. The line's formatting goes.
+  // New Markdown for the one list line that contains the old text.
   const note = pick()
   const lines = [...nodes(note.doc.getXmlFragment('content'), ['taskItem', 'listItem'])]
     .map((el) => el.toArray()[0])
@@ -223,11 +263,12 @@ if (command === 'list') {
     console.error(`${lines.length} lines containing ${JSON.stringify(itemArg)}`)
     process.exit(1)
   }
+  const line = paragraph(textArg)
   await save(note, () => {
-    const words = new Y.XmlText()
-    words.insert(0, textArg)
-    lines[0].delete(0, lines[0].length)
-    lines[0].insert(0, [words])
+    askForCards(note, line)
+    const item = lines[0].parent
+    item.delete(0, 1)
+    item.insert(0, toY([line]))
   })
   console.log(`rewrote: ${textArg}`)
 } else {
