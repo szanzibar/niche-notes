@@ -274,6 +274,39 @@ defmodule NicheNotes.RemindersTest do
     assert Docs.setting(me.id, "nightly") == nil
   end
 
+  test "a nightly setting that makes no sense doesn't stop the pass" do
+    me = user!("me")
+    note = Ecto.UUID.generate()
+    {:ok, _} = Docs.open(note, me.id)
+    :ok = Push.listen(me.id, "Europe/Amsterdam")
+
+    edit!(note, fn doc ->
+      paragraph = Yex.XmlElementPrelim.new("paragraph", [Yex.XmlTextPrelim.from("Pay rent")])
+      attrs = %{"checked" => false, "due" => "2026-11-15"}
+      item = Yex.XmlElementPrelim.new("taskItem", [paragraph], attrs)
+
+      Yex.XmlFragment.push(
+        Yex.Doc.get_xml_fragment(doc, "content"),
+        Yex.XmlElementPrelim.new("taskList", [item])
+      )
+    end)
+
+    pass = fn setting ->
+      Docs.put_setting(me.id, "nightly", setting)
+
+      Reminders.pass(
+        %{notes: %{}, seen: 0, nightly: %{}, people_seen: 0, at: ~U[2026-11-16 19:00:00Z]},
+        ~U[2026-11-16 20:30:00Z]
+      )
+    end
+
+    pass.(%{"time" => %{"at" => "21:00"}})
+    refute_received {:alert, _}
+
+    pass.(%{"time" => "21:00", "missed" => "twice"})
+    assert_received {:alert, %{body: "Pay rent"}}
+  end
+
   test "a line assigned to someone on its note alerts only them, and everyone again once they're off it" do
     me = user!("me")
     other = user!("other")

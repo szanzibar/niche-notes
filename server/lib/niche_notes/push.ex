@@ -39,8 +39,11 @@ defmodule NicheNotes.Push do
          "keys" => %{"p256dh" => p256dh, "auth" => auth}
        })
        when is_binary(p256dh) and is_binary(auth) do
-    with {:ok, <<4, _::binary-64>>} <- Base.url_decode64(p256dh, padding: false),
-         {:ok, <<_::binary-16>>} <- Base.url_decode64(auth, padding: false) do
+    with {:ok, %URI{host: <<_, _::binary>>}} <- URI.new(endpoint),
+         {:ok, <<4, _::binary-64>> = public} <- Base.url_decode64(p256dh, padding: false),
+         {:ok, <<_::binary-16>> = secret} <- Base.url_decode64(auth, padding: false) do
+      # A key that can't encrypt raises here, before anything is stored, instead of in every later alert.
+      encrypt("", public, secret)
       {:ok, %Subscription{endpoint: endpoint, p256dh: p256dh, auth: auth}}
     end
   end

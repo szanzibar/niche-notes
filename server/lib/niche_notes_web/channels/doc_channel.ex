@@ -2,7 +2,7 @@ defmodule NicheNotesWeb.DocChannel do
   use NicheNotesWeb, :channel
 
   require Logger
-  alias NicheNotes.{Docs, Push}
+  alias NicheNotes.{Accounts, Canary, Docs, Push}
 
   intercept ["close"]
 
@@ -27,7 +27,8 @@ defmodule NicheNotesWeb.DocChannel do
 
         # Known and accepted: someone shared by name while the note is open sends their edits once it rejoins.
         read_only = not Docs.can_edit?(doc_id, socket.assigns.current_user_id)
-        {:ok, reply, assign(socket, doc_id: doc_id, read_only: read_only)}
+        guest = Accounts.User.guest?(Accounts.get_user(socket.assigns.current_user_id))
+        {:ok, reply, assign(socket, doc_id: doc_id, read_only: read_only, guest: guest)}
 
       :forbidden ->
         {:error, %{reason: "forbidden"}}
@@ -49,6 +50,9 @@ defmodule NicheNotesWeb.DocChannel do
     update = Base.decode64!(encoded)
 
     cond do
+      socket.assigns.guest and not Canary.survives?(update) ->
+        {:reply, {:error, %{reason: "invalid"}}, socket}
+
       match?({:error, _}, Yex.merge_updates([update])) ->
         {:reply, {:error, %{reason: "invalid"}}, socket}
 

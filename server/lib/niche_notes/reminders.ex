@@ -131,10 +131,8 @@ defmodule NicheNotes.Reminders do
 
         day = Date.to_iso8601(date)
 
-        missed =
-          if Enum.any?(lines, &Date.before?(&1.date, date)),
-            do: trunc(setting["missed"] || 0) + 1,
-            else: 0
+        before = if is_number(setting["missed"]), do: trunc(setting["missed"]), else: 0
+        missed = if Enum.any?(lines, &Date.before?(&1.date, date)), do: before + 1, else: 0
 
         # A second device in another time zone reaches the same night later, and only alerts.
         setting =
@@ -202,7 +200,7 @@ defmodule NicheNotes.Reminders do
     nightly =
       Enum.reduce(people, state.nightly, fn id, nightly ->
         case Docs.setting(id, "nightly") do
-          %{"time" => _} = setting -> Map.put(nightly, id, setting)
+          %{"time" => time} = setting when is_binary(time) -> Map.put(nightly, id, setting)
           _ -> Map.delete(nightly, id)
         end
       end)

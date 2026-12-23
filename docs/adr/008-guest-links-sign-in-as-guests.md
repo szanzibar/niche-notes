@@ -20,3 +20,7 @@ Each share remembers the link that made it, so turning one link off takes the no
 
 A guest gets the note's content, not the app. There is no tree, and the header shows only the title, which a guest can't change even with an edit link. Their tree doc stays, since nothing needs it gone.
 
+
+## Amendment 2026-12-23: a guest's edit opens in a second BEAM first
+
+A link can leak to anyone, and the Y.js library on the server is native code, so an edit that crashes it would take the server down for everyone. `NicheNotes.Canary` opens each guest's edit in a BEAM of its own, and the server refuses an edit that crashes it. It costs 84 MB from the first guest's edit on, and about 0.1 ms per edit. People with an account skip it, since they are family.

@@ -102,8 +102,12 @@ test('Settings turns alerts off for this device and back on, and a launch in bet
   // stand-in that says when it is gone, on a device that allows notifications.
   await page.addInitScript(() => {
     Object.defineProperty(Notification, 'permission', { get: () => 'granted' })
-    const key = (bytes: number[]) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-    const json = { endpoint: 'https://push.example/e2e', keys: { p256dh: key([4, ...Array(64).fill(7)]), auth: key(Array(16).fill(7)) } }
+    // The example keys from RFC 8291, since the server refuses ones it couldn't encrypt an alert with.
+    const keys = {
+      p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+      auth: 'BTBZMqHH6r4Tts7J_aSIgg',
+    }
+    const json = { endpoint: 'https://push.example/e2e', keys }
     const subscription = { toJSON: () => json, unsubscribe: async () => !localStorage.setItem('unsubscribed', 'yes') }
     const pushManager = {
       getSubscription: async () => (localStorage.getItem('unsubscribed') ? null : subscription),

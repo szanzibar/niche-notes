@@ -146,6 +146,34 @@ defmodule NicheNotesWeb.DocChannelTest do
     assert Docs.setting(me.id, "nightly") == nil
   end
 
+  test "a guest's edit too deeply nested for Y.js is refused, in the note and in their own tree, and their next one lands",
+       %{me: me, note: note} do
+    {:ok, _} = Docs.open(note, me.id)
+    :ok = Docs.create_link(note, me.id, "an-edit-link-token", false)
+    {:ok, guest} = NicheNotes.Accounts.create_guest()
+    :ok = "an-edit-link-token" |> Docs.by_link() |> Docs.join(guest.id)
+
+    # Deep enough to crash the canary, and not the server these tests run in.
+    nested =
+      <<1, 1, 5, 0, 0x28, 1, 4, "meta", 5, "title", 1>> <>
+        :binary.copy(<<117, 1>>, 1500) <> <<126, 0>>
+
+    doc = Yex.Doc.new()
+    Yex.Map.set(Yex.Doc.get_map(doc, "meta"), "title", "Party")
+    {:ok, fine} = Yex.encode_state_as_update(doc)
+
+    for id <- [note, guest.id] do
+      {:ok, _, channel} = join_doc(guest, id, 0)
+
+      ref = push(channel, "update", %{"update" => Base.encode64(nested)})
+      assert_reply ref, :error, %{reason: "invalid"}, 5_000
+
+      ref = push(channel, "update", %{"update" => Base.encode64(fine)})
+      assert_reply ref, :ok, _, 5_000
+      assert {[{_, ^fine}], _} = Docs.updates_since(id, 0)
+    end
+  end
+
   test "a device that places a note without having seen the place its person chose gets them an alert",
        %{me: me, note: note} do
     {:ok, _} = Docs.open(note, me.id)

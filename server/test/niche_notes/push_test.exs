@@ -36,6 +36,27 @@ defmodule NicheNotes.PushTest do
              "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN"
   end
 
+  test "a subscription no alert could be sent to is never stored" do
+    me = user!("me")
+    {public, _} = :crypto.generate_key(:ecdh, :prime256v1)
+    auth = encode(:crypto.strong_rand_bytes(16))
+    good = %{"p256dh" => encode(public), "auth" => auth}
+    off_curve = %{"p256dh" => encode(<<4>> <> :binary.copy(<<1>>, 64)), "auth" => auth}
+
+    assert {:error, _} =
+             Push.subscribe(me.id, %{"endpoint" => "https://", "keys" => good}, "Etc/UTC")
+
+    assert_raise ErlangError, fn ->
+      Push.subscribe(
+        me.id,
+        %{"endpoint" => "https://push.example/me", "keys" => off_curve},
+        "Etc/UTC"
+      )
+    end
+
+    assert Push.subscriptions([me.id]) == []
+  end
+
   test "a push is signed for its push service, and a device that unsubscribed is forgotten" do
     me = user!("me")
     {public, _} = :crypto.generate_key(:ecdh, :prime256v1)
