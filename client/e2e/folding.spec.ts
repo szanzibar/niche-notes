@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import type { Editor } from '@tiptap/react'
-import { lineEnd, lineStart, newNote, phoneOnly, row, shareWith, signIn, test, uid } from './helpers'
+import { highlighted, lineEnd, lineStart, newNote, phoneOnly, row, shareWith, signIn, test, uid } from './helpers'
 
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const body = (page: Page) => page.locator('.editor-body')
@@ -68,18 +68,11 @@ test('a line with lines nested under it folds them away with its chevron and bac
   await expect(body(page).locator('> ul > li > div > p')).toHaveText(['Groceries list', 'Mi', 'Hardware'])
 })
 
-test('a line indented into a folded line unfolds it, and Find in note skips folded lines', async ({ browser }) => {
+test('a line indented into a folded line unfolds it', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await groceries(page)
   await chevron(page, 'Groceries').click()
   await expect(line(page, 'Milk')).toBeHidden()
-
-  const field = page.getByLabel('Find in note')
-  await page.keyboard.press('ControlOrMeta+f')
-  await page.keyboard.type('eggs')
-  await expect(page.getByText('No matches.')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(field).toBeHidden()
 
   await line(page, 'Hardware').click()
   await page.keyboard.press('Tab')
@@ -499,7 +492,7 @@ for (const [width, height] of [
     ])
   })
 
-test('Find in note skips a folded heading’s section, and opening a note at a line inside it unfolds it', async ({
+test('opening a note at a line inside a folded heading’s section unfolds it', async ({
   browser,
 }) => {
   const page = await signIn(browser, `alice-${uid()}`)
@@ -512,16 +505,81 @@ test('Find in note skips a folded heading’s section, and opening a note at a l
   await fold(page, 'Fruit').click()
   await expect(line(page, 'Apples')).toBeHidden()
 
-  await page.keyboard.press('ControlOrMeta+f')
-  await page.keyboard.type('lemons')
-  await expect(page.getByText('No matches.')).toBeVisible()
-  await page.keyboard.press('Escape')
-
   await page.getByRole('button', { name: /^Due \(/ }).click()
   await page.getByRole('list', { name: 'Today', exact: true }).getByRole('button', { name: /Apples/ }).click()
   await expect(line(page, 'Apples')).toBeVisible()
   await expect(para(page, 'Lemons')).toBeVisible()
   await expect(fold(page, 'Fruit')).toHaveAttribute('aria-label', 'Collapse')
+})
+
+test('Find in note unfolds what hides the match it is on, and folds it again on the way to the next', async ({ browser }) => {
+  const name = `alice-${uid()}`
+  const page = await signIn(browser, name)
+  await outline(page)
+  await fold(page, 'Citrus').click()
+  await fold(page, 'Fruit').click()
+  await fold(page, 'Veg').click()
+  await expect(para(page, 'Kale')).toBeHidden()
+
+  // The l and the le on the way to Lemons match Apples and Kale too.
+  await page.keyboard.press('ControlOrMeta+f')
+  await page.keyboard.type('lem')
+  await expect(page.getByText('1 of 1')).toBeVisible()
+  await expect(para(page, 'Lemons')).toBeInViewport()
+  await expect(para(page, 'Kale')).toBeHidden()
+  await highlighted(page, 'find-current').toBe('Lem')
+
+  await page.getByLabel('Find in note').fill('le')
+  await expect(page.getByText('1 of 3')).toBeVisible()
+  await highlighted(page, 'find-current').toBe('le')
+  await expect(para(page, 'Apples')).toBeVisible()
+  await expect(para(page, 'Lemons')).toBeHidden()
+  await page.keyboard.press('Shift+Enter')
+  await expect(page.getByText('3 of 3')).toBeVisible()
+  await expect(para(page, 'Kale')).toBeVisible()
+  await expect(para(page, 'Apples')).toBeHidden()
+
+  // Folding the match away by hand takes its mark along, and closing the box leaves the note as it is.
+  await fold(page, 'Veg').click()
+  await expect(para(page, 'Kale')).toBeHidden()
+  await highlighted(page, 'find-current').toBe('')
+  await page.getByLabel('Find in note').press('Enter')
+  await expect(para(page, 'Apples')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByLabel('Find in note')).toBeHidden()
+  await expect(para(page, 'Apples')).toBeVisible()
+
+  const second = await signIn(browser, name)
+  await row(second, 'Shop').click()
+  await expect(heading(second, 'Fruit')).toBeVisible()
+  await expect(para(second, 'Apples')).toBeHidden()
+  await expect(para(second, 'Kale')).toBeHidden()
+})
+
+test('a search result opens its note at the line with the match, unfolding what hides it', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await groceries(page)
+  await chevron(page, 'Groceries').click()
+  await expect(line(page, 'Eggs')).toBeHidden()
+  await newNote(page, 'Other')
+
+  const box = page.getByPlaceholder('Search notes')
+  await box.fill('egg')
+  await page.getByRole('option').filter({ hasText: 'Lists' }).getByRole('button').click()
+  await expect(line(page, 'Eggs')).toBeInViewport()
+  await expect(body(page)).toBeFocused()
+  await page.keyboard.type(' x12')
+  await expect(line(page, 'Eggs x12')).toBeVisible()
+
+  // The same note, open already, goes to the next search's line too.
+  await chevron(page, 'Groceries').click()
+  await expect(line(page, 'Milk')).toBeHidden()
+  await box.fill('milk')
+  await box.press('Enter')
+  await expect(line(page, 'Milk')).toBeVisible()
+  await expect(body(page)).toBeFocused()
+  await page.keyboard.type('!')
+  await expect(line(page, 'Milk!')).toBeVisible()
 })
 
 const order = (page: Page) => body(page).locator('> :is(h1, h2, p):not(:has(br.ProseMirror-trailingBreak:only-child))')

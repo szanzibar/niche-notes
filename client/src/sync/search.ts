@@ -4,6 +4,7 @@ import { inTrash, nodes, titleOf } from './tree'
 export interface Hit {
   id: string
   snippet: string
+  inText: boolean
 }
 
 const WORD = /[\p{L}\p{N}]/u
@@ -45,5 +46,5 @@ export function search(
     }
     hits.push({ id, snippet, rank, recency: order.get(id) ?? recent.length })
   }
-  return hits.sort((a, b) => a.rank - b.rank || a.recency - b.recency).map(({ id, snippet }) => ({ id, snippet }))
+  return hits.sort((a, b) => a.rank - b.rank || a.recency - b.recency).map(({ id, snippet, rank }) => ({ id, snippet, inText: rank === 3 }))
 }

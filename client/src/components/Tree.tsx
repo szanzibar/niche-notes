@@ -108,13 +108,13 @@ function markOf(ids: string[], { parent, index }: Spot): Mark {
   return { into: parent, line: { row: last, edge: 'bottom', depth } }
 }
 
-// A note opens over the list, never over another note, so back always returns to the list. With a line, it opens
-// with the cursor at the end of that line.
+// A note opens over the list, never over another note, so back always returns to the list. With a line, or
+// words to find, it opens with the cursor at the end of that line or of the first one with those words.
 function useShowNote() {
   const navigate = useNavigate()
   const open = useMatch('/n/:id') != null
-  return (id: string, line?: string) =>
-    navigate(`/n/${id}${line == null ? '' : `?line=${encodeURIComponent(line)}`}`, { replace: open })
+  return (id: string, at?: { line: string } | { find: string }) =>
+    navigate(`/n/${id}${at ? `?${new URLSearchParams(at)}` : ''}`, { replace: open })
 }
 
 // The token lets the widget read from the server while the app is closed. The tree is the user's own doc, and a
@@ -132,7 +132,7 @@ function handOff(widget: string, id: string) {
 function useOpenNote() {
   const showNote = useShowNote()
   const widget = useMatch('/widget/:id')?.params.id
-  return (id: string) => (widget ? handOff(widget, id) : showNote(id))
+  return (id: string, at?: { find: string }) => (widget ? handOff(widget, id) : showNote(id, at))
 }
 
 export function Tree({ open }: { open?: string }) {
@@ -147,8 +147,8 @@ export function Tree({ open }: { open?: string }) {
   const widget = useMatch('/widget/:id')?.params.id
   // Export picks a note in this same tree, from Settings, and a tap downloads it.
   const [exporting, setExporting] = useState(false)
-  const openNote = (id: string) => {
-    if (!exporting) return openOrHandOff(id)
+  const openNote = (id: string, at?: { find: string }) => {
+    if (!exporting) return openOrHandOff(id, at)
     setExporting(false)
     void import('./markdown').then(({ exportNote }) => exportNote(id))
   }
@@ -179,7 +179,7 @@ export function Tree({ open }: { open?: string }) {
   const searchTrash = prefs.get('searchTrash') !== false
   const searchChecked = prefs.get('searchChecked') === true
   const hits = search(query, { trash: searchTrash, checked: searchChecked, recent: ranking })
-  const matched = new Map(hits.map((hit) => [hit.id, hit.snippet]))
+  const matched = new Map(hits.map((hit) => [hit.id, hit]))
   // A result unfolds on its own, apart from the tree and from the same note listed elsewhere in the results.
   const [unfolded, setUnfolded] = useState(new Set<string>())
   if (!searchOpen && unfolded.size > 0) setUnfolded(new Set())
@@ -370,13 +370,17 @@ export function Tree({ open }: { open?: string }) {
     searchField.current?.blur()
   }
 
+  const openResult = (i: number) => {
+    const { id } = results[i]
+    setCursor(query ? i : 0)
+    openNote(id, matched.get(id)?.inText ? { find: query.trim() } : undefined)
+  }
+
   const onSearchKey = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') setCursor(Math.min(cursor + 1, results.length - 1))
     else if (e.key === 'ArrowUp') setCursor(Math.max(cursor - 1, 0))
-    else if (e.key === 'Enter' && results[cursor]) {
-      setCursor(query ? cursor : 0)
-      openNote(results[cursor].id)
-    } else if (e.key === 'Escape') closeSearch()
+    else if (e.key === 'Enter' && results[cursor]) openResult(cursor)
+    else if (e.key === 'Escape') closeSearch()
     else return
     e.preventDefault()
   }
@@ -511,7 +515,7 @@ export function Tree({ open }: { open?: string }) {
                   const active = selected === result.id
                   const muted = active ? 'text-on-accent/80' : 'text-ink-muted'
                   const open = unfolded.has(result.path)
-                  const snippet = matched.get(result.id)
+                  const snippet = matched.get(result.id)?.snippet
                   return (
                     <li
                       key={result.path}
@@ -543,10 +547,7 @@ export function Tree({ open }: { open?: string }) {
                         type="button"
                         aria-current={active ? 'page' : undefined}
                         className="flex min-w-0 flex-1 flex-col py-2 text-left"
-                        onClick={() => {
-                          setCursor(query ? i : 0)
-                          openNote(result.id)
-                        }}
+                        onClick={() => openResult(i)}
                       >
                         <span className="flex w-full items-baseline gap-2">
                           <NoteTitle id={result.id} depth={result.depth} active={active} />
@@ -627,7 +628,7 @@ export function Tree({ open }: { open?: string }) {
                                   <button
                                     type="button"
                                     className="flex min-w-0 flex-1 items-baseline gap-2 py-2 text-left"
-                                    onClick={() => showNote(id, line.text)}
+                                    onClick={() => showNote(id, { line: line.text })}
                                   >
                                     <span className="min-w-0 flex-1 truncate">{line.text}</span>
                                     <span

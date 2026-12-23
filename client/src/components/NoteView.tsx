@@ -54,7 +54,7 @@ import {
   UncheckAllIcon,
 } from './icons'
 import { contentExtensions, markdownPaste } from './content'
-import { find, FindInNote } from './find'
+import { find, FindInNote, matchesIn } from './find'
 import { History } from './History'
 import { LinkCards } from './LinkCards'
 import { Links } from './links'
@@ -235,8 +235,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         Assignees(() => people(id)),
         Suggestions,
         Links(doc),
-        FindInNote(hidingChecked),
-        // After FindInNote, which reads its folds, since TipTap applies the later of two extensions first.
+        FindInNote(id, hidingChecked),
         FoldLines(id),
         Collaboration.configure({
           document: doc,
@@ -334,8 +333,9 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
   }, [editor, locked])
 
   // Opening a note means writing in it: an empty title first, otherwise where this device left the
-  // cursor, or the end of the text. A link from a calendar event or a widget line names its line instead. A line
-  // edited since, or that reaches this device only after the note opens, isn't found, so the note opens as usual.
+  // cursor, or the end of the text. A link from a calendar event or a widget line names its line instead, and
+  // a search result the words to find. A line edited since, or that reaches this device only after the note opens,
+  // isn't found, so the note opens as usual.
   useEffect(() => {
     if (!editor || locked) return
     const params = new URLSearchParams(search)
@@ -349,6 +349,8 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         return end == null
       })
     }
+    const match = matchesIn(editor.state.doc, params.get('find') ?? '', hidingChecked())[0]
+    if (match) end = editor.state.doc.resolve(match.from).end()
     const linked = end != null
     if (end == null && titleRef.current && !titleRef.current.value) {
       titleRef.current.focus()

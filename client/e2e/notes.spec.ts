@@ -59,8 +59,10 @@ test('a note reopens where this device left the cursor, even after a reload and 
   await expect(async () => {
     await search.fill('')
     await search.fill('zero')
-    await page.getByRole('option').filter({ hasText: 'Long' }).click({ timeout: 500 })
+    await expect(page.getByRole('option').filter({ hasText: 'Long' })).toBeVisible({ timeout: 500 })
   }).toPass()
+  await page.getByRole('button', { name: 'Clear search' }).click()
+  await row(page, 'Long').click()
   await expect(page.locator('.editor-body')).toBeFocused()
   await page.keyboard.type('!')
   // The phone's caret and name sit on its own line.
