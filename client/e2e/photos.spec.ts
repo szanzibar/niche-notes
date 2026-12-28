@@ -152,7 +152,8 @@ test('outside a task list a photo is a block of its own, and never splits a list
   const ids = () => body(page).evaluate((el) => (el as HTMLElement & { editor: Editor }).editor.state.doc.content.content.map((node) => node.attrs.photo).filter(Boolean))
   const before = await ids()
   await addPhoto(page)
-  await expect.poll(async () => (await ids()).slice(0, 2)).toEqual(before)
+  await expect(block(page)).toHaveCount(3)
+  expect((await ids()).slice(0, 2)).toEqual(before)
   expect(await blocks(page)).toEqual(['bulletList:flourwater', 'photo:', 'paragraph:Mix it.', 'photo:', 'photo:', 'paragraph:'])
 
   // The keyboard alone selects a photo and deletes it.

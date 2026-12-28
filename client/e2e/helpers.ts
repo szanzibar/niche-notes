@@ -108,19 +108,26 @@ export const rowTitles = (page: Page) =>
 export const settle = (page: Page) =>
   page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
 
-// Rows in the local update log, how many the server has not acknowledged yet, and the catch-up cursor.
+// Rows in the local update log, how many the server has not acknowledged yet, the catch-up cursor, and the titles the
+// next launch starts with.
 export const localRows = (page: Page) =>
   page.evaluate(
     () =>
-      new Promise<{ total: number; unsent: number; cursor: unknown }>((resolve) => {
+      new Promise<{ total: number; unsent: number; cursor: unknown; titles: unknown[] }>((resolve) => {
         const open = indexedDB.open('niche-notes')
         open.onsuccess = () => {
-          const tx = open.result.transaction(['updates', 'kv'])
+          const tx = open.result.transaction(['updates', 'kv', 'docs'])
           const all = tx.objectStore('updates').getAll()
           const cursor = tx.objectStore('kv').get('cursor')
+          const docs = tx.objectStore('docs').getAll()
           tx.oncomplete = () => {
             const rows = all.result as { seq: number | null }[]
-            resolve({ total: rows.length, unsent: rows.filter((r) => r.seq == null).length, cursor: cursor.result?.value })
+            resolve({
+              total: rows.length,
+              unsent: rows.filter((r) => r.seq == null).length,
+              cursor: cursor.result?.value,
+              titles: docs.result.map((doc: { meta?: { title?: string } }) => doc.meta?.title),
+            })
           }
         }
       }),

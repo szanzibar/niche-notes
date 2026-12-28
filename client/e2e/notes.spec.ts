@@ -380,6 +380,8 @@ test('the new-note link starts a note on top in its title, and opens that note a
   await expect(page.getByPlaceholder('Title')).toBeFocused()
   await expect.poll(() => rowTitles(page)).toEqual(['Untitled', 'Groceries'])
 
+  // The next launch knows only what this one saved, and a page load right behind a key can beat the save.
+  await expect.poll(() => localRows(page)).toMatchObject({ unsent: 0 })
   await page.reload()
   await page.goto('/?new')
   await expect(page).toHaveURL(blank)
@@ -388,6 +390,7 @@ test('the new-note link starts a note on top in its title, and opens that note a
 
   await page.keyboard.type('Hardware')
   await expect.poll(() => rowTitles(page)).toEqual(['Hardware', 'Groceries'])
+  await expect.poll(async () => (await localRows(page)).titles).toContain('Hardware')
   await page.goto('/?new')
   await expect(page).not.toHaveURL(blank)
   await expect.poll(() => rowTitles(page)).toEqual(['Untitled', 'Hardware', 'Groceries'])
