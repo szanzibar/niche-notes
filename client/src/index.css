@@ -215,10 +215,12 @@ body:has(.photo-frame[data-resizing]) .drag-handle { visibility: hidden; }
 .editor-body pre { background: var(--code-bg, var(--sunken)); border: var(--pre-border, 2px solid var(--border)); border-radius: var(--code-radius, 0); box-shadow: var(--code-shadow, none); padding: 0.75rem 1rem; overflow-x: auto; line-height: 1.45; }
 .editor-body pre code { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
 /* A table wider than the note scrolls sideways on its own, and the page stays put. */
-.editor-body .tableWrapper { overflow-x: auto; }
+.editor-body .tableWrapper { overflow-x: auto; padding: var(--cell-bleed, 0); }
 /* Columns fit their text, so short values don't wrap, and a long one wraps at a readable width. */
 .editor-body table { border-collapse: collapse; width: max-content; }
-.editor-body :is(td, th) { border: var(--cell-border, 2px solid var(--border)); padding: 0.2rem 0.5rem; min-width: 4rem; vertical-align: top; text-align: left; }
+.editor-body :is(td, th) { border: var(--cell-border, 2px solid var(--border)); padding: 0.2rem 0.5rem; min-width: 4rem; position: relative; vertical-align: top; text-align: left; }
+/* A look can draw the lines itself, centered on the cells' edges, so neighbors draw a shared line in the same place. */
+.editor-body :is(td, th)::after { content: var(--cell-lines, none); position: absolute; inset: calc(var(--cell-bleed, 0px) * -1); background: var(--border); mask: var(--cell-mask); -webkit-mask: var(--cell-mask); pointer-events: none; }
 .editor-body :is(td, th) > p { margin: 0; max-width: 16rem; }
 .editor-body th { background: var(--bg); font-weight: 700; }
 .editor-body .selectedCell { background: color-mix(in srgb, var(--accent) 35%, var(--bg)); }

@@ -73,3 +73,17 @@ test('the table tools add and delete rows and columns, and another device sees t
   await page.getByRole('button', { name: 'Delete table' }).click()
   await expect(other.locator('.editor-body table')).toHaveCount(0)
 })
+
+test("Organic draws a table's lines in pen, and a table that fits doesn't scroll", async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Organic', exact: true }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await newNote(page, 'Swimming', 'Lengths')
+  await page.getByRole('button', { name: 'Table', exact: true }).click()
+
+  const wrapper = page.locator('.editor-body .tableWrapper')
+  await expect(wrapper).toBeVisible()
+  expect(await wrapper.locator('td').first().evaluate((el) => getComputedStyle(el, '::after').maskImage)).toContain('svg')
+  expect(await wrapper.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0])
+})
