@@ -41,7 +41,7 @@ export const FindInNote = (note: string, hiding: () => boolean) =>
             const meta = tr.getMeta(find) as { query: string } | { step: 1 | -1 } | undefined
             const count = was.matches.length
             if (meta && 'step' in meta) return { ...was, current: count && (was.current + meta.step + count) % count }
-            if (!meta && !tr.docChanged) return was
+            if (!meta && !tr.docChanged && tr.getMeta('hideChecked') !== 'mode') return was
             const query = meta ? meta.query : was.query
             const matches = matchesIn(state.doc, query, hiding())
             // Someone else's edit redraws the whole note, so the current match keeps its number rather than its place.

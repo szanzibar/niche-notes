@@ -1583,8 +1583,11 @@ const toggle = (note: string, view: EditorView, at: number) => {
   })
   const id = line.attrs.id && !shared ? line.attrs.id : crypto.randomUUID()
   if (id !== line.attrs.id) view.dispatch(view.state.tr.setNodeMarkup(at, undefined, { ...line.attrs, id }).setMeta('addToHistory', false))
-  const folded = [...foldedLines.getState(view.state)!]
-  writeFolds(note, folded.includes(line.attrs.id) ? folded.filter((other) => other !== id) : [...folded, id])
+  const folded = foldedLines.getState(view.state)!
+  const fold = !folded.has(line.attrs.id)
+  const toggled = (ids: Iterable<string>) => [...ids].filter((other) => other !== id).concat(fold ? id : [])
+  view.dispatch(view.state.tr.setMeta(foldedLines, new Set(toggled(folded))))
+  writeFolds(note, toggled(folds().get(note) ?? []))
 }
 
 const FOLDED_TYPES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'codeBlock', 'horizontalRule']
@@ -1711,16 +1714,22 @@ export const FoldLines = (note: string) =>
             const holds = foldsHolding(state.selection.$from, folded)
             if (!holds.length) return null
             if (transactions.some((tr) => (tr.docChanged && !tr.getMeta(ySyncPluginKey)) || tr.getMeta(foldedLines) === 'reveal')) {
-              const open = [...folded].filter((id) => !holds.some((hold) => hold.id === id))
+              const open = (ids: Iterable<string>) => [...ids].filter((id) => !holds.some((hold) => hold.id === id))
               // Writing the tree now would redraw the note while this transaction is still being applied.
-              queueMicrotask(() => writeFolds(note, open))
-              return state.tr.setMeta(foldedLines, new Set(open))
+              queueMicrotask(() => writeFolds(note, open(folds().get(note) ?? [])))
+              return state.tr.setMeta(foldedLines, new Set(open(folded)))
             }
             return state.tr.setSelection(TextSelection.create(state.doc, holds[0].from - 1))
           },
           view: (view) => {
-            const changed = ({ keysChanged }: { keysChanged: Set<string> }) => {
-              if (keysChanged.has(note)) view.dispatch(view.state.tr.setMeta(foldedLines, new Set(folds().get(note))))
+            const changed = ({ changes }: Y.YMapEvent<string[]>) => {
+              const change = changes.keys.get(note)
+              if (!change) return
+              // A saved fold that Find opened stays open.
+              const folded = foldedLines.getState(view.state)!
+              const opened = new Set((change.oldValue as string[] | undefined)?.filter((id) => !folded.has(id)))
+              const now = (folds().get(note) ?? []).filter((id) => !opened.has(id))
+              view.dispatch(view.state.tr.setMeta(foldedLines, new Set(now)))
             }
             folds().observe(changed)
             // The floating handle has selected the heading by now, and a folded one takes its section along.

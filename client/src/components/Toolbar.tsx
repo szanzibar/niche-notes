@@ -55,7 +55,7 @@ import { addPreview, hasCard, linkAt, linkShown, previewable, previewsOf } from 
 import { assign, indentListItem, listPosition, outdentListItem, pickSuggestion, suggestions, toggleList, typedPerson } from './lists'
 import { Popover } from './Popover'
 import { ScrollRow } from './ScrollRow'
-import { cellCalculations, setCalculation } from './tables'
+import { chosenCalculation, previewCalculation, setCalculation } from './tables'
 
 const HINTS: [string[], string][] = [
   [[`${MOD}Z`, `${MOD}${SHIFT}Z`], 'Undo, Redo'],
@@ -229,7 +229,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   const everyDay = rule?.freq === 'WEEKLY' && rule.interval === 1 && rule.days.length === 7
   const daily = everyDay && !weekly
   const assignee = people.find((u) => u.id === line?.attrs.assignee)?.id ?? null
-  const calculations = cellCalculations(selection.$from)
+  const calculation = chosenCalculation(selection.$from)
   const typed = typedPerson.getState(editor.state)?.at
   const suggested = suggestions.getState(editor.state)
 
@@ -754,7 +754,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                 open={row === 'calculate'}
                 onOpenChange={(open) => setRow(open ? 'calculate' : null)}
                 trigger={
-                  <Tool label="Calculate" active={row === 'calculate' || calculations?.chosen != null}>
+                  <Tool label="Calculate" active={row === 'calculate' || calculation != null}>
                     <SumIcon className={ICON} />
                   </Tool>
                 }
@@ -765,17 +765,17 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                       ['sum', 'Sum', SumIcon],
                       ['average', 'Average', AverageIcon],
                     ] as const
-                  ).map(([calculation, name, Icon]) => {
-                    const chosen = calculations?.chosen === calculation
+                  ).map(([kind, name, Icon]) => {
+                    const chosen = calculation === kind
                     return (
                       <MenuItem
-                        key={calculation}
+                        key={kind}
                         icon={<Icon />}
                         aria-pressed={chosen}
-                        onClick={() => style(() => chain().command(setCalculation(chosen ? null : calculation)).run())}
+                        onClick={() => style(() => chain().command(setCalculation(chosen ? null : kind)).run())}
                       >
                         {name}
-                        <span className="ml-auto pl-4 font-normal">{calculations?.[calculation]}</span>
+                        <span className="ml-auto pl-4 font-normal">{previewCalculation(selection.$from, kind)}</span>
                       </MenuItem>
                     )
                   })}

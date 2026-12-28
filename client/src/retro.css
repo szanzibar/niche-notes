@@ -545,8 +545,9 @@ html[data-look="retro"] :is([data-popover], [data-window]) [data-section]:not([d
 }
 html[data-look="retro"] [data-menu-item] {
   gap: 8px;
+  position: relative;
   height: calc(var(--row) - 2px);
-  padding: 0 18px 0 4px;
+  padding: 0 calc(var(--box) + 5px) 0 4px;
   background: none;
   color: var(--ink);
   font-weight: 400;
@@ -554,10 +555,10 @@ html[data-look="retro"] [data-menu-item] {
 html[data-look="retro"] [data-menu-item]:hover:not(:disabled) { background: var(--sel); color: var(--on-sel); }
 html[data-look="retro"] [data-menu-item][aria-pressed="true"]::after {
   content: "";
-  flex-shrink: 0;
+  position: absolute;
+  right: 3px;
   width: var(--box);
   height: var(--box);
-  margin-left: auto;
   background: var(--ink);
   mask: var(--tick-mask);
   -webkit-mask: var(--tick-mask);

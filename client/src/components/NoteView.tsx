@@ -337,7 +337,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
   // a search result the words to find. A line edited since, or that reaches this device only after the note opens,
   // isn't found, so the note opens as usual.
   useEffect(() => {
-    if (!editor || locked) return
+    if (!editor) return
     const params = new URLSearchParams(search)
     const line = params.get('line')
     const at = Number(params.get('at') ?? 0)
@@ -352,6 +352,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
     const match = matchesIn(editor.state.doc, params.get('find') ?? '', hidingChecked())[0]
     if (match) end = editor.state.doc.resolve(match.from).end()
     const linked = end != null
+    if (locked && !linked) return
     if (end == null && titleRef.current && !titleRef.current.value) {
       titleRef.current.focus()
       return
@@ -373,7 +374,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
       .run()
     // ProseMirror's own focus puts the cursor in the page at once. TipTap's leaves the browser's caret at the start on
     // Android for a moment, and the cursor jumps there if anything on the page changes meanwhile.
-    editor.view.focus()
+    if (!locked) editor.view.focus()
     const center = () => {
       const { node } = editor.view.domAtPos(editor.state.selection.head)
       const element = node instanceof Element ? node : node.parentElement

@@ -1,6 +1,6 @@
 import type { Node, ResolvedPos } from '@tiptap/pm/model'
 import { type EditorState, Plugin, PluginKey, Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
-import { cellAround, TableMap } from '@tiptap/pm/tables'
+import { cellAround, CellSelection, TableMap } from '@tiptap/pm/tables'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { Extension } from '@tiptap/react'
 
@@ -17,7 +17,8 @@ const DECIMAL = (1.5).toLocaleString().includes(',') ? ',' : '.'
 
 function parseNumber(text: string) {
   const [, minus, before, minusAfter, digits, after] = NUMBER.exec(text.trim()) ?? []
-  if (!digits) return null
+  // Longer numbers don't fit a JavaScript number exactly.
+  if (!digits || digits.length > 15) return null
   const groups = digits.split(/[.,]/)
   const marks = digits.match(/[.,]/g) ?? []
   // One mark before three digits, as in 1,200 or 14.532, reads the way this device writes numbers.
@@ -32,9 +33,10 @@ function parseNumber(text: string) {
   return { value: minus || minusAfter ? -value : value, decimals: decimals.length, before, after }
 }
 
-// Text typed into a cell takes the place of its result.
+// A cell shows its result while it is empty, which is one line with nothing on it.
+const isEmpty = (cell: Node) => cell.content.size === 2
 const calculationOf = (cell: Node): Calculation | null =>
-  cell.textContent === '' && Object.hasOwn(CALCULATIONS, cell.attrs.calculation ?? '') ? cell.attrs.calculation : null
+  isEmpty(cell) && Object.hasOwn(CALCULATIONS, cell.attrs.calculation ?? '') ? cell.attrs.calculation : null
 
 // What the calculation makes of the numbers in the cell's column, leaving out its header and the cell itself.
 function calculate(calculation: Calculation, table: Node, cellPos: number) {
@@ -108,13 +110,16 @@ export const Calculations = Extension.create({
   },
 })
 
-// What the cell at the cursor calculates, and what each calculation would show there.
-export function cellCalculations($from: ResolvedPos) {
+// What the cell at the cursor calculates.
+export function chosenCalculation($from: ResolvedPos) {
+  const cell = cellAround($from)?.nodeAfter
+  return cell ? calculationOf(cell) : null
+}
+
+// What a calculation would show in the cell at the cursor.
+export function previewCalculation($from: ResolvedPos, calculation: Calculation) {
   const $cell = cellAround($from)
-  if (!$cell) return null
-  const table = $cell.node(-1)
-  const preview = (calculation: Calculation) => calculate(calculation, table, $cell.pos - $cell.start(-1))
-  return { chosen: calculationOf($cell.nodeAfter!), sum: preview('sum'), average: preview('average') }
+  return $cell && calculate(calculation, $cell.node(-1), $cell.pos - $cell.start(-1))
 }
 
 // Makes the cell at the cursor calculate, in place of its text, or empties it.
@@ -122,7 +127,7 @@ export const setCalculation =
   (calculation: Calculation | null) =>
   ({ state, tr }: { state: EditorState; tr: Transaction }) => {
     const { pos, nodeAfter: cell } = cellAround(state.selection.$from)!
-    if (cell!.textContent) tr.replaceWith(pos + 1, pos + cell!.nodeSize - 1, state.schema.nodes.paragraph.create())
+    if (!isEmpty(cell!)) tr.replaceWith(pos + 1, pos + cell!.nodeSize - 1, state.schema.nodes.paragraph.create())
     tr.setNodeAttribute(pos, 'calculation', calculation)
     tr.setSelection(TextSelection.create(tr.doc, pos + 2))
     return true
@@ -134,8 +139,15 @@ export const TableKeys = Extension.create({
     // A result deletes like the text it looks like.
     const clearResult = () => {
       const { selection } = this.editor.state
-      const cell = selection.empty && cellAround(selection.$from)?.nodeAfter
-      return Boolean(cell && calculationOf(cell)) && this.editor.commands.command(setCalculation(null))
+      if (selection instanceof CellSelection) {
+        this.editor.commands.command(({ tr }) => {
+          selection.forEachCell((cell, pos) => cell.attrs.calculation && tr.setNodeAttribute(pos, 'calculation', null))
+          return true
+        })
+        // The table's own Backspace empties the cells.
+        return false
+      }
+      return selection.empty && chosenCalculation(selection.$from) != null && this.editor.commands.command(setCalculation(null))
     }
     return {
       Backspace: clearResult,

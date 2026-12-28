@@ -163,7 +163,7 @@ test('a cell above the rows sums its column as rows are added, on every device a
   expect(file).toMatch(/\| Total +\| 194\.5 +\|/)
 })
 
-test('a result goes away with Backspace, a second pick or typed text, and Undo brings it back', async ({ browser }) => {
+test('a result goes away with Backspace or a second pick, Undo brings it back, and typed text shows in its place', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Costs', 'House')
   await pasteTable(page, [['What', 'Cost'], ['Paint', '€12.50'], ['Brush', '€7.50'], ['Total', '20']])
@@ -183,19 +183,39 @@ test('a result goes away with Backspace, a second pick or typed text, and Undo b
   expect(await result(page, 3, 1)).toBe('none')
 
   await pick(page, 3, 1, 'Sum')
-  await page.keyboard.type('about 20')
-  await expect(cell(page, 3, 1)).toHaveText('about 20')
+  await page.keyboard.type('20')
+  await expect(cell(page, 3, 1)).toHaveText('20')
   expect(await result(page, 3, 1)).toBe('none')
+  for (const _ of '20') await page.keyboard.press('Backspace')
+  expect(await result(page, 3, 1)).toBe('€20.00')
 
   // Return in a last row that holds only a result adds a row instead of removing it.
   await cell(page, 3, 0).click()
   await settle(page)
   await page.keyboard.press(lineEnd)
   for (const _ of 'Total') await page.keyboard.press('Backspace')
-  await pick(page, 3, 1, 'Sum')
+  await cell(page, 3, 1).click()
+  await settle(page)
   await page.keyboard.press('Enter')
   await expect(page.locator('.editor-body tr')).toHaveCount(5)
   expect(await result(page, 3, 1)).toBe('€20.00')
+
+  // A line break is text too, so Backspace takes it before the result.
+  await cell(page, 3, 1).click()
+  await settle(page)
+  await page.keyboard.press('Shift+Enter')
+  expect(await result(page, 3, 1)).toBe('none')
+  await page.keyboard.press('Backspace')
+  expect(await result(page, 3, 1)).toBe('€20.00')
+
+  // Backspace over several selected cells takes their results along.
+  await cell(page, 3, 1).click()
+  await settle(page)
+  await page.keyboard.press('Shift+ArrowUp')
+  await expect(page.locator('.editor-body .selectedCell')).toHaveCount(2)
+  await page.keyboard.press('Backspace')
+  await expect(cell(page, 2, 1)).toHaveText('')
+  expect(await result(page, 3, 1)).toBe('none')
 })
 
 for (const [locale, values, total] of [
@@ -204,6 +224,7 @@ for (const [locale, values, total] of [
   ['en-US', ['14 kWh', '1.234,5 kWh', '1,000,000 kWh'], '1,001,248.5 kWh'],
   ['en-US', ['-€5', '€2'], '-€3'],
   ['en-US', ['3 eggs', '2 rolls'], '5'],
+  ['en-US', [`0.${'1'.repeat(101)}`, '9'.repeat(309), '5'], '5'],
   ['en-US', ['soon'], '–'],
 ] as const) {
   test(`in ${locale}, ${values.join(' and ')} sum to ${total}`, async ({ browser }) => {

@@ -554,6 +554,44 @@ test('Find in note unfolds what hides the match it is on, and folds it again on 
   await expect(heading(second, 'Fruit')).toBeVisible()
   await expect(para(second, 'Apples')).toBeHidden()
   await expect(para(second, 'Kale')).toBeHidden()
+
+  // Another fold changes only itself: what Find opened stays open here and folded everywhere else.
+  await fold(page, 'Veg').click()
+  await expect(para(page, 'Kale')).toBeVisible()
+  await expect(para(page, 'Apples')).toBeVisible()
+  await expect(para(second, 'Kale')).toBeVisible()
+  await expect(para(second, 'Apples')).toBeHidden()
+  await fold(page, 'Fruit').click()
+  await expect(para(page, 'Apples')).toBeHidden()
+})
+
+test('Find in note counts again when another device hides the checked tasks', async ({ browser }) => {
+  const name = `alice-${uid()}`
+  const page = await signIn(browser, name)
+  await groceries(page)
+  await page.getByRole('checkbox', { name: 'Task item checkbox for Hardware' }).check()
+  await page.keyboard.press('ControlOrMeta+f')
+  await page.keyboard.type('hardware')
+  await expect(page.getByText('1 of 1')).toBeVisible()
+
+  const second = await signIn(browser, name)
+  await row(second, 'Lists').click()
+  await second.getByRole('button', { name: 'More' }).click()
+  await second.getByRole('group', { name: 'Checked tasks' }).getByRole('button', { name: 'Hide' }).click()
+  await expect(page.getByText('No matches.')).toBeVisible()
+})
+
+test('a search result in the trash opens at its line too, without the cursor', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Long', 'First')
+  for (let i = 0; i < 40; i++) await page.keyboard.press('Enter')
+  await page.keyboard.type('Zucchini')
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'Delete note' }).click()
+  await page.getByPlaceholder('Search notes').fill('zucchini')
+  await page.getByRole('option').filter({ hasText: 'Long' }).getByRole('button').click()
+  await expect(para(page, 'Zucchini')).toBeInViewport()
+  await expect(body(page)).not.toBeFocused()
 })
 
 test('a search result opens its note at the line with the match, unfolding what hides it', async ({ browser }) => {
