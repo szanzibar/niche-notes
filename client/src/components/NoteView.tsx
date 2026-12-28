@@ -373,7 +373,9 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
     const match = matchesIn(editor.state.doc, params.get('find') ?? '', hidingChecked())[0]
     if (match) end = editor.state.doc.resolve(match.from).end()
     const linked = end != null
-    if (locked && !linked && !switched) return
+    const left = switched ? leftAt.get(id) : undefined
+    if (left != null) editor.view.dom.parentElement!.scrollTop = left
+    if (locked && !linked) return
     if (end == null && !switched && titleRef.current && !titleRef.current.value) {
       titleRef.current.focus()
       return
@@ -396,11 +398,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
     // ProseMirror's own focus puts the cursor in the page at once. TipTap's leaves the browser's caret at the start on
     // Android for a moment, and the cursor jumps there if anything on the page changes meanwhile.
     if (!locked && !switched) editor.view.focus()
-    const left = switched ? leftAt.get(id) : undefined
-    if (left != null) {
-      editor.view.dom.parentElement!.scrollTop = left
-      return
-    }
+    if (left != null) return
     const center = () => {
       const { node } = editor.view.domAtPos(editor.state.selection.head)
       const element = node instanceof Element ? node : node.parentElement
@@ -421,12 +419,12 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
   useEffect(() => {
     const focused = document.activeElement
     const keyboard = (navigator as Navigator & { virtualKeyboard?: { show(): void } }).virtualKeyboard
-    if (!editor || locked || !(focused instanceof HTMLElement) || !keyboard) return
+    if (!editor || locked || switched || !(focused instanceof HTMLElement) || !keyboard) return
     focused.setAttribute('virtualkeyboardpolicy', 'manual')
     keyboard.show()
     // Back to the default once Chrome has acted on it, so a later tap raises the keyboard as usual.
     setTimeout(() => focused.removeAttribute('virtualkeyboardpolicy'), 300)
-  }, [editor, locked, id, visit])
+  }, [editor, locked, id, visit, switched])
 
   // Anchored to the text, so someone else's edit above the cursor doesn't move where it reopens.
   useEffect(() => {

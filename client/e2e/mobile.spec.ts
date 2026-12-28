@@ -1,5 +1,5 @@
 import { expect, type Browser, type Locator } from '@playwright/test'
-import { display, lineEnd, newNote, row, shareWith, test, uid } from './helpers'
+import { display, lineEnd, newNote, row, shareWith, signIn, test, uid } from './helpers'
 
 const phone = async (browser: Browser, name: string) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
@@ -272,6 +272,42 @@ test('on a phone, the last note button goes back and forth between two notes, ea
   await row(page, 'Shopping').click()
   await expect(text).toBeFocused()
   await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0)
+})
+
+test('on a phone, the last note button opens a read-only note at its top, then where it was left, and a tool still acts at the cursor', async ({
+  browser,
+}) => {
+  const lines = Array.from({ length: 60 }, (_, i) => `Line ${i}`).join('\n')
+  const alice = await signIn(browser, `alice-${uid()}`)
+  await newNote(alice, 'Menu', lines)
+  const token = crypto.randomUUID()
+  const links = `/api/docs/${alice.url().split('/n/')[1]}/links`
+  await expect.poll(async () => (await alice.request.post(links, { data: { token, read_only: true } })).ok()).toBe(true)
+
+  const page = await phone(browser, `bob-${uid()}`)
+  const text = page.locator('.editor-body')
+  const body = page.locator('[data-body]')
+  await page.goto(`/s/${token}`)
+  await expect(text).toHaveAttribute('contenteditable', 'false')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await newNote(page, 'Shopping', lines)
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'Last note button' }).click()
+  // A launch that hasn't had the read-only note open yet.
+  await page.goto('/')
+  await row(page, 'Shopping').click()
+
+  await page.getByRole('button', { name: 'Switch to Menu' }).click()
+  await expect(text).toHaveAttribute('contenteditable', 'false')
+  await expect(text).toContainText('Line 59')
+  expect(await body.evaluate((body) => body.scrollTop)).toBe(0)
+  await body.evaluate((body) => (body.scrollTop = 300))
+  await page.getByRole('button', { name: 'Switch to Shopping' }).click()
+  await expect(text).toHaveAttribute('contenteditable', 'true')
+  await page.getByRole('button', { name: 'Task list', exact: true }).click()
+  await expect(text.locator('li')).toHaveText('Line 59')
+  await page.getByRole('button', { name: 'Switch to Menu' }).click()
+  await expect.poll(() => body.evaluate((body) => Math.round(body.scrollTop))).toBe(300)
 })
 
 test('on a phone, a tap on a link shows its box and a tap on the box opens the link', async ({ browser }) => {
