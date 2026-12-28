@@ -775,7 +775,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
                         onClick={() => style(() => chain().command(setCalculation(chosen ? null : kind)).run())}
                       >
                         {name}
-                        <span className="ml-auto pl-4 font-normal">{previewCalculation(selection.$from, kind)}</span>
+                        <span className="ml-auto pl-4 font-normal">{row === 'calculate' && previewCalculation(selection.$from, kind)}</span>
                       </MenuItem>
                     )
                   })}
