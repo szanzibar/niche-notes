@@ -31,6 +31,11 @@ export function folds() {
   return getDoc(store.me!.id)!.getMap<string[]>('folds')
 }
 
+// When this person last opened each note, on any device.
+export function recents() {
+  return getDoc(store.me!.id)!.getMap<number>('recents')
+}
+
 export function titleOf(id: string) {
   return (store.meta.get(id)?.title as string | undefined) || 'Untitled'
 }
@@ -303,6 +308,7 @@ export async function purgeNote(id: string) {
     } else await api.unshare(note, store.me!.id)
     nodes().delete(note)
     folds().delete(note)
+    recents().delete(note)
     await purgeLocal(note)
   }
 }

@@ -35,6 +35,7 @@ import {
   ownerName,
   people,
   readOnly,
+  recents,
   removeFromTree,
   settings,
   shareCount,
@@ -159,7 +160,12 @@ export function Tree({ open }: { open?: string }) {
   const trash = trashed()
   const [trashOpen, setTrashOpen] = useState(false)
   const opened = JSON.parse(localStorage.getItem('recent') ?? '[]') as string[]
-  const recent = opened.filter((id) => id !== open && nodes().has(id) && !inTrash(id))
+  useY(recents())
+  const recent = [...recents()]
+    .filter(([id]) => id !== open && nodes().has(id) && !inTrash(id))
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 50)
+    .map(([id]) => id)
   // A phone shows the tree with no note open, so the last note opened stands in as the selected one, to find it again.
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 767px)').matches)
   useEffect(() => {

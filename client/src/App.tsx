@@ -23,7 +23,7 @@ declare global {
 }
 import { useStore, useY } from './sync/hooks'
 import { start, synced, wipeLocal } from './sync/store'
-import { blankNote, nodes, purgeExpired, settings } from './sync/tree'
+import { blankNote, nodes, purgeExpired, recents, settings } from './sync/tree'
 
 export default function App() {
   const [me, setMe] = useState<User | null>(null)
@@ -116,11 +116,12 @@ function Shell() {
   useY(nodes())
   const look = useContext(Look)
   const { color, text } = appTheme(noteId)
-  // The notes opened on this device, the last one first, for the tree's Recent list.
+  // The app's color and a phone's selected row follow the notes opened on this device alone.
   useEffect(() => {
     if (!noteId) return
     const recent = JSON.parse(localStorage.getItem('recent') ?? '[]') as string[]
     localStorage.setItem('recent', JSON.stringify([noteId, ...recent.filter((id) => id !== noteId)].slice(0, 50)))
+    recents().set(noteId, Date.now())
   }, [noteId])
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', color)

@@ -154,6 +154,29 @@ test('Recent leaves out the open note and updates while search stays open, so it
   await expect(row(page, 'Groceries')).toHaveAttribute('data-kept')
 })
 
+test('Recent lists the notes opened on every device of yours, one opened offline too once it is back', async ({ browser }) => {
+  const name = `alice-${uid()}`
+  const desk = await signIn(browser, name)
+  for (const title of ['Groceries', 'Chores', 'Trip']) await newNote(desk, title)
+  const phone = await signIn(browser, name)
+  const recent = (page: Page) => page.getByRole('listbox', { name: 'Recent' }).getByRole('option')
+  await phone.getByRole('button', { name: 'Recent notes' }).click()
+  await expect(recent(phone)).toHaveText(['Trip', 'Chores', 'Groceries'])
+
+  await row(desk, 'Groceries').click()
+  await expect(recent(phone)).toHaveText(['Groceries', 'Trip', 'Chores'])
+
+  await phone.context().setOffline(true)
+  await expect(phone.locator('aside').getByRole('img', { name: 'Offline' })).toBeVisible()
+  await recent(phone).filter({ hasText: 'Chores' }).click()
+  await expect(phone.getByPlaceholder('Title')).toHaveValue('Chores')
+  await row(desk, 'Trip').click()
+  await phone.context().setOffline(false)
+  await expect(recent(phone)).toHaveText(['Trip', 'Groceries'])
+  await desk.getByRole('button', { name: 'Recent notes' }).click()
+  await expect(recent(desk)).toHaveText(['Chores', 'Groceries'])
+})
+
 test('deleting a note with notes under it asks whether they go too, and notes deleted together come back together', async ({
   browser,
 }) => {
