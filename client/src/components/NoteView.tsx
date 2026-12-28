@@ -77,7 +77,7 @@ import {
   Suggestions,
   uncheckAll,
 } from './lists'
-import { TableEnter } from './tables'
+import { TableKeys } from './tables'
 import { THEMES } from './themes'
 import { Toolbar } from './Toolbar'
 
@@ -227,7 +227,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         markdownPaste,
         PhotoPaste,
         ListKeys,
-        TableEnter,
+        TableKeys,
         JoinLists,
         LineGrips,
         Placeholder.configure({ placeholder: 'Write…' }),

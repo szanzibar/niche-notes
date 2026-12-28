@@ -9,6 +9,7 @@ import StarterKit from '@tiptap/starter-kit'
 import { Extension, type JSONContent } from '@tiptap/react'
 import { TaskItem } from './lists'
 import { PhotoBlock } from './photos'
+import { Calculations } from './tables'
 
 // What a note's content can hold, so an import builds the same nodes the editor reads. client/scripts/note.mjs
 // holds the same list for AI agents, so a node Markdown can write goes there too.
@@ -33,6 +34,7 @@ export const contentExtensions = [
   TableRow,
   TableHeader.extend({ content: 'paragraph+' }),
   TableCell.extend({ content: 'paragraph+' }),
+  Calculations,
   // A line or heading gets an id once someone folds it, which their fold finds it by. One split from it or pasted
   // starts without one. A copy keeps its id until someone folds one of them, and then that one gets its own.
   Extension.create({

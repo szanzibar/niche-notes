@@ -222,6 +222,7 @@ body:has(.photo-frame[data-resizing]) .drag-handle { visibility: hidden; }
 /* A look can draw the lines itself, centered on the cells' edges, so neighbors draw a shared line in the same place. */
 .editor-body :is(td, th)::after { content: var(--cell-lines, none); position: absolute; inset: calc(var(--cell-bleed, 0px) * -1); background: var(--border); mask: var(--cell-mask); -webkit-mask: var(--cell-mask); pointer-events: none; }
 .editor-body :is(td, th) > p { margin: 0; max-width: 16rem; }
+.editor-body [data-result]::before { content: attr(data-result); float: left; height: 0; font-weight: 700; white-space: nowrap; pointer-events: none; }
 .editor-body th { background: var(--bg); font-weight: 700; }
 .editor-body .selectedCell { background: color-mix(in srgb, var(--accent) 35%, var(--bg)); }
 /* Tints mixed with the page color, since the design has no transparency. */

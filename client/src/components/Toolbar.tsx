@@ -14,6 +14,7 @@ import { DAYS, type Day, describeRule, formatRule, inDays, onRule, parseDay, par
 import {
   AddColumnIcon,
   AddRowIcon,
+  AverageIcon,
   BoldIcon,
   BulletListIcon,
   CalendarIcon,
@@ -43,6 +44,7 @@ import {
   QuoteIcon,
   RedoIcon,
   StrikeIcon,
+  SumIcon,
   TableIcon,
   TrashIcon,
   UndoIcon,
@@ -53,6 +55,7 @@ import { addPreview, hasCard, linkAt, linkShown, previewable, previewsOf } from 
 import { assign, indentListItem, listPosition, outdentListItem, pickSuggestion, suggestions, toggleList, typedPerson } from './lists'
 import { Popover } from './Popover'
 import { ScrollRow } from './ScrollRow'
+import { cellCalculations, setCalculation } from './tables'
 
 const HINTS: [string[], string][] = [
   [[`${MOD}Z`, `${MOD}${SHIFT}Z`], 'Undo, Redo'],
@@ -99,9 +102,9 @@ const suggesting: BubbleMenuProps['shouldShow'] = ({ view, state }) =>
 // `people` are who a task on the note can be assigned to.
 export function Toolbar({ editor, people }: { editor: Editor | null; people: User[] }) {
   const [, force] = useReducer((x: number) => x + 1, 0)
-  // One box opens above the bar at a time: text styles, the address of a link, a checkbox line's date or its person, or
-  // where a photo comes from.
-  const [row, setRow] = useState<'styles' | 'link' | 'due' | 'person' | 'photo' | 'photo-refused' | null>(null)
+  // One box opens above the bar at a time: text styles, the address of a link, a checkbox line's date or its person,
+  // where a photo comes from, or what a table's cell calculates.
+  const [row, setRow] = useState<'styles' | 'link' | 'due' | 'person' | 'photo' | 'photo-refused' | 'calculate' | null>(null)
   // The link form's fields, and the text it opened with.
   const [form, setForm] = useState({ href: '', text: '', was: '' })
   const linkTool = useRef<HTMLButtonElement>(null)
@@ -226,6 +229,7 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
   const everyDay = rule?.freq === 'WEEKLY' && rule.interval === 1 && rule.days.length === 7
   const daily = everyDay && !weekly
   const assignee = people.find((u) => u.id === line?.attrs.assignee)?.id ?? null
+  const calculations = cellCalculations(selection.$from)
   const typed = typedPerson.getState(editor.state)?.at
   const suggested = suggestions.getState(editor.state)
 
@@ -745,6 +749,38 @@ export function Toolbar({ editor, people }: { editor: Editor | null; people: Use
               <Tool label="Add column" onClick={() => chain().addColumnAfter().run()}>
                 <AddColumnIcon className={ICON} />
               </Tool>
+              <Popover
+                side="top"
+                open={row === 'calculate'}
+                onOpenChange={(open) => setRow(open ? 'calculate' : null)}
+                trigger={
+                  <Tool label="Calculate" active={row === 'calculate' || calculations?.chosen != null}>
+                    <SumIcon className={ICON} />
+                  </Tool>
+                }
+              >
+                <div className="flex min-w-48 flex-col" onMouseDown={(e) => e.preventDefault()}>
+                  {(
+                    [
+                      ['sum', 'Sum', SumIcon],
+                      ['average', 'Average', AverageIcon],
+                    ] as const
+                  ).map(([calculation, name, Icon]) => {
+                    const chosen = calculations?.chosen === calculation
+                    return (
+                      <MenuItem
+                        key={calculation}
+                        icon={<Icon />}
+                        aria-pressed={chosen}
+                        onClick={() => style(() => chain().command(setCalculation(chosen ? null : calculation)).run())}
+                      >
+                        {name}
+                        <span className="ml-auto pl-4 font-normal">{calculations?.[calculation]}</span>
+                      </MenuItem>
+                    )
+                  })}
+                </div>
+              </Popover>
               <Tool label="Delete row" onClick={() => chain().deleteRow().run()}>
                 <DeleteRowIcon className={ICON} />
               </Tool>

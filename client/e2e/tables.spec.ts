@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { newNote, signIn, test, uid } from './helpers'
+import { lineEnd, newNote, row, settle, signIn, test, uid } from './helpers'
 
 const cells = (page: Page) =>
   page
@@ -87,3 +87,133 @@ test("Organic draws a table's lines in pen, and a table that fits doesn't scroll
   expect(await wrapper.locator('td').first().evaluate((el) => getComputedStyle(el, '::after').maskImage)).toContain('svg')
   expect(await wrapper.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0])
 })
+
+const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const cell = (page: Page, row: number, column: number) => page.locator('.editor-body tr').nth(row).locator('td, th').nth(column)
+const result = (page: Page, row: number, column: number) =>
+  cell(page, row, column)
+    .locator('p')
+    .evaluate((p) => getComputedStyle(p, '::before').content.replace(/^"|"$/g, ''))
+
+// A table with a header row, pasted the way a phone's clipboard brings it.
+async function pasteTable(page: Page, rows: string[][]) {
+  const markdown = [rows[0], rows[0].map(() => '---'), ...rows.slice(1)].map((row) => `| ${row.join(' | ')} |`).join('\n')
+  await page.locator('.editor-body').evaluate((el, text) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', text)
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, markdown)
+  await expect(page.locator('.editor-body tr')).toHaveCount(rows.length)
+}
+
+async function pick(page: Page, row: number, column: number, name: string) {
+  await cell(page, row, column).click()
+  await settle(page)
+  await tool(page, 'Calculate').click()
+  await page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+}
+
+test('a cell above the rows sums its column as rows are added, on every device and in an export', async ({ browser }) => {
+  const name = `alice-${uid()}`
+  const page = await signIn(browser, name)
+  await newNote(page, 'Charging log', 'Car')
+  await pasteTable(page, [
+    ['Date', 'kW'],
+    ['Total', ''],
+    ['Average', ''],
+    ['26.12.26', '14'],
+    ['28.12.26', '44'],
+  ])
+  await cell(page, 1, 1).click()
+  await settle(page)
+  await tool(page, 'Calculate').click()
+  await expect(page.getByRole('button', { name: 'Sum 58' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Average 29' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sum 58' }).click()
+  await expect(tool(page, 'Calculate')).toHaveAttribute('aria-pressed', 'true')
+  expect(await result(page, 1, 1)).toBe('58')
+  await pick(page, 2, 1, 'Average')
+  expect(await result(page, 2, 1)).toBe('29')
+
+  // Return at the end adds a row, and the results follow what is typed into it.
+  await cell(page, 4, 1).click()
+  await settle(page)
+  await page.keyboard.press(lineEnd)
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('30.12.26')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('10.5')
+  expect(await result(page, 1, 1)).toBe('68.5')
+  expect(await result(page, 2, 1)).toBe('22.83')
+
+  const other = await signIn(browser, name)
+  await row(other, 'Charging log').click()
+  await expect.poll(() => result(other, 1, 1)).toBe('68.5')
+  await cell(other, 3, 1).click()
+  await settle(other)
+  await other.keyboard.press(lineEnd)
+  await other.keyboard.type('0')
+  await expect.poll(() => result(page, 1, 1)).toBe('194.5')
+
+  await tool(page, 'Settings').click()
+  await tool(page, 'Export note').click()
+  const picked = page.waitForEvent('download')
+  await row(page, 'Charging log').click()
+  const file = Buffer.concat(await (await (await picked).createReadStream()).toArray()).toString()
+  expect(file).toMatch(/\| Total +\| 194\.5 +\|/)
+})
+
+test('a result goes away with Backspace, a second pick or typed text, and Undo brings it back', async ({ browser }) => {
+  const page = await signIn(browser, `alice-${uid()}`)
+  await newNote(page, 'Costs', 'House')
+  await pasteTable(page, [['What', 'Cost'], ['Paint', '€12.50'], ['Brush', '€7.50'], ['Total', '20']])
+
+  // The cell's own number stays out of its result, which takes the unit the others share.
+  await pick(page, 3, 1, 'Sum')
+  expect(await result(page, 3, 1)).toBe('€20.00')
+  await expect(cell(page, 3, 1)).toHaveText('')
+  // Undo merges edits made within half a second of each other.
+  await page.waitForTimeout(600)
+  await page.keyboard.press('Backspace')
+  expect(await result(page, 3, 1)).toBe('none')
+  await tool(page, 'Undo').click()
+  await expect.poll(() => result(page, 3, 1)).toBe('€20.00')
+
+  await pick(page, 3, 1, 'Sum')
+  expect(await result(page, 3, 1)).toBe('none')
+
+  await pick(page, 3, 1, 'Sum')
+  await page.keyboard.type('about 20')
+  await expect(cell(page, 3, 1)).toHaveText('about 20')
+  expect(await result(page, 3, 1)).toBe('none')
+
+  // Return in a last row that holds only a result adds a row instead of removing it.
+  await cell(page, 3, 0).click()
+  await settle(page)
+  await page.keyboard.press(lineEnd)
+  for (const _ of 'Total') await page.keyboard.press('Backspace')
+  await pick(page, 3, 1, 'Sum')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.editor-body tr')).toHaveCount(5)
+  expect(await result(page, 3, 1)).toBe('€20.00')
+})
+
+for (const [locale, values, total] of [
+  ['en-US', ['1,200', '14.532', '-0.032', '.5', '26.12.26', '10:30', 'soon'], '1,215.000'],
+  ['de-DE', ['1.200', '14,532', '-0,032', ',5', '26.12.26', '10:30', 'bald'], '1.215,000'],
+  ['en-US', ['14 kWh', '1.234,5 kWh', '1,000,000 kWh'], '1,001,248.5 kWh'],
+  ['en-US', ['-€5', '€2'], '-€3'],
+  ['en-US', ['3 eggs', '2 rolls'], '5'],
+  ['en-US', ['soon'], '–'],
+] as const) {
+  test(`in ${locale}, ${values.join(' and ')} sum to ${total}`, async ({ browser }) => {
+    const context = await browser.newContext({ locale })
+    const page = await context.newPage()
+    await page.goto(`/auth/login?as=alice-${uid()}`, { waitUntil: 'domcontentloaded' })
+    await expect(page.getByPlaceholder('Search notes')).toBeVisible()
+    await newNote(page, 'Numbers', 'Numbers')
+    await pasteTable(page, [['2026', 'Count'], ['x', 'Total'], ...values.map((value) => ['x', value])])
+    await pick(page, 1, 1, 'Sum')
+    expect(await result(page, 1, 1)).toBe(total)
+  })
+}

@@ -1,13 +1,19 @@
-import type { JSONContent } from '@tiptap/react'
+import { Node } from '@tiptap/pm/model'
+import { Transform } from '@tiptap/pm/transform'
+import { getSchema, type JSONContent } from '@tiptap/react'
 import { yDocToProsemirrorJSON } from '@tiptap/y-tiptap'
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { readDoc } from '../sync/store'
 import { children, people, titleOf } from '../sync/tree'
-import { markdown } from './content'
+import { contentExtensions, markdown } from './content'
 import { isPhoto, photoData, photosOf } from './photos'
+import { results } from './tables'
+
+const schema = getSchema(contentExtensions)
 
 // A note ends in an empty line the editor keeps for the cursor. Tasks assigned to someone no longer on the note
-// export as unassigned, matching how the app shows them. A photo goes into the Markdown whole, so a note stays one file.
+// export as unassigned, matching how the app shows them. A photo goes into the Markdown whole, so a note stays one file,
+// and a cell that calculates exports its result.
 const markdownOf = async (id: string) => {
   const doc = await readDoc(id)
   const on = new Set(people(id).map((u) => u.id))
@@ -18,7 +24,9 @@ const markdownOf = async (id: string) => {
     attrs.photo = isPhoto(photo) ? photoData(photo) : undefined
     return { ...node, attrs, content: node.content?.map(clean) }
   }
-  return markdown.serialize(clean(yDocToProsemirrorJSON(doc, 'content'))).trimEnd()
+  const filled = new Transform(Node.fromJSON(schema, yDocToProsemirrorJSON(doc, 'content')))
+  for (const { line, text } of results(filled.doc).reverse()) filled.insert(line + 1, schema.text(text))
+  return markdown.serialize(clean(filled.doc.toJSON())).trimEnd()
 }
 
 // Windows refuses these characters in a file name, and dots or spaces at its end. A cut title stays under every

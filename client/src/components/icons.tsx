@@ -144,5 +144,7 @@ export const DeleteRowIcon = icon('M3 3h18v9H3zM12 3v9M9.5 15.5l5 5M14.5 15.5l-5
 export const AddColumnIcon = icon('M3 3h9v18H3zM3 12h9M18 9v6M15 12h6', 'addColumn')
 export const DeleteColumnIcon = icon('M3 3h9v18H3zM3 12h9M15.5 9.5l5 5M20.5 9.5l-5 5', 'deleteColumn')
 export const DeleteTableIcon = icon('M3 3h12v12H3zM3 9h12M9 3v12M16 16l5 5M21 16l-5 5', 'deleteTable')
+export const SumIcon = icon('M18 7V4H6l6.5 8L6 20h12v-3', 'sum')
+export const AverageIcon = icon('M6 4h12M7 9l10 11M17 9L7 20', 'average')
 export const UndoIcon = icon('M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11', 'undo')
 export const RedoIcon = icon('M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13', 'redo')
