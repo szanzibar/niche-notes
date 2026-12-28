@@ -160,12 +160,12 @@ export function Tree({ open }: { open?: string }) {
   const trash = trashed()
   const [trashOpen, setTrashOpen] = useState(false)
   const opened = JSON.parse(localStorage.getItem('recent') ?? '[]') as string[]
-  useY(recents())
-  const recent = [...recents()]
-    .filter(([id]) => id !== open && nodes().has(id) && !inTrash(id))
-    .sort(([, a], [, b]) => b - a)
-    .slice(0, 50)
-    .map(([id]) => id)
+  const recent = () =>
+    [...recents()]
+      .filter(([id]) => id !== open && nodes().has(id) && !inTrash(id))
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 50)
+      .map(([id]) => id)
   // A phone shows the tree with no note open, so the last note opened stands in as the selected one, to find it again.
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 767px)').matches)
   useEffect(() => {
@@ -176,6 +176,8 @@ export function Tree({ open }: { open?: string }) {
   }, [])
   const selected = open ?? (narrow && nodes().has(opened[0]) && !inTrash(opened[0]) ? opened[0] : undefined)
   const [searchOpen, setSearchOpen] = useState(false)
+  // Every note opened writes to it, and redrawing a long tree is slow on a phone.
+  useY(searchOpen ? recents() : undefined)
   // Search ranks by the notes opened before it opened, so opening a result doesn't reorder the results.
   const [ranking, setRanking] = useState<string[]>([])
   const [query, setQuery] = useState('')
@@ -194,7 +196,7 @@ export function Tree({ open }: { open?: string }) {
       { id, depth, path: path + id },
       ...(unfolded.has(path + id) ? listed(children(id), depth + 1, `${path}${id}/`) : []),
     ])
-  const results = listed(query ? hits.map((hit) => hit.id) : recent, 0, '')
+  const results = listed(query ? hits.map((hit) => hit.id) : recent(), 0, '')
   // Every dated line that isn't assigned to someone else on its note, in a section for when it is due, under its
   // note. The note with the oldest line comes first. The count is what needs doing by today.
   const [dueOpen, setDueOpen] = useState(false)
@@ -433,7 +435,7 @@ export function Tree({ open }: { open?: string }) {
             value={query}
             onFocus={() => {
               if (searchOpen) return
-              setRanking(recent)
+              setRanking(recent())
               setSearchOpen(true)
               setDueOpen(false)
               setCursor(0)

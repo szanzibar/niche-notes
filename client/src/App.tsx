@@ -121,8 +121,8 @@ function Shell() {
     if (!noteId) return
     const recent = JSON.parse(localStorage.getItem('recent') ?? '[]') as string[]
     localStorage.setItem('recent', JSON.stringify([noteId, ...recent.filter((id) => id !== noteId)].slice(0, 50)))
-    recents().set(noteId, Date.now())
-  }, [noteId])
+    if (!s.me!.guest) recents().set(noteId, Date.now())
+  }, [noteId, s.me])
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', color)
     document.documentElement.style.setProperty('--on-accent', text)
