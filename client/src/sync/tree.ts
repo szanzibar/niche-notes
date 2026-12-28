@@ -36,6 +36,15 @@ export function recents() {
   return getDoc(store.me!.id)!.getMap<number>('recents')
 }
 
+// Recent's list, the note opened last on top, without the one that is open.
+export function recentNotes(open?: string) {
+  return [...recents()]
+    .filter(([id]) => id !== open && nodes().has(id) && !inTrash(id))
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 50)
+    .map(([id]) => id)
+}
+
 export function titleOf(id: string) {
   return (store.meta.get(id)?.title as string | undefined) || 'Untitled'
 }

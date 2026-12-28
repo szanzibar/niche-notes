@@ -118,6 +118,7 @@ export const ShareIcon = icon(
 )
 export const ClockIcon = icon('M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M12 6v6l4 2', 'clock')
 export const HistoryIcon = icon('M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2', 'history')
+export const SwapIcon = icon('M8 3L4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4', 'swap')
 export const PrintIcon = icon(
   'M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z',
   'print',

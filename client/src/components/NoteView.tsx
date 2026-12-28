@@ -10,7 +10,7 @@ import {
   yCursorPluginKey,
   ySyncPluginKey,
 } from '@tiptap/y-tiptap'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { Awareness } from 'y-protocols/awareness'
 import * as Y from 'yjs'
@@ -27,9 +27,12 @@ import {
   people,
   purgeNote,
   readOnly,
+  recentNotes,
+  recents,
   removeNote,
   restoreNote,
   setColor,
+  settings,
   titleOf,
   togglePin,
 } from '../sync/tree'
@@ -50,6 +53,7 @@ import {
   RemoveNoteIcon,
   RemoveWithNotesIcon,
   SearchIcon,
+  SwapIcon,
   TrashIcon,
   UncheckAllIcon,
 } from './icons'
@@ -99,6 +103,9 @@ function undoManagerFor(id: string, doc: Y.Doc) {
   }
   return manager
 }
+
+// How far down each note was when it last left the screen, until the app restarts.
+const leftAt = new Map<string, number>()
 
 const caretColors = ['#FF4F3B', '#2F6BFF', '#1DB954', '#F5A623', '#9B51E0', '#00A3A3']
 function caretColor(userId: string) {
@@ -180,11 +187,15 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
   const s = useStore()
   const navigate = useNavigate()
   // New with every link that opens this note, so a link to the note already open still goes to its line.
-  const { key: visit, search } = useLocation()
+  const { key: visit, search, state } = useLocation()
+  const switched = (state as { switched?: true } | null)?.switched
   const meta = doc.getMap('meta')
   useY(meta)
   const titleRef = useRef<HTMLInputElement>(null)
   const deleted = inTrash(id)
+  const prefs = settings()
+  useY(prefs)
+  const lastNote = prefs.get('lastNote') === true
   // A guest has the note's text and nothing of the app around it, so not even its title to change.
   const guest = s.me!.guest
   const reading = readOnly(id)
@@ -332,10 +343,20 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
     editor?.setEditable(!locked)
   }, [editor, locked])
 
+  // A layout effect, since the note still has its scroll position when it ends. History takes the text off the page.
+  useLayoutEffect(
+    () => () => {
+      const body = editor?.view.dom.parentElement
+      if (body?.isConnected) leftAt.set(id, body.scrollTop)
+    },
+    [editor, id],
+  )
+
   // Opening a note means writing in it: an empty title first, otherwise where this device left the
   // cursor, or the end of the text. A link from a calendar event or a widget line names its line instead, and
   // a search result the words to find. A line edited since, or that reaches this device only after the note opens,
-  // isn't found, so the note opens as usual.
+  // isn't found, so the note opens as usual. The last note's button opens it to read, where it was left and with no
+  // keyboard over it.
   useEffect(() => {
     if (!editor) return
     const params = new URLSearchParams(search)
@@ -352,8 +373,8 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
     const match = matchesIn(editor.state.doc, params.get('find') ?? '', hidingChecked())[0]
     if (match) end = editor.state.doc.resolve(match.from).end()
     const linked = end != null
-    if (locked && !linked) return
-    if (end == null && titleRef.current && !titleRef.current.value) {
+    if (locked && !linked && !switched) return
+    if (end == null && !switched && titleRef.current && !titleRef.current.value) {
       titleRef.current.focus()
       return
     }
@@ -374,7 +395,12 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
       .run()
     // ProseMirror's own focus puts the cursor in the page at once. TipTap's leaves the browser's caret at the start on
     // Android for a moment, and the cursor jumps there if anything on the page changes meanwhile.
-    if (!locked) editor.view.focus()
+    if (!locked && !switched) editor.view.focus()
+    const left = switched ? leftAt.get(id) : undefined
+    if (left != null) {
+      editor.view.dom.parentElement!.scrollTop = left
+      return
+    }
     const center = () => {
       const { node } = editor.view.domAtPos(editor.state.selection.head)
       const element = node instanceof Element ? node : node.parentElement
@@ -388,7 +414,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
       clearTimeout(settled)
       removeEventListener('resize', center)
     }
-  }, [editor, locked, id, doc, visit, search])
+  }, [editor, locked, id, doc, visit, search, switched])
 
   // A phone raises the keyboard for a tap, not for a note a widget opened in the running app, so we ask for it.
   // Chrome says no on a page nobody has tapped since it loaded.
@@ -557,6 +583,14 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
         <MenuItem icon={<PrintIcon />} onClick={() => close(() => window.print())}>
           Print
         </MenuItem>
+        <MenuItem
+          icon={<SwapIcon />}
+          aria-pressed={lastNote}
+          className="md:hidden"
+          onClick={() => close(() => prefs.set('lastNote', !lastNote))}
+        >
+          Last note button
+        </MenuItem>
         {tasks?.any && editor && !reading && (
           <section data-section className="mt-1 border-t-2 border-border pt-2">
             <p data-section-label className="px-2 text-xs font-bold uppercase tracking-wide text-ink-muted">Checked tasks</p>
@@ -638,6 +672,7 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
           <>
             <OfflineIcon />
             <ShareDialog id={id} />
+            {lastNote && <LastNote id={id} />}
             {menu}
           </>
         )}
@@ -673,6 +708,23 @@ function Editor({ id, doc }: { id: string; doc: Y.Doc }) {
       <LinkCards editor={editor} locked={locked} />
       <PhotoViewer id={id} editor={editor} />
     </>
+  )
+}
+
+// Opens the top note in Recent, whose own button then comes back to this one.
+function LastNote({ id }: { id: string }) {
+  const navigate = useNavigate()
+  useY(recents())
+  const last = recentNotes(id).at(0)
+  if (!last) return null
+  return (
+    <IconButton
+      label={`Switch to ${titleOf(last)}`}
+      className="md:hidden"
+      onClick={() => navigate(`/n/${last}`, { replace: true, state: { switched: true } })}
+    >
+      <SwapIcon />
+    </IconButton>
   )
 }
 

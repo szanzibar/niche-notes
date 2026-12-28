@@ -1,5 +1,5 @@
 import { expect, type Browser, type Locator } from '@playwright/test'
-import { display, row, shareWith, test, uid } from './helpers'
+import { display, lineEnd, newNote, row, shareWith, test, uid } from './helpers'
 
 const phone = async (browser: Browser, name: string) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
@@ -216,6 +216,62 @@ test('on a phone, tapping search lists recent notes, the last one first', async 
   await page.getByRole('button', { name: 'Clear search' }).tap()
   await expect(recent).toHaveCount(0)
   await expect(row(page, 'Groceries')).toBeVisible()
+})
+
+test('on a phone, the last note button goes back and forth between two notes, each where it was left and with the keyboard down', async ({
+  browser,
+}) => {
+  const page = await phone(browser, `alice-${uid()}`)
+  const lines = Array.from({ length: 60 }, (_, i) => `Line ${i}`).join('\n')
+  for (const title of ['Menu', 'Shopping']) {
+    await newNote(page, title, lines)
+    await page.getByRole('button', { name: 'Back' }).click()
+  }
+  const title = page.getByPlaceholder('Title')
+  const text = page.locator('.editor-body')
+  const scrolled = () => page.locator('[data-body]').evaluate((body) => Math.round(body.scrollTop))
+  const toMenu = page.getByRole('button', { name: 'Switch to Menu' })
+  const toShopping = page.getByRole('button', { name: 'Switch to Shopping' })
+
+  await row(page, 'Menu').click()
+  await expect(text).toBeFocused()
+  await expect(toShopping).toHaveCount(0)
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'Last note button' }).click()
+  await page.locator('[data-body]').evaluate((body) => (body.scrollTop = 300))
+
+  await toShopping.click()
+  await expect(title).toHaveValue('Shopping')
+  await expect(text).not.toBeFocused()
+  await page.locator('[data-body]').evaluate((body) => (body.scrollTop = 120))
+  await toMenu.click()
+  await expect(title).toHaveValue('Menu')
+  await expect.poll(scrolled).toBe(300)
+  await expect(text).not.toBeFocused()
+  await toShopping.click()
+  await expect(title).toHaveValue('Shopping')
+  await expect.poll(scrolled).toBe(120)
+
+  // A tap in the text writes there.
+  await page.getByText('Line 9', { exact: true }).click()
+  await page.keyboard.press(lineEnd)
+  await page.keyboard.insertText(' and tortillas')
+  await expect(page.getByText('Line 9 and tortillas')).toBeVisible()
+
+  // The button goes where Recent's top row goes, and Back still goes to the list.
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Recent notes' }).click()
+  await expect(page.getByRole('listbox', { name: 'Recent' }).getByRole('option')).toHaveText(['Shopping', 'Menu'])
+  await page.getByRole('button', { name: 'Clear search' }).click()
+
+  // Opened from the list, a note is for writing as before. One in the trash is no longer the last note.
+  await row(page, 'Menu').click()
+  await expect(text).toBeFocused()
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'Delete note' }).click()
+  await row(page, 'Shopping').click()
+  await expect(text).toBeFocused()
+  await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0)
 })
 
 test('on a phone, a tap on a link shows its box and a tap on the box opens the link', async ({ browser }) => {
