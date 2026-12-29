@@ -1,7 +1,20 @@
 import { test as base, expect, type Browser, type Locator, type Page } from '@playwright/test'
 
 // Every window a test opens closes when it ends, since a suite's worth of open ones slows the tests after them.
+// Its links never make the server read the real web. A test that wants a page routes its own.
 export const test = base.extend<{ closeWindows: void }>({
+  browser: [
+    async ({ browser }, use) => {
+      const open = browser.newContext.bind(browser)
+      browser.newContext = async (options) => {
+        const context = await open(options)
+        await context.route('**/api/page?**', (route) => route.abort())
+        return context
+      }
+      await use(browser)
+    },
+    { scope: 'worker' },
+  ],
   closeWindows: [
     async ({ browser }, use) => {
       await use()
@@ -33,8 +46,6 @@ export const display = (name: string) => name[0].toUpperCase() + name.slice(1).t
 // Each call is its own browser profile, so several people can be signed in at once.
 export async function signIn(browser: Browser, name: string) {
   const page = await (await browser.newContext()).newPage()
-  // A test's links never make the server read the real web. A test that wants a page routes its own.
-  await page.context().route('**/api/page?**', (route) => route.abort())
   await page.goto(`/auth/login?as=${name}`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByPlaceholder('Search notes')).toBeVisible()
   return page
