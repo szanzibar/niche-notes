@@ -15,7 +15,7 @@ The server is a home server: a push to `main` makes GitHub Actions publish `ghcr
 - [x] Caddy entry, backup hook, compose and `.env` on the server (2026-11-10)
 - [x] First image published by the Publish Container workflow, package made public, the server pulls it (2026-11-10)
 - [x] Pocket ID client registered and the production login proven in a browser: redirect, passkey, cookie session, name arrives in the ID token (2026-11-10)
-- [ ] Steven's wife signs in once, so she exists to share with
+- [x] Steven's wife signs in once, so she exists to share with (2026-12-29)
 - [x] Watchtower's update hook behind Caddy at `/watchtower/`, its URL as the repository variable `WATCHTOWER_URL` and its token as the secret `WATCHTOWER_TOKEN`, so a push to `main` deploys within minutes (2026-11-12)
 - [x] App icon: `icon/icon.svg` is the vector source and `icon/render.sh` writes the PWA icons, the Android mipmaps and `electron/build/icon.png` (2026-11-10)
 
@@ -61,15 +61,15 @@ Dates, repeats and a time on checkbox lines, alerts through Web Push (ADR 006), 
 - [ ] On Steven's phone: an alert arrives at 9:00 for a date-only line and at the time of a timed one, a tap opens the note, Done ticks the line or moves a repeating one, and Snooze 1 hour moves it
 - [x] Dates typed into a checkbox line, tested in the browser (2026-11-16)
 - [ ] On Steven's phone: a typed date is marked when the keyboard corrects or suggests the word instead of typing it, and it turns into the date when the app is left right after
-- [ ] Connect Google Calendar on Steven's phone and his wife's: a Niche Notes calendar appears and follows edits within a minute
+- [x] Connect Google Calendar on Steven's phone and his wife's: a Niche Notes calendar appears and follows edits within a minute (2026-12-29)
 - Later: two-way sync, if someone edits events in Google Calendar instead of the note
 
 ## Restore
 
 A backup restores by putting it in an empty `data/` and starting the app, which recognizes it and starts a new generation (ADR 010, amended 2026-11-16).
 
-- [ ] Steven runs the README's offline copy on the server with a backup fetched from the off-site copy
-- [ ] One restore for real on a spare server, with a phone that holds newer edits than the backup
+- [x] The README's offline copy runs with a backup fetched from the off-site copy, on a laptop (2026-12-29)
+- [x] A loss and a restore with the real backups: two phone browsers held edits newer than the backup, and every edit and deletion in all 162 documents came back (2026-12-29)
 
 ## Tauri apps
 
@@ -113,19 +113,19 @@ The app, in `tauri/`, tested on macOS against a local server and compiled for Wi
 Left for Steven, who has the passkey, the eyes and the Windows machine:
 
 - [ ] `tauri/updater.key` goes into the password manager and into the repository as the secret `TAURI_SIGNING_PRIVATE_KEY`, before the push, or the first build fails
-- [ ] Login against production: the Pocket ID page opens in the browser, the passkey works there, and the window comes back signed in. After Sign out the next login asks which account
+- [x] Login against production: the Pocket ID page opens in the browser, the passkey works there, and the window comes back signed in. After Sign out the next login asks which account (2026-12-29)
 - [ ] A click on an alert's banner opens the window on that line. Without the click reaching the app it only opens the window
 - [ ] Typing with autocorrect works in the window
 - [x] Dragging a tree row and a list line work in the window, once the window stopped taking drags as file drops (2026-11-19)
-- [ ] On Windows: the app installs and signs in, Settings shows no Alerts, an alert shows from the tray, and an update leaves the app in the tray instead of opening its window
-- [ ] On Windows: opening the app again after its window closed shows the window. It hung there on 2026-11-18, since building the window inside the single-instance callback deadlocks with window-state, and now the window is built on its own thread. After the login the window stayed blank, which that fix may not cover
+- [x] On Windows: the app installs and signs in, Settings shows no Alerts, an alert shows from the tray, and an update leaves the app in the tray instead of opening its window (2026-12-29)
+- [x] On Windows: opening the app again after its window closed shows the window. It hung there on 2026-11-18, since building the window inside the single-instance callback deadlocks with window-state, and now the window is built on its own thread. After the login the window stayed blank, which that fix may not cover (2026-12-29)
 
 Releases:
 
 - [x] `.github/workflows/desktop.yml` builds on a push to `main` that touches `tauri/`, or by hand, on macOS and Windows runners, with the commit count as the version like the APK. It has never run, since it needs the push
 - [x] Every build replaces the files of one `desktop` release, which is made as not the latest, because the Android app looks for its update in `releases/latest`
-- [ ] The first run passes on both runners, and `releases/latest` is still the newest APK
-- [ ] Steven installs it on the Mac and on Windows, and an update arrives by itself
+- [x] The first run passes on both runners, and `releases/latest` is still the newest APK (2026-12-29)
+- [x] Steven installs it on the Mac and on Windows, and an update arrives by itself (2026-12-29)
 - Later: an Intel Mac build, if someone has one
 
 WebKit, since the Mac app runs on Safari's engine (2026-11-17):
