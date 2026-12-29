@@ -353,7 +353,7 @@ test('a blooming plant has bees by day and fireflies by night, all inside its ma
     .toBe(true)
 
   await page.emulateMedia({ colorScheme: 'dark' })
-  await expect(bees.first()).toBeHidden()
+  await expect(bees).toHaveCount(0)
   await expect(flies).toHaveCount(4)
   await expect(flies.first()).toBeVisible()
 
@@ -366,6 +366,9 @@ test('a blooming plant has bees by day and fireflies by night, all inside its ma
   const dot = (await flies.first().locator('i').boundingBox())!
   expect(dot.x + dot.width).toBeLessThan(column.x)
   await expect(flies.nth(1)).not.toHaveClass(/darting/)
+
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(bees.first()).toBeVisible()
 })
 
 test('a bee flies in from outside, explores the whole plant, sits down on flowers and flies out', () => {
@@ -374,6 +377,7 @@ test('a bee flies in from outside, explores the whole plant, sits down on flower
     [58, 800, tallSvg('hollyhock', 45, 58, 800, 'a:5', '#ee8888')],
     [58, 800, tallSvg('hollyhock', 60, 58, 800, 'a:5', '#ee8888')],
     [1400, 72, vineSvg('pea', 60, 1400, [60, 300], 'a:0', '#ee8888')],
+    [390, 72, { ...vineSvg('glory', 48, 390, [60, 300], 'a:2', '#ee8888'), blooms: [{ x: 0.3, y: 0.5 }] }],
   ] as const) {
     const [along, length] = w < h ? [1, h] : [0, w]
     const reached: number[] = []
@@ -383,8 +387,10 @@ test('a bee flies in from outside, explores the whole plant, sits down on flower
       const flights = beeVisit(blooms, stem, w, h, r)
       const paths = flights.map((f) => f.frames.map((k) => [...String(k.transform).matchAll(/(-?[\d.]+)px/g)].map((m) => Number(m[1]))))
       const inside = ([x, y]: number[]) => x >= 0 && x <= w && y >= 0 && y <= h
-      expect(inside(paths[0][0])).toBe(false)
-      expect(inside(paths.at(-1)!.at(-1)!)).toBe(false)
+      // It crosses the edge once on its way in and once on its way out.
+      const inOrOut = paths.flat().map(inside)
+      expect(inOrOut[0]).toBe(false)
+      expect(inOrOut.filter((v, i) => i && v !== inOrOut[i - 1])).toEqual([true, false])
       for (const path of paths.slice(0, -1)) {
         const [x, y] = path.at(-1)!
         expect(Math.min(...blooms.map((b) => Math.hypot(b.x * w - x, b.y * h - y)))).toBeLessThan(8)

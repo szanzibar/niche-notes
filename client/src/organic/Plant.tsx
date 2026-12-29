@@ -1,4 +1,4 @@
-import { useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { dragByTouch } from '../components/lists'
 import { Look } from '../components/look'
 import { noteTheme } from '../components/themes'
@@ -11,6 +11,7 @@ import { hashStr, rng, type Point } from './noise'
 import { moonPhase, seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg, type Perch } from './plants'
 
 const dataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`
+const darkQuery = matchMedia('(prefers-color-scheme: dark)')
 const share = (n: number) => `${(n * 100).toFixed(1)}%`
 
 // When each bee first flies in, in milliseconds after the note opens or the plant grows.
@@ -31,10 +32,10 @@ function Bee({ first, seat, growth, blooms, stem }: { first: number; seat: Point
     setVisits(0)
   }
 
-  // Each break is about twice the last, so a note left open goes quiet until its plant grows.
+  // Each break is about twice the last, up to an hour or so, so a note left open goes quiet until its plant grows.
   useEffect(() => {
     if (!away) return
-    const timer = setTimeout(() => setAway(false), visits ? 4000 * 2 ** visits * (0.6 + 0.8 * Math.random()) : first)
+    const timer = setTimeout(() => setAway(false), visits ? 4000 * 2 ** Math.min(visits, 10) * (0.6 + 0.8 * Math.random()) : first)
     return () => clearTimeout(timer)
   }, [away, visits, first, growth])
 
@@ -42,15 +43,9 @@ function Bee({ first, seat, growth, blooms, stem }: { first: number; seat: Point
   useLayoutEffect(() => {
     const bee = ref.current
     if (!bee || still) return
-    // Bees stay away in the dark, where a flight nobody sees would still cost frames.
-    const dark = getComputedStyle(bee).display === 'none'
     const flights = plan(bee.parentElement!)
-    let flight: Animation | undefined
+    let flight: Animation
     let rest: ReturnType<typeof setTimeout>
-    const leave = () => {
-      setVisits((n) => n + 1)
-      setAway(true)
-    }
     const next = () => {
       const { frames, ms, rest: pause } = flights.shift()!
       bee.style.transform = String(frames[frames.length - 1].transform)
@@ -58,14 +53,17 @@ function Bee({ first, seat, growth, blooms, stem }: { first: number; seat: Point
       for (const [i, wing] of bee.querySelectorAll('i').entries())
         wing.animate(FLAP, { duration: 80, direction: 'alternate', iterations: ms / 80, iterationStart: i / 2 })
       flight.onfinish = () => {
-        if (!flights.length) return leave()
-        rest = setTimeout(next, pause)
+        if (flights.length) {
+          rest = setTimeout(next, pause)
+        } else {
+          setVisits((n) => n + 1)
+          setAway(true)
+        }
       }
     }
-    if (dark) leave()
-    else next()
+    next()
     return () => {
-      flight?.cancel()
+      flight.cancel()
       clearTimeout(rest)
     }
   }, [away, still])
@@ -86,6 +84,18 @@ function Bee({ first, seat, growth, blooms, stem }: { first: number; seat: Point
 }
 
 function Bees({ blooms, stem, growth = 0, style }: { blooms: Point[]; stem: Point[]; growth?: number; style?: CSSProperties }) {
+  const prefs = settings()
+  useY(prefs)
+  const theme = prefs.get('theme') as string | undefined
+  const systemDark = useSyncExternalStore(
+    (changed) => {
+      darkQuery.addEventListener('change', changed)
+      return () => darkQuery.removeEventListener('change', changed)
+    },
+    () => darkQuery.matches,
+  )
+  // Not just hidden, since a flight nobody sees would still cost frames.
+  if (theme ? theme === 'dark' : systemDark) return null
   return (
     <span className="plant-bugs" aria-hidden style={style}>
       {BEES.slice(0, blooms.length).map((first, i) => (

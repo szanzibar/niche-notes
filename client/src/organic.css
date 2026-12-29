@@ -334,6 +334,11 @@ html[data-look="organic"] .plant-bugs {
   overflow: hidden;
   pointer-events: none;
 }
+/* A creature may fly past the picture up to the header's top edge. */
+html[data-look="organic"] .note-header > .plant-bugs {
+  overflow: visible;
+  clip-path: inset(calc(-1.25rem - 2px) 0 0 0);
+}
 /* A bee's feet are at its spot in the picture. */
 html[data-look="organic"] .plant-bee {
   position: absolute;
@@ -415,13 +420,10 @@ html[data-look="organic"] .plant-fly.darting > i { animation: plant-dart 0.9s ea
 @media (prefers-reduced-motion: reduce) {
   html[data-look="organic"] .plant-fly.darting > i { animation-timing-function: steps(1, end); }
 }
-/* Bees fly by day and fireflies glow at night, so neither draws in the other's scheme. */
-html[data-look="organic"][data-theme="dark"] .plant-bee, html[data-look="organic"][data-theme="light"] .plant-fly { display: none; }
+/* Fireflies glow at night only. */
+html[data-look="organic"][data-theme="light"] .plant-fly { display: none; }
 @media (prefers-color-scheme: light) {
   html[data-look="organic"]:not([data-theme="dark"]) .plant-fly { display: none; }
-}
-@media (prefers-color-scheme: dark) {
-  html[data-look="organic"]:not([data-theme="light"]) .plant-bee { display: none; }
 }
 html[data-look="organic"] .plant-snail {
   position: absolute;
