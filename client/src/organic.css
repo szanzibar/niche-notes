@@ -334,25 +334,38 @@ html[data-look="organic"] .plant-bugs {
   overflow: hidden;
   pointer-events: none;
 }
-/* A bee's box fills the layer, so its translate in percent moves it to a flower's spot in the picture. */
+/* A bee's feet are at its spot in the picture. */
 html[data-look="organic"] .plant-bee {
   position: absolute;
-  inset: 0;
-  translate: var(--ax) var(--ay);
-  color: #27231f;
-}
-html[data-look="organic"] .plant-bee svg {
-  display: block;
+  left: 0;
+  top: 0;
   width: 21px;
   height: 17px;
   margin: -15px 0 0 -10px;
-  translate: 5px -5px;
-  scale: var(--face) 1;
+  color: #27231f;
+}
+html[data-look="organic"] .plant-bee svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
   stroke: currentColor;
   stroke-width: 1.8;
 }
-html[data-look="organic"] .plant-bee .wing { fill: #eaf4ff; transform-box: view-box; transform-origin: 11px 11px; }
-html[data-look="organic"] .plant-bee .wing:nth-of-type(2) { transform-origin: 17px 10.5px; }
+/* The wings are boxes, since the browser can't flap one inside the SVG off the main thread. At rest they fold along its back. */
+html[data-look="organic"] .plant-bee i {
+  position: absolute;
+  left: 3.5px;
+  top: 1px;
+  width: 8.5px;
+  height: 7.5px;
+  border: 1.3px solid;
+  border-radius: 50%;
+  background: #eaf4ff;
+  transform-origin: 60% 100%;
+  transform: rotate(-40deg) scale(1.1, 0.7);
+}
+html[data-look="organic"] .plant-bee i + i { left: 7.5px; }
 html[data-look="organic"] .plant-bee .body { fill: #ffd23f; }
 /* A firefly roams --roam-x and --roam-y either way, and its glow stays inside the layer. */
 html[data-look="organic"] .plant-fly {
@@ -496,43 +509,6 @@ html[data-look="organic"] .plant-float {
   @keyframes plant-shower { 0%, 100% { opacity: 0; } 12%, 75% { opacity: 1; } }
   @keyframes plant-fall-near { to { translate: 0 64px; } }
   @keyframes plant-fall-far { to { translate: 0 90px; } }
-  /* About a minute of flower-to-flower foraging, then each bee flies off and unmounts so an idle note costs no frames. */
-  html[data-look="organic"] .plant-bee { animation: plant-bee var(--t) ease-in-out forwards; }
-  html[data-look="organic"] .plant-bee.leaving { animation: plant-bee-leave 2.5s ease-in forwards; }
-  @keyframes plant-bee {
-    0%, 36% { translate: var(--ax) var(--ay); }
-    100% { translate: var(--bx) var(--by); }
-  }
-  @keyframes plant-bee-leave {
-    to { translate: calc(var(--ax) + var(--face) * 80px) calc(var(--ay) - 100px); }
-  }
-  /* Most visits land briefly on the petals to drink; some hover-check and move on, curving gently to the next bloom. */
-  html[data-look="organic"] .plant-bee svg { animation: plant-bee-drink var(--t) ease-in-out forwards, plant-bee-buzz 0.18s linear infinite alternate; }
-  html[data-look="organic"] .plant-bee.check svg { animation: plant-bee-check var(--t) ease-in-out forwards, plant-bee-buzz 0.18s linear infinite alternate; }
-  html[data-look="organic"] .plant-bee.leaving svg { animation: plant-bee-buzz 0.18s linear infinite alternate; }
-  @keyframes plant-bee-drink {
-    0%, 100% { translate: 5px -5px; }
-    10% { translate: 2px -6px; }
-    18%, 35% { translate: 0 0; }
-    48% { translate: -3px calc(-1 * var(--lift)); }
-    66% { translate: 4px -1px; }
-    84% { translate: -2px calc(-0.9 * var(--lift)); }
-  }
-  @keyframes plant-bee-check {
-    0%, 100% { translate: 5px -5px; }
-    12% { translate: -4px -2px; }
-    24% { translate: 3px 2px; }
-    35% { translate: -5px -6px; }
-    56% { translate: 5px calc(-1.1 * var(--lift)); }
-    78% { translate: -3px 1px; }
-  }
-  @keyframes plant-bee-buzz { from { rotate: -4deg; } to { rotate: 4deg; } }
-  html[data-look="organic"] .plant-bee .wing { animation: plant-bee-wing 0.08s ease-in-out infinite alternate; }
-  html[data-look="organic"] .plant-bee .wing:nth-of-type(2) { animation-delay: 0.04s; }
-  @keyframes plant-bee-wing {
-    from { scale: 1 1; rotate: -8deg; }
-    to { scale: 1 0.4; rotate: 10deg; }
-  }
   /* Its two axes take different times, so its path never repeats. */
   html[data-look="organic"] .plant-fly { animation: plant-roam-x var(--t) ease-in-out 14 alternate both, plant-roam-y calc(var(--t) * 1.4) ease-in-out 10 alternate both; }
   html[data-look="organic"] .plant-fly:nth-child(even) { animation-direction: alternate-reverse, alternate; }

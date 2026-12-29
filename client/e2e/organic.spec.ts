@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import * as Y from 'yjs'
+import { beeVisit } from '../src/organic/bees'
+import { rng } from '../src/organic/noise'
 import { moonPhase, SPECIES, tallSvg, VINES, vineSvg } from '../src/organic/plants'
 import { lineEnd, newNote, phoneOnly, row, settle, signIn, test, uid } from './helpers'
 
@@ -338,14 +340,17 @@ test('a blooming plant has bees by day and fireflies by night, all inside its ma
   await expect(bees.first()).toBeVisible()
   await expect(flies.first()).toBeHidden()
   const column = (await page.locator('.plant-box').boundingBox())!
-  for (const bee of await page.locator('.plant-bee svg').all()) {
-    const box = (await bee.boundingBox())!
-    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
-    expect(x).toBeGreaterThan(column.x)
-    expect(x).toBeLessThan(column.x + column.width)
-    // Over the plant a tap waters it or reaches one of its creatures.
-    expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.plant-water, .plant-box'), [x, y])).toBe(true)
-  }
+  // Over the plant a tap waters it or reaches one of its creatures.
+  await expect
+    .poll(() =>
+      bees.evaluateAll((els) =>
+        els.some((el) => {
+          const box = el.getBoundingClientRect()
+          return !!document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('.plant-water')
+        }),
+      ),
+    )
+    .toBe(true)
 
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect(bees.first()).toBeHidden()
@@ -363,40 +368,76 @@ test('a blooming plant has bees by day and fireflies by night, all inside its ma
   await expect(flies.nth(1)).not.toHaveClass(/darting/)
 })
 
-test('on a wide desktop vine, bees forage across many flowers under their max speed with flapping wings', async ({ browser }) => {
+test('a bee flies in from outside, explores the whole plant, sits down on flowers and flies out', () => {
+  const r = rng(1)
+  for (const [w, h, { blooms, stem }] of [
+    [58, 800, tallSvg('hollyhock', 45, 58, 800, 'a:5', '#ee8888')],
+    [58, 800, tallSvg('hollyhock', 60, 58, 800, 'a:5', '#ee8888')],
+    [1400, 72, vineSvg('pea', 60, 1400, [60, 300], 'a:0', '#ee8888')],
+  ] as const) {
+    const [along, length] = w < h ? [1, h] : [0, w]
+    const reached: number[] = []
+    let landings = 0
+    let fastest = 0
+    for (let visit = 0; visit < 100; visit++) {
+      const flights = beeVisit(blooms, stem, w, h, r)
+      const paths = flights.map((f) => f.frames.map((k) => [...String(k.transform).matchAll(/(-?[\d.]+)px/g)].map((m) => Number(m[1]))))
+      const inside = ([x, y]: number[]) => x >= 0 && x <= w && y >= 0 && y <= h
+      expect(inside(paths[0][0])).toBe(false)
+      expect(inside(paths.at(-1)!.at(-1)!)).toBe(false)
+      for (const path of paths.slice(0, -1)) {
+        const [x, y] = path.at(-1)!
+        expect(Math.min(...blooms.map((b) => Math.hypot(b.x * w - x, b.y * h - y)))).toBeLessThan(8)
+        landings++
+      }
+      for (const [i, f] of flights.entries())
+        for (let k = 1; k < paths[i].length; k++) {
+          const s = ((Number(f.frames[k].offset) - Number(f.frames[k - 1].offset)) * f.ms) / 1000
+          const px = Math.hypot(paths[i][k][0] - paths[i][k - 1][0], paths[i][k][1] - paths[i][k - 1][1])
+          if (s) fastest = Math.max(fastest, px / s)
+        }
+      reached.push(...paths.flat().filter(inside).map((p) => p[along]))
+    }
+    expect(landings).toBeGreaterThan(100)
+    expect(fastest).toBeLessThan(130)
+    // Every tenth of the stem gets its share of bees, flowers or not.
+    const ends = stem.map((p) => (along ? p.y : p.x) * length)
+    const [from, to] = [Math.min(...ends), Math.max(...ends)]
+    for (let tenth = 0; tenth < 10; tenth++) {
+      const start = from + ((to - from) * tenth) / 10
+      expect(reached.filter((v) => v >= start && v < start + (to - from) / 10).length / reached.length).toBeGreaterThan(0.02)
+    }
+  }
+})
+
+test('a bee keeps its wings still where it sits, leaves the plant and comes back', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
-  await page.setViewportSize({ width: 1920, height: 900 })
   await page.emulateMedia({ colorScheme: 'light' })
   await chooseTheme(page, 'Organic')
-  await taskNote(page, 'Groceries', ['Oat milk'])
-  await setSteps(page, 60)
-
+  await taskNote(page, 'Groceries', ['Oat milk', 'Bread'])
+  await page.clock.install()
+  await setSteps(page, 560)
   const bees = page.locator('.plant-bee')
-  await expect(bees).toHaveCount(2)
-  const stats = await bees.evaluateAll((els) =>
-    els.map((el) => {
-      const box = el.getBoundingClientRect()
-      const s = getComputedStyle(el)
-      const pct = (name: string) => parseFloat(s.getPropertyValue(name)) / 100
-      const dist = Math.hypot((pct('--bx') - pct('--ax')) * box.width, (pct('--by') - pct('--ay')) * box.height)
-      const t = parseFloat(s.getPropertyValue('--t'))
-      const names = (node: Element) => node.getAnimations().map((anim) => (anim as CSSAnimation).animationName)
-      return {
-        width: box.width,
-        stops: Number(el.getAttribute('data-stops')),
-        speed: dist / (0.64 * t),
-        svgAnims: names(el.querySelector('svg')!),
-        wingAnims: names(el.querySelector('.wing')!),
-      }
-    }),
-  )
-  for (const b of stats) {
-    expect(b.width).toBeGreaterThan(1200)
-    expect(b.stops).toBeGreaterThanOrEqual(6)
-    expect(b.speed).toBeLessThanOrEqual(46)
-    expect(b.svgAnims.some((n) => n === 'plant-bee-drink' || n === 'plant-bee-check')).toBe(true)
-    expect(b.wingAnims).toContain('plant-bee-wing')
-  }
+  await expect(bees.first()).toBeVisible()
+  const flapping = await bees.first().evaluate((el) => [...el.querySelectorAll('i')].map((wing) => wing.getAnimations().length))
+  expect(flapping).toEqual([1, 1])
+
+  // Each turn ends the flights under way and then the rests.
+  let rested = false
+  await expect(async () => {
+    const sitting = await page.evaluate(async () => {
+      document.querySelectorAll('.plant-bee').forEach((bee) => bee.getAnimations({ subtree: true }).forEach((a) => a.finish()))
+      await new Promise(requestAnimationFrame)
+      return [...document.querySelectorAll('.plant-bee')].some((bee) => !bee.getAnimations({ subtree: true }).length)
+    })
+    rested ||= sitting
+    if (await bees.count()) await page.clock.fastForward(1000)
+    expect(rested).toBe(true)
+    expect(await bees.count()).toBe(0)
+  }).toPass({ intervals: [20] })
+
+  await page.clock.fastForward(12_000)
+  await expect(bees.first()).toBeVisible()
 })
 
 test("a vine's fireflies stay below the title, so a tap there still edits it", async ({ browser }) => {

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { dragByTouch } from '../components/lists'
 import { Look } from '../components/look'
 import { noteTheme } from '../components/themes'
@@ -6,107 +6,76 @@ import { useY } from '../sync/hooks'
 import { store } from '../sync/store'
 import { settings } from '../sync/tree'
 import { plantSteps, STEPS_A_LIFE, waterPlant } from './plant-steps'
+import { beeVisit } from './bees'
 import { hashStr, rng, type Point } from './noise'
 import { moonPhase, seasonOf, SPECIES, tallSvg, tickSvg, VINES, vineSvg, type Perch } from './plants'
 
 const dataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`
 const share = (n: number) => `${(n * 100).toFixed(1)}%`
 
-// Where each bee starts foraging and which way it heads first.
-const BEES = [[0.15, 1], [0.85, -1]] as const
-// A bee flies no faster than this on a hop (64% of the hop), and usually hops between blooms within BEE_STEP px.
-const BEE_SPEED = 45
-const BEE_STEP = 180
+// When each bee first flies in, in milliseconds after the note opens or the plant grows.
+const BEES = [600, 5000]
+// Played from here, since a CSS animation this short wakes React for every repeat.
+const FLAP = [{ transform: 'rotate(-8deg)' }, { transform: 'rotate(10deg) scaleY(0.4)' }]
 // Where each firefly roams, as a share of the picture, and how long it takes to cross.
 const FLIES = [[0.1, 0.55, '3.1s'], [0.9, 0.7, '4.2s'], [0.35, 0.85, '3.6s'], [0.65, 0.95, '4.8s']] as const
 
-interface BeeStop {
-  to: Point
-  t: number
-  check: boolean
-  lift: number
-}
-
-// Builds ~1 minute of foraging: mostly moving along the plant, occasionally turning back to a skipped bloom,
-// mixing short neighbor hops with wider leaps and varying arc height and visit style.
-function beeRoute(startShare: number, initDir: number, blooms: Point[], w: number, h: number, seed: string) {
-  const r = rng(hashStr(`${seed}:bee:${startShare}`))
-  const dist = (p: Point, q: Point) => Math.hypot((q.x - p.x) * w, (q.y - p.y) * h)
-  const axis = (p: Point, q: Point) => (w >= h ? q.x - p.x : q.y - p.y)
-  const start = blooms[Math.floor(startShare * blooms.length)]
-  const stops: BeeStop[] = []
-  const visited = new Set<Point>([start])
-  let cur = start
-  let dir = initDir
-  let elapsed = 0
-  while (stops.length < 15 && (elapsed < 56 || stops.length < 4)) {
-    const fresh = blooms.filter((p) => !visited.has(p))
-    const others = fresh.length ? fresh : blooms.filter((p) => p !== cur)
-    if (!others.length) break
-    // Turn around on roughly a quarter of hops (or at an end) so bees don't march in one straight pass.
-    if (stops.length > 0 && r() < 0.28) dir = -dir
-    let ahead = others.filter((p) => axis(cur, p) * dir > 0)
-    if (!ahead.length) {
-      dir = -dir
-      ahead = others.filter((p) => axis(cur, p) * dir > 0)
-    }
-    const pool = ahead.length ? ahead : others
-    const near = pool.filter((p) => dist(cur, p) <= BEE_STEP)
-    const ranked = (near.length ? near : pool).sort((p, q) => dist(cur, p) - dist(cur, q))
-    const choices = ranked.slice(0, Math.min(4, ranked.length))
-    const next = choices[Math.floor(r() * choices.length)]
-    const d = dist(cur, next)
-    const minFlight = d / (0.64 * BEE_SPEED)
-    const t = Math.max(3.6, minFlight, (minFlight + 1.4) * (0.88 + 0.28 * r()))
-    stops.push({ to: next, t, check: r() < 0.32, lift: Math.round(7 + r() * 6) })
-    cur = next
-    visited.add(next)
-    if (visited.size === blooms.length) {
-      visited.clear()
-      visited.add(next)
-    }
-    elapsed += t
+function Bee({ first, seat, growth, blooms, stem }: { first: number; seat: Point; growth: number; blooms: Point[]; stem: Point[] }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [still] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [away, setAway] = useState(!still)
+  const [visits, setVisits] = useState(0)
+  const [seen, setSeen] = useState(growth)
+  if (growth !== seen) {
+    setSeen(growth)
+    setVisits(0)
   }
-  return { start, stops }
-}
 
-function Bee({ startShare, dir, blooms, w, h, seed }: { startShare: number; dir: number; blooms: Point[]; w: number; h: number; seed: string }) {
-  const { start, stops } = useMemo(() => beeRoute(startShare, dir, blooms, w, h, seed), [startShare, dir, blooms, w, h, seed])
-  const [hop, setHop] = useState(0)
-  const [gone, setGone] = useState(false)
-  if (gone) return null
+  // Each break is about twice the last, so a note left open goes quiet until its plant grows.
+  useEffect(() => {
+    if (!away) return
+    const timer = setTimeout(() => setAway(false), visits ? 4000 * 2 ** visits * (0.6 + 0.8 * Math.random()) : first)
+    return () => clearTimeout(timer)
+  }, [away, visits, first, growth])
 
-  const leaving = hop >= Math.max(1, stops.length)
-  const a = hop === 0 ? start : (stops[Math.min(hop, stops.length) - 1]?.to ?? start)
-  const stop = stops[hop]
-  const b = leaving ? a : (stop?.to ?? start)
-  const prev = hop >= 2 ? stops[Math.min(hop, stops.length) - 2].to : start
-  const dx = (leaving ? a.x - prev.x : b.x - a.x) * w
-  const face = Math.abs(dx) < 1 ? dir : dx < 0 ? -1 : 1
-  const at = {
-    '--ax': share(a.x),
-    '--ay': share(a.y),
-    '--bx': share(b.x),
-    '--by': share(b.y),
-    '--face': face,
-    '--lift': `${stop?.lift ?? 10}px`,
-    '--t': `${(stop?.t ?? 5).toFixed(2)}s`,
-  }
+  const plan = useEffectEvent((layer: HTMLElement) => beeVisit(blooms, stem, layer.clientWidth, layer.clientHeight, Math.random))
+  useLayoutEffect(() => {
+    const bee = ref.current
+    if (!bee || still) return
+    // Bees stay away in the dark, where a flight nobody sees would still cost frames.
+    const dark = getComputedStyle(bee).display === 'none'
+    const flights = plan(bee.parentElement!)
+    let flight: Animation | undefined
+    let rest: ReturnType<typeof setTimeout>
+    const leave = () => {
+      setVisits((n) => n + 1)
+      setAway(true)
+    }
+    const next = () => {
+      const { frames, ms, rest: pause } = flights.shift()!
+      bee.style.transform = String(frames[frames.length - 1].transform)
+      flight = bee.animate(frames, ms)
+      for (const [i, wing] of bee.querySelectorAll('i').entries())
+        wing.animate(FLAP, { duration: 80, direction: 'alternate', iterations: ms / 80, iterationStart: i / 2 })
+      flight.onfinish = () => {
+        if (!flights.length) return leave()
+        rest = setTimeout(next, pause)
+      }
+    }
+    if (dark) leave()
+    else next()
+    return () => {
+      flight?.cancel()
+      clearTimeout(rest)
+    }
+  }, [away, still])
+
+  if (away) return null
   return (
-    <span
-      key={leaving ? 'leave' : hop}
-      className={`plant-bee${leaving ? ' leaving' : stop?.check ? ' check' : ''}`}
-      data-stops={stops.length}
-      style={at as CSSProperties}
-      onAnimationEnd={(e) => {
-        if (e.target !== e.currentTarget) return
-        if (e.animationName === 'plant-bee') setHop((n) => n + 1)
-        else if (e.animationName === 'plant-bee-leave') setGone(true)
-      }}
-    >
+    <span ref={ref} className="plant-bee" style={still ? { left: share(seat.x), top: share(seat.y) } : undefined}>
+      <i />
+      <i />
       <svg viewBox="0 0 30 24">
-        <ellipse className="wing" cx="11" cy="7" rx="5" ry="4.2" />
-        <ellipse className="wing" cx="17" cy="6.5" rx="5" ry="4.2" />
         <ellipse className="body" cx="14" cy="15" rx="10" ry="7" stroke="none" />
         <path d="M11.5 8.6v12.8M16.5 8.6v12.8" strokeWidth="2.6" />
         <ellipse cx="14" cy="15" rx="10" ry="7" fill="none" />
@@ -116,8 +85,17 @@ function Bee({ startShare, dir, blooms, w, h, seed }: { startShare: number; dir:
   )
 }
 
-// The layer sits exactly over the plant's picture, so a flower's share of the picture is where its bee goes.
-function Bugs({ blooms, leafy, w, h, seed, style }: { blooms: Point[]; leafy: boolean; w: number; h: number; seed: string; style?: CSSProperties }) {
+function Bees({ blooms, stem, growth = 0, style }: { blooms: Point[]; stem: Point[]; growth?: number; style?: CSSProperties }) {
+  return (
+    <span className="plant-bugs" aria-hidden style={style}>
+      {BEES.slice(0, blooms.length).map((first, i) => (
+        <Bee key={first} first={first} seat={blooms[i]} growth={growth} blooms={blooms} stem={stem} />
+      ))}
+    </span>
+  )
+}
+
+function Fireflies({ style }: { style?: CSSProperties }) {
   const [darted, setDarted] = useState<string[]>([])
   const [reply, setReply] = useState(false)
   return (
@@ -127,24 +105,20 @@ function Bugs({ blooms, leafy, w, h, seed, style }: { blooms: Point[]; leafy: bo
       style={style}
       onAnimationEnd={(e) => e.animationName === 'plant-reply' && setReply(false)}
     >
-      {BEES.slice(0, Math.min(2, blooms.length)).map(([from, dir]) => (
-        <Bee key={from} startShare={from} dir={dir} blooms={blooms} w={w} h={h} seed={seed} />
-      ))}
       {/* A tapped firefly flashes and darts off past the near edge, and the others blink back. */}
-      {leafy &&
-        FLIES.map(([x, y, t]) => (
-          <span
-            key={t}
-            className={`plant-fly${darted.includes(t) ? ' darting' : ''}`}
-            style={{ '--x': x, '--y': y, '--t': t, '--away': x > 0.5 ? 1 : -1 } as CSSProperties}
-            onClick={() => {
-              setDarted((d) => [...d, t])
-              setReply(true)
-            }}
-          >
-            <i />
-          </span>
-        ))}
+      {FLIES.map(([x, y, t]) => (
+        <span
+          key={t}
+          className={`plant-fly${darted.includes(t) ? ' darting' : ''}`}
+          style={{ '--x': x, '--y': y, '--t': t, '--away': x > 0.5 ? 1 : -1 } as CSSProperties}
+          onClick={() => {
+            setDarted((d) => [...d, t])
+            setReply(true)
+          }}
+        >
+          <i />
+        </span>
+      ))}
     </span>
   )
 }
@@ -453,7 +427,8 @@ export function VineBand(props: Props) {
         onAnimationEnd={glow.onAnimationEnd}
       />
       {drawn && season !== 'sprout' && <Snail stem={drawn.stem} w={drawn.w} h={drawn.h} seed={seed} />}
-      {drawn && <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} w={drawn.w} h={drawn.h} seed={seed} />}
+      {drawn && <Bees blooms={drawn.blooms} stem={drawn.stem} growth={growth?.id} />}
+      {drawn && season !== 'sprout' && <Fireflies key={`flies${glow.key}`} />}
       {drawn && <Ladybug leaves={drawn.leaves} seed={seed} allDone={props.allDone} />}
       <Water growth={growth} />
     </>
@@ -524,7 +499,8 @@ export function Planted({ id, hadTasks, allDone, children }: Props & { children:
                 onAnimationEnd={glow.onAnimationEnd}
               />
               {season !== 'sprout' && <Snail stem={drawn.stem} w={size.w} h={size.h} seed={seed} style={{ width: size.w, height: size.h }} />}
-              <Bugs key={`bugs${glow.key}`} blooms={drawn.blooms} leafy={season !== 'sprout'} w={size.w} h={size.h} seed={seed} style={{ width: size.w, height: size.h }} />
+              <Bees blooms={drawn.blooms} stem={drawn.stem} growth={growth?.id} style={{ width: size.w, height: size.h }} />
+              {season !== 'sprout' && <Fireflies key={`flies${glow.key}`} style={{ width: size.w, height: size.h }} />}
               <Ladybug leaves={drawn.leaves} seed={seed} allDone={allDone} style={{ width: size.w, height: size.h }} />
               {drawn.owl && <Owl owl={drawn.owl} style={{ width: size.w, height: size.h }} />}
             </>
