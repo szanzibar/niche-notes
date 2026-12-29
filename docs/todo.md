@@ -112,7 +112,7 @@ The app, in `tauri/`, tested on macOS against a local server and compiled for Wi
 
 Left for Steven, who has the passkey, the eyes and the Windows machine:
 
-- [ ] `tauri/updater.key` goes into the password manager and into the repository as the secret `TAURI_SIGNING_PRIVATE_KEY`, before the push, or the first build fails
+- [x] `tauri/updater.key` goes into the password manager and into the repository as the secret `TAURI_SIGNING_PRIVATE_KEY`, before the push, or the first build fails (2026-12-29)
 - [x] Login against production: the Pocket ID page opens in the browser, the passkey works there, and the window comes back signed in. After Sign out the next login asks which account (2026-12-29)
 - [ ] A click on an alert's banner opens the window on that line. Without the click reaching the app it only opens the window
 - [ ] Typing with autocorrect works in the window
