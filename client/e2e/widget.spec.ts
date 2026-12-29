@@ -234,6 +234,8 @@ test('a widget line edited since opens the note at its cursor, in the middle, an
   const typed = await saved()
   await page.locator('.editor-body p').getByText('line 30', { exact: true }).click()
   await expect.poll(saved).not.toBe(typed)
+  // The test types faster than the device stores, and the note would open without its last lines.
+  await expect.poll(() => localRows(page)).toMatchObject({ unsent: 0 })
   await page.goto(`/?${new URLSearchParams({ n: id, line: 'line 30 as it read before' })}`)
   await expect(page.locator('.editor-body')).toBeFocused()
   // Where the cursor's line sits in the note's view, from 0 at its top to 1 at its bottom.
