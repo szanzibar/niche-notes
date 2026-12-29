@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { newNote, signIn, test, uid } from './helpers'
+import { localRows, newNote, signIn, test, uid } from './helpers'
 
 const surface = (page: Page) => page.evaluate(() => getComputedStyle(document.querySelector('[role=dialog]')!).backgroundColor)
 
@@ -79,6 +79,32 @@ test('Retro 95 follows the person to every device, with bitmaps for the stripes 
   await expect.poll(() => look(page)).toBeUndefined()
   await expect.poll(() => look(other)).toBeUndefined()
   await expect(page.locator('aside nav [data-note-bitmap]')).toHaveCount(0)
+})
+
+test('a look that arrives while a new device is still drawing the app shows there', async ({ browser }) => {
+  const name = `alice-${uid()}`
+  const page = await signIn(browser, name)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Retro 95' }).click()
+  await expect.poll(() => localRows(page)).toMatchObject({ unsent: 0 })
+
+  const other = await (await browser.newContext()).newPage()
+  // React runs its plain effects through a message port, so a slow port keeps them waiting after the app is drawn.
+  await other.addInitScript(() => {
+    const post = MessagePort.prototype.postMessage
+    MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown) {
+      setTimeout(() => post.call(this, message), 1000)
+    }
+  })
+  await other.routeWebSocket(/\/socket\//, (ws) => {
+    const server = ws.connectToServer()
+    server.onMessage(async (message) => {
+      await other.getByPlaceholder('Search notes').waitFor()
+      ws.send(message)
+    })
+  })
+  await other.goto(`/auth/login?as=${name}`)
+  await expect.poll(() => other.evaluate(() => document.documentElement.dataset.look)).toBe('retro')
 })
 
 test('Settings offers alerts only on a device with Web Push', async ({ browser }) => {

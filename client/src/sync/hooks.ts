@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useState } from 'react'
 import type * as Y from 'yjs'
 import { openDoc, store, subscribe } from './store'
 
@@ -9,15 +9,16 @@ interface Observable {
   unobserveDeep(f: () => void): void
 }
 
+// Both hooks listen in a layout effect, since a change that arrives between drawing and a plain effect never shows.
 export function useStore() {
   const [, force] = useReducer(bump, 0)
-  useEffect(() => subscribe(force), [])
+  useLayoutEffect(() => subscribe(force), [])
   return store
 }
 
 export function useY(type: Observable | undefined) {
   const [, force] = useReducer(bump, 0)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!type) return
     type.observeDeep(force)
     return () => type.unobserveDeep(force)
