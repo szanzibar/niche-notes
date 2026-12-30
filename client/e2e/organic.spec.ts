@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import * as Y from 'yjs'
 import { beeVisit } from '../src/organic/bees'
-import { rng } from '../src/organic/noise'
+import { lineCenter, rng } from '../src/organic/noise'
 import { moonPhase, SPECIES, tallSvg, VINES, vineSvg } from '../src/organic/plants'
 import { lineEnd, newNote, phoneOnly, row, settle, signIn, test, uid } from './helpers'
 
@@ -701,7 +701,7 @@ test('Organic draws a hand-drawn divider before every toolbar group after the fi
   }
 })
 
-test('a code block has no box around each of its lines, and inline code keeps its box', async ({ browser }) => {
+test('Organic draws a code block in pen lines and inline code in a solid box', async ({ browser }) => {
   const page = await signIn(browser, `alice-${uid()}`)
   await newNote(page, 'Snippets', 'x')
   await chooseTheme(page, 'Organic')
@@ -710,9 +710,17 @@ test('a code block has no box around each of its lines, and inline code keeps it
       '<pre><code>oven: 180\ntime: 8 min</code></pre><p>Use <code>1 tsp</code> of it</p>',
     ),
   )
-  const border = (selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).borderTopWidth)
-  expect(await border('.editor-body pre code')).toBe('0px')
-  expect(await border('.editor-body p code')).not.toBe('0px')
+  const pre = page.locator('.editor-body pre')
+  expect(await pre.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px')
+  const ends = lineCenter(200, 'rule', 1).c
+  expect(ends[0].x).toBe(-3)
+  expect(ends.at(-1)!.x).toBeGreaterThanOrEqual(200)
+  expect(await pre.evaluate((el) => getComputedStyle(el, '::after').content)).not.toBe('none')
+  expect(await pre.evaluate((el) => getComputedStyle(el, '::after').maskImage)).toContain('svg')
+  expect(await page.locator('.editor-body pre code').evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px')
+  const inline = page.locator('.editor-body p code')
+  expect(await inline.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('solid')
+  expect(await inline.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth))).toBeGreaterThan(0)
 })
 
 test("a parent task's count sits right after its text on the same row", async ({ browser }) => {

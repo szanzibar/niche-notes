@@ -134,8 +134,12 @@ export function lineCenter(len: number, key: string, amp: number) {
   const rnd = rng(hashStr(key + 'line'))
   const wave = loopNoise(rnd, 3 + Math.round(len / 90))
   const slope = (rnd() * 2 - 1) * amp
+  const n = Math.max(2, Math.round((len + 6) / 8))
   const c: Point[] = []
-  for (let x = -3; x <= len + 3; x += 8) c.push({ x, y: amp * wave((x / len) * 0.93) + (slope * x) / len })
+  for (let i = 0; i <= n; i++) {
+    const x = -3 + ((len + 6) * i) / n
+    c.push({ x, y: amp * wave((x / len) * 0.93) + (slope * x) / len })
+  }
   return { c, rnd }
 }
 export function linePath(len: number, key: string, { amp, width = 1.8 }: { amp: number; width?: number }) {
