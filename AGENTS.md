@@ -1,6 +1,6 @@
 # niche-notes
 
-A self-hosted, offline-first notes app for a family of two or three, replacing Amplenote. The family jots notes and lists on their phones and edits the same shopping list at the same time. Requirements are in [docs/spec.md](docs/spec.md), the schema in [docs/data-model.md](docs/data-model.md), decisions in [docs/adr/](docs/adr/), and the checklist in [docs/todo.md](docs/todo.md).
+A self-hosted, offline-first notes app for a family of two or three, replacing Amplenote. The family jots notes and lists on their phones and edits the same shopping list at the same time. Requirements are in [docs/spec.md](docs/spec.md), the schema in [docs/data-model.md](docs/data-model.md), decisions in [docs/adr/](docs/adr/), how to run your own in [docs/self-hosting.md](docs/self-hosting.md), and the checklist in [docs/todo.md](docs/todo.md).
 
 ## How we work here
 
@@ -38,6 +38,7 @@ cd server && mix precommit   # compile with warnings as errors, format, then tes
 cd client && npm run build   # tsc then vite, writes to server/priv/static
 cd client && npm run e2e     # Playwright against its own Phoenix on a free port, serving a production build of the client that it rebuilds when the source changes
 cd client && npm run e2e:app # the same Phoenix with the desktop app over WebDriver, in Docker
+cd client && npm run readme  # retakes every GIF and screenshot in the README, or only the scenes named after --, with the words in scripts/readme-text.mjs; run it after a visible UI change
 tauri/android.sh --dev       # Niche Notes Dev's APK in Docker, installed on a phone that adb sees; run it after any change in tauri/gen/android
 tauri/emulator.sh            # boots an Android 17 emulator with Gboard and Chrome as emulator-5556, set up on first run
 ```
