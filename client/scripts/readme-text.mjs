@@ -15,41 +15,41 @@
 //   Recipes | Orange
 // Colors: Coral Blue Green Purple Orange Pink Teal Peach Sky Lime Lilac Yellow Bubblegum Mint
 //
-// A phone's header has room for about 11 letters, or 9 in `together`, where it also shows whose note it is. A backtick inside a text is written \`.
+// A phone's header has room for about 13 letters. A backtick inside a text is written \`.
 
 export const steven = 'Steven'
 export const kathrin = 'Kathrin'
 
-// Both have the same list open. Steven ticks all but the last task and adds one after it, while Kathrin adds hers.
-// Then Kathrin has something to say about Steven's.
+// Both have the same list open. The one at the store ticks things off while the one on the couch adds more, and has an
+// answer to the last of them.
 export const groceries = {
-  steven: 'Steven, at the store',
-  kathrin: 'Kathrin, on the couch',
+  store: 'Kathrin, at the store',
+  couch: 'Steven, on the couch',
   title: 'Groceries',
   tasks: `
     Milk
     Eggs
-    Bananas
-    Coffee
+    Salad
+    Cheese
   `,
-  kathrinAdds: `
+  couchAdds: `
     Ice cream
     More ice cream
+    Dr Pepper from Drinks of the World
   `,
-  stevenAdds: 'Floppy disks',
-  kathrinReplies: ' (no)',
+  storeAnswers: ' (no)',
 }
 
 // Both start a note and share it. Steven opens Kathrin's, and they talk in it, in any order and for as long as you like.
 export const together = {
   steven: 'Steven',
   kathrin: 'Kathrin',
-  kathrinsNote: { title: 'Cabin trip', text: 'We leave Friday after work.' },
-  stevensNote: { title: 'Songs', text: 'Only bangers.' },
+  kathrinsNote: { title: 'Mountain trip', text: 'We leave Friday morning.' },
+  stevensNote: { title: 'Mountain trip playlist', text: 'Only bangers.' },
   talk: `
     Kathrin: I pack the food.
     Steven: I pack the floppy disks.
-    Kathrin: Absolutely not.
+    Kathrin: Uh huh.
   `,
   kathrinsTree: `
     Book club | Lilac
@@ -61,37 +61,37 @@ export const together = {
   `,
 }
 
-// `types` needs a weekday and a time in it, since the date box then adds a day and changes the time.
+// `types` needs a weekday and a time in it, since the date box then adds another day and changes the time.
 export const dates = {
   label: 'Just type when',
   title: 'Family todo',
   tasks: `
     Water the plants every day
-    Call Mom tomorrow at 6pm
+    Call Grandparents tomorrow at 6pm
   `,
-  types: 'Trash out every thursday at 7pm',
-  addsDay: 'Monday',
-  changesTime: '20:30',
+  types: 'Trash out every monday at 7am',
+  addsDay: 'Thursday',
+  changesTime: '08:00',
 }
 
 // Each move is "note into note" or "note above note".
 export const organize = {
-  label: 'Tidy up with a finger',
+  label: 'Totally flexible organization',
   tree: `
     Family todo | Coral
     Packing list | Purple
     Recipes | Orange
     Sunday pancakes | Yellow
-    Cabin trip | Teal
+    Mountain trip | Teal
     Weeknight ramen | Pink
     Trail ideas | Lime
   `,
   moves: `
     Sunday pancakes into Recipes
     Weeknight ramen into Recipes
-    Packing list into Cabin trip
-    Trail ideas into Cabin trip
-    Cabin trip above Family todo
+    Packing list into Mountain trip
+    Trail ideas into Mountain trip
+    Mountain trip above Family todo
   `,
 }
 
@@ -105,62 +105,28 @@ export const airplane = {
     Recipes | Orange
   `,
   title: 'If we crash',
-  text: 'That was a weird noise.',
+  text: 'I always think about death when I fly 🤔 🛫 🛬 ⛰️.',
   tasks: `
-    Kathrin gets the house
+    Kathrin gets the house (because it's hers)
     The kids get the floppy disks
-    Nobody opens my browser history
-    [x] Finish these pretzels
+    The bank gets my debt
+    My Bitwarden password is password123
+    [x] Order wine
   `,
   landed: 'We landed. Never mind.',
 }
 
-// The [x] tasks get ticked as the plants grow. Three tasks fit.
-export const vines = {
-  pea: { label: 'Sweet pea', title: 'Family todo', tasks: `
+// One vine and one tall plant grow, and the [x] tasks get ticked on the way. The other kinds are for people to discover.
+export const plants = {
+  vine: { title: 'Family todo', tasks: `
     [x] Return library books
-    [x] Book the vet
-    Call Mom
+    [x] Book appointment
+    Take out recycling
   ` },
-  glory: { label: 'Morning glory', title: 'Personal todo', tasks: `
-    [x] Dentist
-    [x] Haircut
-    Be normal
-  ` },
-  pumpkin: { label: 'Pumpkin', title: 'Evening routine', tasks: `
-    [x] Load dishwasher
-    [x] Brush teeth
-    Stare into the void
-  ` },
-}
-export const trees = {
-  redwood: { label: 'Redwood', title: 'Garden', tasks: `
-    [x] Prune the roses
-    [x] Plant garlic
-    Talk to the tomatoes
-  ` },
-  bamboo: { label: 'Bamboo', title: 'House', tasks: `
-    [x] Fix loose hinge
-    [x] Find the noise
-    Befriend the noise
-  ` },
-  hollyhock: { label: 'Hollyhock', title: 'Party', tasks: `
-    [x] Bake a cake
-    [x] Hide the presents
-    Act surprised
-  ` },
-}
-
-export const bugs = {
-  day: { label: 'Bees by day', title: 'Party', tasks: `
-    Bake a cake
-    Hide the presents
-    Act surprised
-  ` },
-  night: { label: 'Fireflies by night', title: 'Bedtime', tasks: `
-    Brush teeth
-    Lock back door
-    Stare into the void
+  tall: { title: 'Personal todo', tasks: `
+    [x] Call insurance
+    [x] Fix leaky toilets
+    Water the christmas tree
   ` },
 }
 
@@ -173,7 +139,7 @@ export const guide = {
     Personal todo | Blue
     Recipes | Yellow
     Garden plans | Lime
-    Cabin trip | Sky
+    Mountain trip | Sky
     Weeknight ramen | Pink
   `,
   inside: 'Floppy disks',
@@ -205,25 +171,25 @@ export const guide = {
 export const desk = {
   family: { title: 'Family todo', tasks: `
     Return library books 2027-06-09 @Steven
-    Book vet appointment @Kathrin
-    Take out recycling every friday @Steven
-    stay aligned @Kathrin
-    Plan Mom’s birthday dinner sunday
+    Book appointment @Kathrin
+    Take out recycling every friday @Kathrin
+    stay aligned @Steven
+    Plan Date sunday
       [x] Pick a restaurant
       [x] Check with Kathrin
-      Book table for 6
+      Book table for 2
   ` },
   groceries: { title: 'Groceries', tasks: `
     Milk
     Eggs
-    Bananas
+    Ice cream
   ` },
   personal: { title: 'Personal todo', tasks: `
-    Water the balcony herbs every day
-    Call dentist today at 2pm
+    Water the christmas tree every day
+    Call insurance today at 2pm
     scroll reels in a stupefied daze for at least 4 hours
     let me out
-    Fix loose cabinet hinge tomorrow
+    Fix leaky toilets tomorrow
     I want to be free
   ` },
   evening: { title: 'Evening routine', tasks: `
@@ -238,7 +204,6 @@ export const desk = {
 
     - [ ] sort floppy disks
     - [ ] count floppy disks
-    - [ ] play with floppy disks
     - [ ] Whatever else a normal person does with their normal amount of floppy disks
 
     ## Inventory
@@ -254,5 +219,5 @@ export const desk = {
       Weeknight ramen | Pink
   `,
   // A note of Kathrin's in Steven's tree.
-  shared: 'Cabin trip',
+  shared: 'Mountain trip',
 }

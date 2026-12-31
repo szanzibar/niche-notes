@@ -13,9 +13,9 @@ Shared live. Works offline. Grows plants.
 
 - **Tasks** with dates, reminders and repeats, in any note.
 - **Notes about anything**, with photos, tables and links.
-- **Everyone at once.** You see each other type.
+- **Real time collaboration**
 - **Offline first.** Every device catches up when you're back.
-- **Colorful and fun**, on purpose.
+- **Colorful and fun**, plants grow when you complete tasks
 
 <div align="center">
 
@@ -39,10 +39,7 @@ Shared live. Works offline. Grows plants.
 
 <div align="center">
 
-<img src="docs/images/vines.gif" alt="Sweet pea, morning glory and pumpkin vines grow along the top of a note as its tasks get done" width="100%" />
-<img src="docs/images/trees.gif" alt="A redwood, bamboo and a hollyhock grow up the side of a note" width="100%" />
-
-<img src="docs/images/bugs.gif" alt="Bees visit a hollyhock by day, and fireflies glow around a redwood under the moon by night" width="662" />
+<img src="docs/images/plants.gif" alt="Two plants grow beside a list as its tasks get ticked" width="782" />
 
 </div>
 
@@ -55,9 +52,9 @@ Shared live. Works offline. Grows plants.
 
 </div>
 
-## Come on in
+## You like?
 
-I built this for my family. If that's you, or close enough, message me and I'll send you an invite.
+I built this for friends and family. If that's you message me and I'll send you an invite.
 
 It runs on Android, Mac, Windows, Linux and in any browser.
 

@@ -7,7 +7,9 @@ import * as text from './readme-text.mjs'
 import { INK, onStage } from './stage.mjs'
 
 const out = resolve(import.meta.dirname, '../../docs/images')
-const PHONE = { width: 340, height: 520, phone: true }
+const PHONE = { width: 390, height: 780, phone: true }
+// One phone alone shows smaller in the README, so its text is bigger.
+const SINGLE = { width: 340, height: 700, phone: true }
 
 // A block of text without the indent it has in readme-text.mjs.
 function lines(block) {
@@ -22,11 +24,10 @@ const parseTasks = (block) =>
     return { depth: depth(l), done: Boolean(done), words, person }
   })
 
-const escaped = (words) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const tool = (p, name) => p.getByRole('button', { name, exact: true })
 const title = (p) => p.getByPlaceholder('Title')
 const body = (p) => p.locator('.editor-body')
-const row = (p, name) => p.locator('aside').getByRole('button', { name: new RegExp(`^${escaped(name)}(\\s|$)`) })
+const row = (p, name) => p.locator('aside').getByRole('button').filter({ has: p.getByText(name, { exact: true }) })
 const paragraph = (p, n) => body(p).locator('p').nth(n)
 const task = (p, n) => body(p).locator('li').nth(n)
 const words = (p, n) => task(p, n).locator('p').first()
@@ -147,86 +148,55 @@ async function shot(p, name) {
   console.log(`${name}.png`)
 }
 
-// Three plants from sprout to seed, a few steps of their lives per frame. `plants` holds each one's place in the
-// rotation and its note's color.
-const garden = (name, height, color, plants) => async ({ signIn, film }) => {
-  const phones = await Promise.all(
-    Object.entries(plants).map(async ([species, [life, paint]]) => {
-      const { label, title, tasks } = text[name][species]
-      const page = await signIn(species, { ...PHONE, height })
-      await look(page, 'Organic')
-      await grow(page, life * 100 + 2)
-      await note(page, title, paint)
-      await writeTasks(page, tasks.replaceAll('[x] ', ''))
-      return { page, label, ticks: parseTasks(tasks).flatMap(({ done }, i) => (done ? [i] : [])) }
-    }),
-  )
-  const cut = await film({ color, ink: INK, phones })
-  for (let step = 5; step < 92; step += 3) {
-    await Promise.all(
-      phones.map(async ({ page, ticks }) => {
-        await grow(page, 3)
-        await box(page, 0).waitFor()
-        const tick = ticks[[20, 47, 65].indexOf(step)]
-        // Its label is what takes the click.
-        if (tick !== undefined) await box(page, tick).click({ force: true })
-      }),
-    )
-    await phones[0].page.waitForTimeout(200)
-    // The middle of the bloom is worth a longer look.
-    await cut.frame(step === 71 ? 1800 : 130)
-  }
-  await cut.frame(2200)
-  await cut.save(`${out}/${name}.gif`)
-}
-
 const scenes = {
   async groceries({ signIn, film }) {
     const t = text.groceries
-    const steven = await signIn(text.steven, PHONE)
-    const kathrin = await signIn(text.kathrin, PHONE)
-    for (const [p, steps] of [[steven, 62], [kathrin, 262]]) {
+    const store = await signIn(text.kathrin, PHONE)
+    const couch = await signIn(text.steven, PHONE)
+    for (const [p, steps] of [[store, 60], [couch, 566]]) {
       await look(p, 'Organic')
       await grow(p, steps)
     }
-    await note(steven, t.title, 'Coral')
-    await writeTasks(steven, t.tasks, text.kathrin)
-    await row(kathrin, t.title).click()
-    await paint(kathrin, 'Pink')
-    const last = parseTasks(t.tasks).length - 1
-    const adds = lines(t.kathrinAdds)
-    await words(kathrin, last).waitFor()
-    const cut = await film({ color: '#FFD23F', ink: INK, phones: [{ page: steven, label: t.steven }, { page: kathrin, label: t.kathrin }] })
+    await note(store, t.title, 'Coral')
+    await writeTasks(store, t.tasks, text.steven)
+    await row(couch, t.title).click()
+    await paint(couch, 'Blue')
+    const count = parseTasks(t.tasks).length
+    const adds = lines(t.couchAdds)
+    // Opening the note again sends the bees out.
+    for (const p of [store, couch]) {
+      await p.reload()
+      await words(p, count - 1).waitFor()
+    }
+    const cut = await film({ color: '#FFD23F', ink: INK, phones: [{ page: store, label: t.store }, { page: couch, label: t.couch }] })
+    const added = (p, i) => words(p, count + i).filter({ hasText: adds[i] })
     async function* shopping() {
-      yield* cut.wait(6)
-      for (let i = 0; i < last; i++) {
-        yield* cut.tap(steven, box(steven, i))
-        yield* cut.wait(5)
+      yield 1500
+      for (let i = 0; i < count; i++) {
+        yield* cut.tap(store, box(store, i), { after: 2000 })
       }
-      yield* cut.end(steven, words(steven, last))
-      yield* cut.press(steven, 'Enter')
-      yield* cut.type(steven, t.stevenAdds)
-      yield* cut.wait(16)
-      for (const i of [last + 2, last, ...adds.slice(1).map((_, n) => last + 3 + n)]) {
-        yield* cut.tap(steven, box(steven, i))
-        yield* cut.wait(3)
-      }
+      const last = adds.length - 1
+      yield* cut.until(added(store, last))
+      yield 1300
+      yield* cut.end(store, words(store, count + last))
+      yield 300
+      yield* cut.type(store, t.storeAnswers)
+      yield 1400
+      for (let i = 0; i < last; i++) yield* cut.tap(store, box(store, count + i), { after: 900 })
+      yield 3000
     }
-    async function* couch() {
-      yield* cut.end(kathrin, words(kathrin, last))
+    async function* sitting() {
+      yield 5000
+      yield* cut.end(couch, words(couch, count - 1))
+      yield 300
       for (const add of adds) {
-        yield* cut.press(kathrin, 'Enter')
-        yield* cut.type(kathrin, add)
+        yield* cut.press(couch, 'Enter')
+        yield* cut.type(couch, add)
+        yield 1500
       }
-      const his = words(kathrin, last + 1)
-      yield* cut.until(his.filter({ hasText: t.stevenAdds }))
-      yield* cut.wait(11)
-      yield* cut.end(kathrin, his)
-      yield* cut.type(kathrin, t.kathrinReplies)
     }
-    await cut.frame(700)
-    await cut.play(shopping(), couch())
-    await cut.frame(2500)
+    await cut.before(2500)
+    await cut.play(shopping(), sitting())
     await cut.save(`${out}/groceries.gif`)
   },
 
@@ -259,132 +229,147 @@ const scenes = {
           yield* cut.type(p, said)
         } else {
           yield* cut.until(paragraph(p, i + 1).filter({ hasText: said }))
-          yield* cut.wait(6)
+          yield 1200
         }
       }
     }
     async function* hers() {
+      yield 1000
       yield* start(kathrin, t.kathrinsNote, text.steven)
       yield* cut.until(paragraph(steven, 0).filter({ hasText: t.kathrinsNote.text }))
+      yield 800
       yield* speak(kathrin, text.kathrin)
+      yield 3000
     }
     async function* his() {
-      yield* cut.wait(4)
+      yield 1500
       yield* start(steven, t.stevensNote, text.kathrin)
       yield* cut.tap(steven, tool(steven, 'Back'))
       yield* cut.until(row(steven, t.kathrinsNote.title))
-      yield* cut.wait(6)
+      yield 1000
       yield* cut.tap(steven, row(steven, t.kathrinsNote.title))
       yield* speak(steven, text.steven)
     }
-    await cut.frame(900)
     await cut.play(hers(), his())
-    await cut.frame(2500)
     await cut.save(`${out}/together.gif`)
   },
 
   async dates({ signIn, film }) {
     const t = text.dates
-    const steven = await signIn(text.steven, PHONE)
+    const steven = await signIn(text.steven, SINGLE)
     await look(steven, 'Organic')
     await grow(steven, 66)
     await note(steven, t.title, 'Purple')
     await writeTasks(steven, t.tasks)
     await steven.keyboard.press('Enter')
+    // Opening the note again sends the bees out.
+    const next = parseTasks(t.tasks).length
+    await steven.reload()
+    await words(steven, next).click()
     const cut = await film({ color: '#6CC6FF', ink: INK, phones: [{ page: steven, label: t.label }] })
     async function* act() {
+      yield 1500
       yield* cut.type(steven, t.types)
-      yield* cut.wait(10)
-      yield* cut.press(steven, 'Enter', 900)
-      yield* cut.tap(steven, task(steven, parseTasks(t.tasks).length).locator('.due-chip'), { after: 900 })
-      yield* cut.tap(steven, tool(steven, t.addsDay), { after: 800 })
+      yield 1500
+      yield* cut.press(steven, 'Enter', 1500)
+      yield* cut.tap(steven, task(steven, next).locator('.due-chip'), { after: 1600 })
+      yield* cut.tap(steven, tool(steven, t.addsDay), { after: 1500 })
       const time = steven.getByLabel('Time', { exact: true })
       yield* cut.tap(steven, time, { at: 0.3, after: 200 })
       await time.fill(t.changesTime)
-      yield 900
-      yield* cut.press(steven, 'Escape', 1800)
+      yield 1600
+      yield* cut.press(steven, 'Escape', 3500)
     }
-    await cut.frame(700)
+    await cut.before(2500)
     await cut.play(act())
     await cut.save(`${out}/dates.gif`)
   },
 
   async organize({ signIn, film }) {
     const t = text.organize
-    const steven = await signIn(text.steven, PHONE)
+    const steven = await signIn(text.steven, SINGLE)
     await look(steven, 'Organic')
     await plantTree(steven, t.tree)
     await home(steven)
     const cut = await film({ color: '#FF8AD0', ink: INK, phones: [{ page: steven, label: t.label }] })
     async function* act() {
+      yield 1000
       for (const move of lines(t.moves)) {
         const [, what, how, where] = move.match(/^(.*) (into|above) (.*)$/)
         yield* cut.drag(steven, row(steven, what), row(steven, where), { down: how === 'into' ? 0.5 : 0.1 })
       }
+      yield 2500
     }
-    await cut.frame(700)
     await cut.play(act())
-    await cut.frame(1800)
     await cut.save(`${out}/organize.gif`)
   },
 
   async airplane({ signIn, film }) {
     const t = text.airplane
-    const steven = await signIn(text.steven, PHONE)
+    const steven = await signIn(text.steven, SINGLE)
     await look(steven, 'Organic')
     await plantTree(steven, t.tree)
     await home(steven)
     const list = parseTasks(t.tasks)
     const cut = await film({ color: '#FF4F3B', phones: [{ page: steven, label: t.label }] })
     async function* act() {
+      yield 1000
       yield* cut.airplane(steven, true)
-      await steven.getByRole('img', { name: 'Offline' }).first().waitFor()
-      yield 600
+      yield* cut.until(steven.getByRole('img', { name: 'Offline' }))
+      yield 1000
       yield* cut.tap(steven, tool(steven, 'New note'))
       yield* cut.type(steven, t.title)
       yield* cut.press(steven, 'Enter')
       yield* cut.type(steven, t.text)
-      yield* cut.press(steven, 'Enter', 700)
+      yield* cut.press(steven, 'Enter', 1000)
       yield* cut.tap(steven, tool(steven, 'Task list'))
       for (const [i, item] of list.entries()) {
         if (i) yield* cut.press(steven, 'Enter', 400)
         yield* cut.type(steven, item.words)
       }
-      yield* cut.wait(6)
+      yield 700
       for (const [i, item] of list.entries()) if (item.done) yield* cut.tap(steven, box(steven, i), { after: 1200 })
       yield* cut.airplane(steven, false)
-      await expect(steven.getByRole('img', { name: 'Offline' })).toHaveCount(0)
-      yield 700
+      yield 1200
       yield* cut.end(steven, words(steven, list.length - 1))
       yield* cut.press(steven, 'Enter')
       yield* cut.type(steven, t.landed)
+      yield 3500
     }
-    await cut.frame(700)
     await cut.play(act())
-    await cut.frame(2500)
     await cut.save(`${out}/airplane.gif`)
   },
 
-  vines: garden('vines', 330, '#B5E853', { pea: [0, 'Coral'], glory: [2, 'Blue'], pumpkin: [4, 'Purple'] }),
-  trees: garden('trees', 440, '#5FE0BF', { redwood: [1, 'Teal'], bamboo: [3, 'Pink'], hollyhock: [5, 'Orange'] }),
-
-  async bugs({ signIn, film }) {
-    const phones = []
-    for (const [time, steps, color, ink, ...looks] of [['day', 566, 'Coral', INK, 'Organic'], ['night', 196, 'Purple', '#f3eede', 'Organic', 'Dark']]) {
-      const { label, title, tasks } = text.bugs[time]
-      const page = await signIn(time, { width: 280, height: 440, phone: true, motion: true })
-      await look(page, ...looks)
-      await grow(page, steps)
-      await note(page, title, color)
-      await writeTasks(page, tasks)
-      // Opening the note again is what sends the bees out.
-      await page.reload()
-      await box(page, 0).waitFor()
-      phones.push({ page, label, ink })
+  async plants({ signIn, film }) {
+    const phones = await Promise.all(
+      [['vine', 2, 'Coral'], ['tall', 502, 'Blue']].map(async ([kind, steps, color]) => {
+        const { title, tasks } = text.plants[kind]
+        const page = await signIn(kind, PHONE)
+        await look(page, 'Organic')
+        await grow(page, steps)
+        await note(page, title, color)
+        await writeTasks(page, tasks.replaceAll('[x] ', ''))
+        return { page, ticks: parseTasks(tasks).flatMap(({ done }, i) => (done ? [i] : [])) }
+      }),
+    )
+    const cut = await film({ color: '#B5E853', phones })
+    for (let step = 3; step < 74; step++) {
+      await Promise.all(
+        phones.map(async ({ page, ticks }) => {
+          await grow(page, 1)
+          await box(page, 0).waitFor()
+          const tick = ticks[[18, 42, 60].indexOf(step)]
+          // Its label is what takes the click.
+          if (tick !== undefined) await box(page, tick).click({ force: true })
+          // The plant is drawn once the note knows its size.
+          await page.waitForTimeout(100)
+        }),
+      )
+      await cut.frame(100)
     }
-    const cut = await film({ color: 'linear-gradient(90deg, #6CC6FF 50%, #1b1a2e 50%)', alive: true, scale: 2, phones })
-    await cut.play(cut.wait(150))
-    await cut.save(`${out}/bugs.gif`)
+    // Then the bees come.
+    await cut.play((async function* () { yield 9000 })())
+    await cut.save(`${out}/plants.gif`)
   },
 
   async guide({ signIn }) {
@@ -426,7 +411,7 @@ const scenes = {
     const kathrin = await signIn(text.kathrin)
     const steven = await signIn(text.steven)
     await look(steven, 'Organic')
-    await grow(steven, 588)
+    await grow(steven, 566)
     await note(kathrin, t.shared, 'Teal')
     await share(kathrin, text.steven)
 
