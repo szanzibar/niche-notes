@@ -106,7 +106,7 @@ export const airplane = {
   title: 'Journal entry',
   text: `
     Thoughts about dying in a plane crash
-    That was a really bumpy take off
+    That was a really bumpy takeoff
     I always think about death when I fly 🤔 🛫 🛬 ⛰️.
   `,
   landed: 'We landed. Never mind.',
@@ -139,37 +139,37 @@ export const plants = {
   `,
 }
 
-// One long note, in Markdown. The photo of floppy disks goes above `text`, and the link comes last.
+// One note from the tree, in Markdown. The photo, readme-photo.png in this folder, goes above `text`, and the link comes last.
 export const guide = {
+  title: 'Mountain trip',
   tree: `
-    Floppy disks | Teal
+    Mountain trip | Orange
+      Packing list | Purple
+      Trail ideas | Lime
     Groceries | Green
     Family todo | Coral
     Personal todo | Blue
     Recipes | Yellow
-    Garden plans | Lime
-    Mountain trip | Sky
-    Weeknight ramen | Pink
+      Sunday pancakes | Peach
+      Weeknight ramen | Pink
   `,
-  inside: 'Floppy disks',
-  title: 'A field guide',
   text: `
-    ## Know your disks
+    We leave ==Friday morning==.
 
-    | Size | Year | Holds | Vibe |
-    | --- | --- | --- | --- |
-    | 8-inch | 1971 | 80 KB | Cafeteria tray |
-    | 5.25-inch | 1976 | 360 KB | Actually floppy |
-    | 3.5-inch | 1987 | 1.44 MB | The save icon |
+    ## Who packs what
 
-    > Never underestimate a shoebox of disks carried briskly down a hallway.
+    | What | Who |
+    | --- | --- |
+    | Food | Kathrin |
+    | Espresso machine and grinder | Steven |
 
-    ## Care
+    ## Trails
 
-    - Keep away from magnets, radiators and toddlers
-    - Label clearly: \`TAX_94_FINAL_v2\`, never \`stuff\`
+    - Up to the lake, about 2 hours
+    - Along the ridge, most of a day
+    - The short one, if it rains
   `,
-  link: { address: 'https://floppy.example/', title: 'Society for the Appreciation of the Save Icon' },
+  link: { address: 'https://trails.example/', title: 'Trail map' },
 }
 
 // The desktop pictures share these notes: `family` in Organic, `personal` beside Due and in Confetti, `evening` in the
@@ -180,7 +180,7 @@ export const desk = {
     Book appointment @Kathrin
     Take out recycling every friday @Kathrin
     stay aligned @Steven
-    Plan Date sunday
+    Plan date sunday
       [x] Pick a restaurant
       [x] Check with Kathrin
       Book table for 2
@@ -226,4 +226,10 @@ export const desk = {
   `,
   // A note of Kathrin's in Steven's tree.
   shared: 'Mountain trip',
+}
+
+// The card people see when someone sends them the link, with the two phones from `groceries` beside these words.
+export const card = {
+  title: 'Niche Notes',
+  text: 'Todo lists, shopping lists and notes about anything.',
 }

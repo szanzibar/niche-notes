@@ -114,19 +114,24 @@ function stepAnimations(ms) {
   }
 }
 
-// Phones side by side on a sheet of `color`, each with a few words above it when it has a label.
-async function film(browser, { color, ink = '#fff', phones, scale = 1.5 }) {
+// Phones side by side on a sheet of `color`, each with a few words above it when it has a label. A `card` has a size of its
+// own, which may cut the phones off at the bottom, and a title and text beside them.
+async function film(browser, { color, ink = '#fff', phones, scale = 1.5, card }) {
   const frames = mkdtempSync(join(tmpdir(), 'readme-'))
   process.once('exit', () => rmSync(frames, { recursive: true, force: true }))
   const sizes = phones.map(({ page }) => page.viewportSize())
   const top = phones.some(({ label }) => label) ? LABEL : GAP
-  const width = sizes.reduce((sum, s) => sum + s.width + GAP, GAP)
-  const height = top + BAR + Math.max(...sizes.map((s) => s.height)) + GAP
+  const { width, height } = card ?? {
+    width: sizes.reduce((sum, s) => sum + s.width + GAP, GAP),
+    height: top + BAR + Math.max(...sizes.map((s) => s.height)) + GAP,
+  }
   const stage = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale })).newPage()
   await stage.setContent(`<style>
     @font-face { font-family: hand; src: url(data:font/woff2;base64,${font.toString('base64')}); font-weight: 300 800 }
     body { margin: 0; background: ${color}; color: ${INK}; font: 700 14px hand; display: flex; gap: ${GAP}px; padding: 0 ${GAP}px; box-sizing: border-box }
     h1 { margin: 0; height: ${top}px; display: grid; place-items: center; font: 700 23px/1.1 hand; color: ${ink}; text-align: center; white-space: pre-line }
+    .card { flex: 1; align-self: center; font: 600 29px/1.3 hand }
+    .card b { display: block; font: 800 104px/0.95 hand; margin-bottom: 28px }
     .phone { position: relative }
     .glass { position: relative; overflow: hidden }
     .bar { height: ${BAR}px; box-sizing: border-box; padding: 4px 18px 0; display: flex; align-items: center; gap: 5px }
@@ -139,7 +144,7 @@ async function film(browser, { color, ink = '#fff', phones, scale = 1.5 }) {
     .shade i.on { background: #FFD23F; color: ${INK} }
     .bar .plane, .offline .bar .wifi { display: none }
     .offline .bar .plane { display: block }
-  </style>${phones
+  </style>${card ? `<section class="card"><b>${card.title}</b>${card.text}</section>` : ''}${phones
     .map(({ label = '' }, i) => {
       const [w, h] = [sizes[i].width, sizes[i].height + BAR]
       return `<section><h1>${label}</h1><div class="phone" style="width:${w}px;height:${h}px">
@@ -350,6 +355,14 @@ async function film(browser, { color, ink = '#fff', phones, scale = 1.5 }) {
       yield* cut.ease(page, { finger: 0 }, 200)
       yield 500
       yield* cut.ease(page, { shade: 0 }, 350)
+    },
+    // One picture instead of a film.
+    async still(path) {
+      await cut.frame(0)
+      await composing
+      await stage.screenshot({ path })
+      await stage.context().close()
+      console.log(path)
     },
     async save(path) {
       await composing

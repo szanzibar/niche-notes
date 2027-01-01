@@ -1,5 +1,6 @@
 // Takes every picture in the README again, on a fresh database: npm run readme, or npm run readme -- groceries airplane
 // The words in them are in readme-text.mjs. A scene finds its tasks by place, so the words can be anything.
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect } from '@playwright/test'
 import * as Y from 'yjs'
@@ -146,26 +147,33 @@ async function shot(p, name) {
   console.log(`${name}.png`)
 }
 
+// Two phones on one shopping list, each with a plant that has bees or fireflies.
+async function shoppers(signIn) {
+  const t = text.groceries
+  const store = await signIn(text.kathrin, PHONE)
+  const couch = await signIn(text.steven, PHONE)
+  await look(store, 'Organic', 'Dark')
+  await look(couch, 'Organic')
+  await grow(store, 60)
+  await grow(couch, 566)
+  await note(store, t.title, 'Coral')
+  await writeTasks(store, t.tasks, text.steven)
+  await row(couch, t.title).click()
+  await paint(couch, 'Blue')
+  const count = parseTasks(t.tasks).length
+  // Opening the note again sends the bees out.
+  for (const p of [store, couch]) {
+    await p.reload()
+    await words(p, count - 1).waitFor()
+  }
+  return { store, couch, count }
+}
+
 const scenes = {
   async groceries({ signIn, film }) {
     const t = text.groceries
-    const store = await signIn(text.kathrin, PHONE)
-    const couch = await signIn(text.steven, PHONE)
-    await look(store, 'Organic', 'Dark')
-    await look(couch, 'Organic')
-    await grow(store, 60)
-    await grow(couch, 566)
-    await note(store, t.title, 'Coral')
-    await writeTasks(store, t.tasks, text.steven)
-    await row(couch, t.title).click()
-    await paint(couch, 'Blue')
-    const count = parseTasks(t.tasks).length
+    const { store, couch, count } = await shoppers(signIn)
     const adds = lines(t.couchAdds)
-    // Opening the note again sends the bees out.
-    for (const p of [store, couch]) {
-      await p.reload()
-      await words(p, count - 1).waitFor()
-    }
     const cut = await film({ color: '#FFD23F', ink: INK, phones: [{ page: store, label: t.store }, { page: couch, label: t.couch }] })
     const added = (p, i) => words(p, count + i).filter({ hasText: adds[i] })
     async function* shopping() {
@@ -334,25 +342,20 @@ const scenes = {
 
   async guide({ signIn }) {
     const t = text.guide
-    const ink = `stroke="${INK}" stroke-width="7" stroke-linejoin="round"`
-    const web = {
-      [t.link.address]: { type: 'text/html; charset=utf-8', body: `<title>${t.link.title}</title><meta property="og:image" content="/disk.png">` },
-    }
-    const steven = await signIn(text.steven, { height: 900, web })
-    const drawing = await steven.context().newPage()
-    await drawing.setViewportSize({ width: 620, height: 150 })
-    await drawing.setContent(`<body style="margin:0"><svg width="620" height="150" style="background:#FFD23F">${[['#2F6BFF', 95, -7], ['#FF4F3B', 310, 4], ['#1A9E5C', 525, -3]]
-      .map(([color, x, turn]) => `<g transform="translate(${x} 75) rotate(${turn}) scale(0.8) translate(-80 -80)" ${ink}><path d="M6 8 136 4l20 22-2 128L4 156z" fill="${color}"/><path d="M38 6h76l2 50-80 2z" fill="#dfe3e8"/><path d="M88 14h14v32H88z" fill="${INK}"/><path d="m26 82 108-4 2 76H26z" fill="#fff"/><path d="M42 100h74M42 118h60" stroke-width="5"/></g>`)
-      .join('')}</svg>`)
-    const photo = await drawing.screenshot()
-    await drawing.close()
-    web[new URL('/disk.png', t.link.address).href] = { type: 'image/png', body: photo }
-
+    const photo = resolve(import.meta.dirname, 'readme-photo.png')
+    const steven = await signIn(text.steven, {
+      height: 900,
+      web: {
+        [t.link.address]: { type: 'text/html; charset=utf-8', body: `<title>${t.link.title}</title><meta property="og:image" content="/photo.png">` },
+        [new URL('/photo.png', t.link.address).href]: { type: 'image/png', body: readFileSync(photo) },
+      },
+    })
     await look(steven, 'Organic')
     await plantTree(steven, t.tree)
-    await note(steven, t.title, 'Orange', t.inside)
+    await row(steven, t.title).click()
+    await body(steven).click()
     const [chooser] = await Promise.all([steven.waitForEvent('filechooser'), tool(steven, 'Photo').click()])
-    await chooser.setFiles({ name: 'floppies.png', mimeType: 'image/png', buffer: photo })
+    await chooser.setFiles(photo)
     await body(steven).locator('.photo').waitFor()
     // The photo goes below the empty line the cursor was on.
     await steven.keyboard.press('Control+Home')
@@ -364,9 +367,18 @@ const scenes = {
     await paste(steven, t.link.address)
     await steven.locator('[data-link-card] img').waitFor()
     // Off the link, whose box would cover the text.
-    await body(steven).locator('h2').first().click()
+    await paragraph(steven, 0).click()
     await steven.locator('[data-body]').first().evaluate((el) => el.scrollTo(0, 0))
     await shot(steven, 'guide')
+  },
+
+  // The size GitHub asks for.
+  async card({ signIn, film }) {
+    const { store, couch } = await shoppers(signIn)
+    for (const n of [0, 1]) await box(store, n).click({ force: true })
+    const cut = await film({ color: '#FFD23F', phones: [{ page: store }, { page: couch }], scale: 1, card: { ...text.card, width: 1280, height: 640 } })
+    await cut.before(4000)
+    await cut.still(`${out}/card.png`)
   },
 
   async desk({ signIn }) {
