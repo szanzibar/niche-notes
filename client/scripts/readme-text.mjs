@@ -103,8 +103,12 @@ export const airplane = {
     Personal todo | Blue
     Recipes | Orange
   `,
-  title: 'Thoughts about dying in a plane crash',
-  text: 'I always think about death when I fly 🤔 🛫 🛬 ⛰️.',
+  title: 'Journal entry',
+  text: `
+    Thoughts about dying in a plane crash
+    That was a really bumpy take off
+    I always think about death when I fly 🤔 🛫 🛬 ⛰️.
+  `,
   landed: 'We landed. Never mind.',
 }
 

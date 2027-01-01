@@ -8,8 +8,6 @@ import { INK, onStage } from './stage.mjs'
 
 const out = resolve(import.meta.dirname, '../../docs/images')
 const PHONE = { width: 390, height: 780, phone: true }
-// One phone alone shows smaller in the README, so its text is bigger.
-const SINGLE = { width: 340, height: 700, phone: true }
 
 // A block of text without the indent it has in readme-text.mjs.
 function lines(block) {
@@ -239,7 +237,7 @@ const scenes = {
 
   async dates({ signIn, film }) {
     const t = text.dates
-    const steven = await signIn(text.steven, SINGLE)
+    const steven = await signIn(text.steven, PHONE)
     await look(steven, 'Organic')
     await grow(steven, 66)
     await note(steven, t.title, 'Purple')
@@ -270,7 +268,7 @@ const scenes = {
 
   async organize({ signIn, film }) {
     const t = text.organize
-    const steven = await signIn(text.steven, SINGLE)
+    const steven = await signIn(text.steven, PHONE)
     await look(steven, 'Organic')
     await plantTree(steven, t.tree)
     await home(steven)
@@ -289,7 +287,7 @@ const scenes = {
 
   async airplane({ signIn, film }) {
     const t = text.airplane
-    const steven = await signIn(text.steven, SINGLE)
+    const steven = await signIn(text.steven, PHONE)
     await look(steven, 'Organic')
     await plantTree(steven, t.tree)
     await home(steven)
@@ -301,8 +299,10 @@ const scenes = {
       yield 1000
       yield* cut.tap(steven, tool(steven, 'New note'))
       yield* cut.type(steven, t.title)
-      yield* cut.press(steven, 'Enter')
-      yield* cut.type(steven, t.text)
+      for (const line of lines(t.text)) {
+        yield* cut.press(steven, 'Enter', 700)
+        yield* cut.type(steven, line)
+      }
       yield 1500
       yield* cut.airplane(steven, false)
       yield 1200

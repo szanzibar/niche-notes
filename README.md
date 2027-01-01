@@ -5,11 +5,9 @@
 # Niche Notes
 
 **Todo lists, shopping lists and notes about anything.**<br />
-Real time sync and collaboration. <br />Plants that grow when you complete tasks.<br />
-Runs on every platform and browser (except iOS)
 
 ## Real time collaboration on lists 
-<img src="docs/images/groceries.gif" alt="Two phones on one shopping list, where one person ticks while the other types" width="782" />
+<img src="docs/images/groceries.gif" alt="Two phones on one shopping list, where one person ticks while the other types" width="90%" />
 
 </div>
 
@@ -17,14 +15,14 @@ Runs on every platform and browser (except iOS)
 <div align="center">
 
 ## Real time collaboration on notes
-<img src="docs/images/together.gif" alt="One person writes a note and shares it, then the other opens it and adds a line" width="782" />
+<img src="docs/images/together.gif" alt="One person writes a note and shares it, then the other opens it and adds a line" width="90%" />
 
 ## Repeated tasks, alerts, and Google Calendar sync
-<img src="docs/images/dates.gif" alt="Typed words turn into a task’s date, and a tap on the date changes it" width="270" />
+<img src="docs/images/dates.gif" alt="Typed words turn into a task’s date, and a tap on the date changes it" width="46.7%" />
 
 ## And more
-<img src="docs/images/organize.gif" alt="Notes dragged into other notes with a finger" width="270" />
-<img src="docs/images/airplane.gif" alt="A note written in airplane mode, which syncs after landing" width="270" />
+<img src="docs/images/organize.gif" alt="Notes dragged into other notes with a finger" width="46.7%" />
+<img src="docs/images/airplane.gif" alt="A note written in airplane mode, which syncs after landing" width="46.7%" />
 
 </div>
 
@@ -40,7 +38,7 @@ Runs on every platform and browser (except iOS)
 
 <div align="center">
 
-<img src="docs/images/plants.gif" alt="A plant grows beside a long shopping list as everything on it gets ticked" width="422" />
+<img src="docs/images/plants.gif" alt="A plant grows beside a long shopping list as everything on it gets ticked" width="46.7%" />
 
 </div>
 
