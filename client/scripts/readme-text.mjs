@@ -15,7 +15,7 @@
 //   Recipes | Orange
 // Colors: Coral Blue Green Purple Orange Pink Teal Peach Sky Lime Lilac Yellow Bubblegum Mint
 //
-// A phone's header has room for about 13 letters. A backtick inside a text is written \`.
+// A phone's header has room for about 13 letters. \n in a label starts a new line. A backtick inside a text is written \`.
 
 export const steven = 'Steven'
 export const kathrin = 'Kathrin'
@@ -40,23 +40,22 @@ export const groceries = {
   storeAnswers: ' (no)',
 }
 
-// Both start a note and share it. Steven opens Kathrin's, and they talk in it, in any order and for as long as you like.
+// Kathrin writes a note and shares it. Then Steven opens it and adds a line.
 export const together = {
   steven: 'Steven',
   kathrin: 'Kathrin',
-  kathrinsNote: { title: 'Mountain trip', text: 'We leave Friday morning.' },
-  stevensNote: { title: 'Mountain trip playlist', text: 'Only bangers.' },
-  talk: `
-    Kathrin: I pack the food.
-    Steven: I pack the floppy disks.
-    Kathrin: Uh huh.
+  title: 'Mountain trip',
+  kathrinWrites: `
+    We leave Friday morning.
+    I pack the food.
   `,
+  stevenAdds: 'I pack the espresso machine and grinder.',
   kathrinsTree: `
     Book club | Lilac
     Garden plans | Lime
   `,
   stevensTree: `
-    Floppy disks | Orange
+    Coffee | Orange
     Personal todo | Blue
   `,
 }
@@ -95,42 +94,48 @@ export const organize = {
   `,
 }
 
-// Airplane mode goes on, the note gets written, its [x] tasks get ticked, and airplane mode goes off for the last line.
+// Airplane mode goes on, the note gets written, and airplane mode goes off for the last line.
 export const airplane = {
-  label: 'Works at 35,000 feet',
+  label: 'Works offline.\nJournal at 35,000 feet',
   tree: `
     Groceries | Green
     Packing list | Teal
     Personal todo | Blue
     Recipes | Orange
   `,
-  title: 'If we crash',
+  title: 'Thoughts about dying in a plane crash',
   text: 'I always think about death when I fly 🤔 🛫 🛬 ⛰️.',
-  tasks: `
-    Kathrin gets the house (because it's hers)
-    The kids get the floppy disks
-    The bank gets my debt
-    My Bitwarden password is password123
-    [x] Order wine
-  `,
   landed: 'We landed. Never mind.',
 }
 
-// One vine and one tall plant grow, and the [x] tasks get ticked on the way. The other kinds are for people to discover.
+// Every task gets ticked, and each one grows the plant a step. About 20 fit on the phone.
 export const plants = {
-  vine: { title: 'Family todo', tasks: `
-    [x] Return library books
-    [x] Book appointment
-    Take out recycling
-  ` },
-  tall: { title: 'Personal todo', tasks: `
-    [x] Call insurance
-    [x] Fix leaky toilets
-    Water the christmas tree
-  ` },
+  title: 'Groceries',
+  tasks: `
+    Milk
+    Eggs
+    Salad
+    Cheese
+    Butter
+    Yogurt
+    Bread
+    Bananas
+    Apples
+    Lemons
+    Carrots
+    Onions
+    Garlic
+    Potatoes
+    Tomatoes
+    Rice
+    Pasta
+    Coffee beans
+    Ice cream
+    Dr Pepper
+  `,
 }
 
-// One long note, in Markdown. The photo of floppy disks goes between `intro` and `text`, and the link comes last.
+// One long note, in Markdown. The photo of floppy disks goes above `text`, and the link comes last.
 export const guide = {
   tree: `
     Floppy disks | Teal
@@ -144,9 +149,6 @@ export const guide = {
   `,
   inside: 'Floppy disks',
   title: 'A field guide',
-  intro: `
-    People ask why I keep a *completely normal amount* of floppy disks in a drawer. ==No floppy disk has ever asked me to subscribe to anything.==
-  `,
   text: `
     ## Know your disks
 

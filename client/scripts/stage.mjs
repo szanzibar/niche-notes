@@ -126,7 +126,7 @@ async function film(browser, { color, ink = '#fff', phones, scale = 1.5 }) {
   await stage.setContent(`<style>
     @font-face { font-family: hand; src: url(data:font/woff2;base64,${font.toString('base64')}); font-weight: 300 800 }
     body { margin: 0; background: ${color}; color: ${INK}; font: 700 14px hand; display: flex; gap: ${GAP}px; padding: 0 ${GAP}px; box-sizing: border-box }
-    h1 { margin: 0; height: ${top}px; display: grid; place-items: center; font: 700 23px hand; color: ${ink}; white-space: nowrap }
+    h1 { margin: 0; height: ${top}px; display: grid; place-items: center; font: 700 23px/1.1 hand; color: ${ink}; text-align: center; white-space: pre-line }
     .phone { position: relative }
     .glass { position: relative; overflow: hidden }
     .bar { height: ${BAR}px; box-sizing: border-box; padding: 4px 18px 0; display: flex; align-items: center; gap: 5px }
@@ -278,24 +278,24 @@ async function film(browser, { color, ink = '#fff', phones, scale = 1.5 }) {
         yield FRAME
       }
     },
-    // `at` is where on the thing the finger lands, from 0 to 1 across it.
-    async *tap(page, target, { at = 0.5, after = 600 } = {}) {
+    // `at` is where on the thing the finger lands, from 0 to 1 across it. A `pace` under 1 is a faster finger.
+    async *tap(page, target, { at = 0.5, after = 600, pace } = {}) {
       const aim = async () => {
         const box = await target.boundingBox()
         return { x: box.x + box.width * at, y: box.y + box.height / 2 }
       }
-      yield* cut.touch(page, aim, after)
+      yield* cut.touch(page, aim, after, pace)
     },
     // Aims again before touching, since what the other person does can move things.
-    async *touch(page, aim, after) {
+    async *touch(page, aim, after, pace = 1) {
       draw(page, await aim())
-      yield* cut.ease(page, { finger: 1 }, 200)
-      yield 100
+      yield* cut.ease(page, { finger: 1 }, 200 * pace)
+      yield 100 * pace
       const spot = await aim()
       draw(page, spot)
       await page.touchscreen.tap(spot.x, spot.y)
-      yield 100
-      yield* cut.ease(page, { finger: 0 }, 200)
+      yield 100 * pace
+      yield* cut.ease(page, { finger: 0 }, 200 * pace)
       yield after
     },
     // A tap at the end of a line, which puts the cursor there.

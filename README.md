@@ -5,23 +5,24 @@
 # Niche Notes
 
 **Todo lists, shopping lists and notes about anything.**<br />
-Shared live. Works offline. Grows plants.
+Real time sync and collaboration. <br />Plants that grow when you complete tasks.<br />
+Runs on every platform and browser (except iOS)
 
+## Real time collaboration on lists 
 <img src="docs/images/groceries.gif" alt="Two phones on one shopping list, where one person ticks while the other types" width="782" />
 
 </div>
 
-- **Tasks** with dates, reminders and repeats, in any note.
-- **Notes about anything**, with photos, tables and links.
-- **Real time collaboration**
-- **Offline first.** Every device catches up when you're back.
-- **Colorful and fun**, plants grow when you complete tasks
 
 <div align="center">
 
-<img src="docs/images/together.gif" alt="Two people start and share notes, then write in the same one" width="782" />
+## Real time collaboration on notes
+<img src="docs/images/together.gif" alt="One person writes a note and shares it, then the other opens it and adds a line" width="782" />
 
+## Repeated tasks, alerts, and Google Calendar sync
 <img src="docs/images/dates.gif" alt="Typed words turn into a task’s date, and a tap on the date changes it" width="270" />
+
+## And more
 <img src="docs/images/organize.gif" alt="Notes dragged into other notes with a finger" width="270" />
 <img src="docs/images/airplane.gif" alt="A note written in airplane mode, which syncs after landing" width="270" />
 
@@ -39,7 +40,7 @@ Shared live. Works offline. Grows plants.
 
 <div align="center">
 
-<img src="docs/images/plants.gif" alt="Two plants grow beside a list as its tasks get ticked" width="782" />
+<img src="docs/images/plants.gif" alt="A plant grows beside a long shopping list as everything on it gets ticked" width="422" />
 
 </div>
 

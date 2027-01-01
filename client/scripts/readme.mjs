@@ -153,10 +153,10 @@ const scenes = {
     const t = text.groceries
     const store = await signIn(text.kathrin, PHONE)
     const couch = await signIn(text.steven, PHONE)
-    for (const [p, steps] of [[store, 60], [couch, 566]]) {
-      await look(p, 'Organic')
-      await grow(p, steps)
-    }
+    await look(store, 'Organic', 'Dark')
+    await look(couch, 'Organic')
+    await grow(store, 60)
+    await grow(couch, 566)
     await note(store, t.title, 'Coral')
     await writeTasks(store, t.tasks, text.steven)
     await row(couch, t.title).click()
@@ -204,53 +204,36 @@ const scenes = {
     const t = text.together
     const kathrin = await signIn(text.kathrin, PHONE)
     const steven = await signIn(text.steven, PHONE)
+    await look(kathrin, 'Organic', 'Dark')
+    await look(steven, 'Organic')
     for (const [p, tree] of [[steven, t.stevensTree], [kathrin, t.kathrinsTree]]) {
-      await look(p, 'Organic')
       await plantTree(p, tree)
       await home(p)
     }
-    const talk = lines(t.talk).map((l) => l.match(/^(.*?):\s*(.*)$/).slice(1))
     const cut = await film({ color: '#8B3DFF', phones: [{ page: kathrin, label: t.kathrin }, { page: steven, label: t.steven }] })
-    async function* start(p, { title, text }, other) {
-      yield* cut.tap(p, tool(p, 'New note'))
-      yield* cut.type(p, title)
-      yield* cut.press(p, 'Enter')
-      yield* cut.type(p, text)
-      yield* cut.tap(p, tool(p, 'Share'))
-      yield* cut.tap(p, person(p, other))
-      yield* cut.tap(p, tool(p, 'Close'))
-    }
-    // Each waits for the other's line to be done before answering it.
-    async function* speak(p, name) {
-      for (const [i, [who, said]] of talk.entries()) {
-        if (who === name) {
-          yield* cut.end(p, paragraph(p, i))
-          yield* cut.press(p, 'Enter')
-          yield* cut.type(p, said)
-        } else {
-          yield* cut.until(paragraph(p, i + 1).filter({ hasText: said }))
-          yield 1200
-        }
-      }
-    }
-    async function* hers() {
-      yield 1000
-      yield* start(kathrin, t.kathrinsNote, text.steven)
-      yield* cut.until(paragraph(steven, 0).filter({ hasText: t.kathrinsNote.text }))
-      yield 800
-      yield* speak(kathrin, text.kathrin)
-      yield 3000
-    }
-    async function* his() {
+    // One after the other, so there is only ever one phone to watch.
+    async function* act() {
+      const written = lines(t.kathrinWrites)
       yield 1500
-      yield* start(steven, t.stevensNote, text.kathrin)
-      yield* cut.tap(steven, tool(steven, 'Back'))
-      yield* cut.until(row(steven, t.kathrinsNote.title))
-      yield 1000
-      yield* cut.tap(steven, row(steven, t.kathrinsNote.title))
-      yield* speak(steven, text.steven)
+      yield* cut.tap(kathrin, tool(kathrin, 'New note'), { after: 1000 })
+      yield* cut.type(kathrin, t.title)
+      for (const line of written) {
+        yield* cut.press(kathrin, 'Enter', 700)
+        yield* cut.type(kathrin, line)
+      }
+      yield 1500
+      yield* cut.tap(kathrin, tool(kathrin, 'Share'), { after: 1500 })
+      yield* cut.tap(kathrin, person(kathrin, text.steven), { after: 1500 })
+      yield* cut.tap(kathrin, tool(kathrin, 'Close'))
+      yield* cut.until(row(steven, t.title))
+      yield 2000
+      yield* cut.tap(steven, row(steven, t.title), { after: 2000 })
+      yield* cut.end(steven, paragraph(steven, written.length - 1))
+      yield* cut.press(steven, 'Enter', 700)
+      yield* cut.type(steven, t.stevenAdds)
+      yield 4000
     }
-    await cut.play(hers(), his())
+    await cut.play(act())
     await cut.save(`${out}/together.gif`)
   },
 
@@ -310,7 +293,6 @@ const scenes = {
     await look(steven, 'Organic')
     await plantTree(steven, t.tree)
     await home(steven)
-    const list = parseTasks(t.tasks)
     const cut = await film({ color: '#FF4F3B', phones: [{ page: steven, label: t.label }] })
     async function* act() {
       yield 1000
@@ -321,17 +303,9 @@ const scenes = {
       yield* cut.type(steven, t.title)
       yield* cut.press(steven, 'Enter')
       yield* cut.type(steven, t.text)
-      yield* cut.press(steven, 'Enter', 1000)
-      yield* cut.tap(steven, tool(steven, 'Task list'))
-      for (const [i, item] of list.entries()) {
-        if (i) yield* cut.press(steven, 'Enter', 400)
-        yield* cut.type(steven, item.words)
-      }
-      yield 700
-      for (const [i, item] of list.entries()) if (item.done) yield* cut.tap(steven, box(steven, i), { after: 1200 })
+      yield 1500
       yield* cut.airplane(steven, false)
       yield 1200
-      yield* cut.end(steven, words(steven, list.length - 1))
       yield* cut.press(steven, 'Enter')
       yield* cut.type(steven, t.landed)
       yield 3500
@@ -341,34 +315,20 @@ const scenes = {
   },
 
   async plants({ signIn, film }) {
-    const phones = await Promise.all(
-      [['vine', 2, 'Coral'], ['tall', 502, 'Blue']].map(async ([kind, steps, color]) => {
-        const { title, tasks } = text.plants[kind]
-        const page = await signIn(kind, PHONE)
-        await look(page, 'Organic')
-        await grow(page, steps)
-        await note(page, title, color)
-        await writeTasks(page, tasks.replaceAll('[x] ', ''))
-        return { page, ticks: parseTasks(tasks).flatMap(({ done }, i) => (done ? [i] : [])) }
-      }),
-    )
-    const cut = await film({ color: '#B5E853', phones })
-    for (let step = 3; step < 74; step++) {
-      await Promise.all(
-        phones.map(async ({ page, ticks }) => {
-          await grow(page, 1)
-          await box(page, 0).waitFor()
-          const tick = ticks[[18, 42, 60].indexOf(step)]
-          // Its label is what takes the click.
-          if (tick !== undefined) await box(page, tick).click({ force: true })
-          // The plant is drawn once the note knows its size.
-          await page.waitForTimeout(100)
-        }),
-      )
-      await cut.frame(100)
+    const t = text.plants
+    const steven = await signIn(text.steven, PHONE)
+    await look(steven, 'Organic')
+    // A young hollyhock, which the list brings to its first flowers.
+    await grow(steven, 522)
+    await note(steven, t.title, 'Blue')
+    await writeTasks(steven, t.tasks)
+    const cut = await film({ color: '#B5E853', phones: [{ page: steven }] })
+    async function* act() {
+      yield 1500
+      for (const i of parseTasks(t.tasks).keys()) yield* cut.tap(steven, box(steven, i), { pace: 0.25, after: 200 })
+      yield 6000
     }
-    // Then the bees come.
-    await cut.play((async function* () { yield 9000 })())
+    await cut.play(act())
     await cut.save(`${out}/plants.gif`)
   },
 
@@ -391,17 +351,20 @@ const scenes = {
     await look(steven, 'Organic')
     await plantTree(steven, t.tree)
     await note(steven, t.title, 'Orange', t.inside)
-    await paste(steven, t.intro)
     const [chooser] = await Promise.all([steven.waitForEvent('filechooser'), tool(steven, 'Photo').click()])
     await chooser.setFiles({ name: 'floppies.png', mimeType: 'image/png', buffer: photo })
     await body(steven).locator('.photo').waitFor()
+    // The photo goes below the empty line the cursor was on.
+    await steven.keyboard.press('Control+Home')
+    await steven.waitForTimeout(150)
+    await steven.keyboard.press('Delete')
     await toEnd(steven)
     await paste(steven, t.text)
     await toEnd(steven)
     await paste(steven, t.link.address)
     await steven.locator('[data-link-card] img').waitFor()
     // Off the link, whose box would cover the text.
-    await paragraph(steven, 0).click()
+    await body(steven).locator('h2').first().click()
     await steven.locator('[data-body]').first().evaluate((el) => el.scrollTo(0, 0))
     await shot(steven, 'guide')
   },
